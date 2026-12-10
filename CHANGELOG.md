@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format follows
   constructors). CS012 in C/C++ also reports `if (c) return 1; else return 0;`.
 
 ### Added
+- C and C++ rules CS029 `buffer-size-mismatch` (a `scanf` width or `fgets` / `snprintf` size larger than the
+  declared buffer, or `sizeof` of a pointer) and CS030 `unchecked-result` (a `malloc` / `fopen` / … result
+  dereferenced before a NULL test, and `p = realloc(p, n)`): the weak side of strengths GP001–GP003.
 - Strengths: reports list good practices verified from the file (`strengths` in the JSON report), never
   scored. First checks for C and C++: GP001 bounded `scanf` width that fits the buffer, GP002 `fgets` /
   `snprintf` sized to the buffer, GP003 checked `scanf` / `malloc` / `fopen` results, GP004 const pointer and

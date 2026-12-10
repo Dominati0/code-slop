@@ -174,3 +174,8 @@ def test_other_languages_and_check_registry():
     specs = all_checks()
     assert [s.check_id for s in specs] == ["GP001", "GP002", "GP003", "GP004", "GP005"]
     assert all(s.description and s.languages == ("c", "cpp") for s in specs)
+
+
+def test_loop_below_the_size_says_it_fits():
+    _, report = strengths("void f(void) { int e[10]; for (int i = 0; i < 9; i++) e[i] = 0; }")
+    assert "which fits `e[10]`" in report.strengths[0].message

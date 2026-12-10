@@ -7,12 +7,10 @@ buffer that arrives as a pointer parameter, nothing is claimed either way.
 
 from __future__ import annotations
 
-import re
-from collections.abc import Iterator
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ..cfamily import syntax
+from ..cfamily import buffers, syntax
+from ..cfamily.buffers import ArraySize
 from ..cfamily.syntax import Node, text
 from ..models import Strength
 from ..treesitter.nodes import line_of, location_of
@@ -23,153 +21,10 @@ if TYPE_CHECKING:
 
 C_FAMILY = ("c", "cpp")
 
-_SCANF_FORMAT_ARG = {"scanf": 0, "fscanf": 1, "sscanf": 1}
-# %% | %[*][width][length](conversion or scanset)
-_CONVERSION = re.compile(r"%(?:%|(\*)?(\d+)?(?:hh|h|ll|l|L|j|z|t|q)?(\[\^?\]?[^\]]*\]|[A-Za-z]))")
-_SIZED_CALLS = {"fgets": (0, 1), "snprintf": (0, 1), "vsnprintf": (0, 1)}  # name -> (buffer arg, size arg)
-_ALLOCATORS = {"malloc", "calloc", "realloc", "aligned_alloc", "strdup", "strndup", "fopen", "fdopen", "tmpfile"}
-_NULLS = {"NULL", "0", "nullptr", "(void*)0", "(void *)0"}
-_COMPARISONS = {"==", "!=", "<", "<=", ">", ">="}
-_SIZEOF_NAME = re.compile(r"sizeof\s*\(?\s*([A-Za-z_]\w*)\s*\)?")
-_SIZEOF_COUNT = re.compile(
-    r"sizeof\s*\(?\s*([A-Za-z_]\w*)\s*\)?\s*/\s*sizeof\s*\(?\s*(?:\*\s*\1|\1\s*\[\s*0\s*\])\s*\)?")
-
-
-@dataclass(frozen=True)
-class ArraySize:
-    text: str  # as written: `50`, `N`, `MAX_NAME + 1`
-    value: int | None  # when it is a literal or a numeric #define
-
 
 def _strength(ctx: TreeRuleContext, spec: StrengthSpec, node: Node, message: str) -> Strength:
     return Strength(check_id=spec.check_id, name=spec.name, message=message, location=location_of(node),
                     evidence=ctx.snippet(node, 1), symbol=ctx.enclosing_symbol(node))
-
-
-# --------------------------------------------------------------------------------------------- helpers
-
-def _calls(ctx: TreeRuleContext) -> Iterator[tuple[Node, str]]:
-    for node in syntax.walk(ctx.root):
-        if node.type == "call_expression" and not node.has_error:
-            name = syntax.call_name(node)
-            if name is not None:
-                yield node, name.removeprefix("std::")
-
-
-def _defines(root: Node) -> dict[str, int]:
-    out: dict[str, int] = {}
-    for node in syntax.walk(root):
-        if node.type == "preproc_def":
-            name, value = node.child_by_field_name("name"), node.child_by_field_name("value")
-            if name is not None and value is not None:
-                number = _int(text(value).strip())
-                if number is not None:
-                    out[text(name)] = number
-    return out
-
-
-def _int(raw: str) -> int | None:
-    raw = raw.strip().strip("()").strip().rstrip("uUlL")
-    try:
-        return int(raw, 0)
-    except ValueError:
-        return None
-
-
-def _value(node: Node | None, defines: dict[str, int]) -> int | None:
-    if node is None:
-        return None
-    raw = text(node).strip().strip("()").strip()
-    return defines.get(raw) if raw in defines else _int(raw)
-
-
-def _enclosing_function(node: Node) -> Node | None:
-    current = node.parent
-    while current is not None and current.type != "function_definition":
-        current = current.parent
-    return current
-
-
-def _array_declarations(scope: Node, *, top_level_only: bool) -> Iterator[tuple[str, Node]]:
-    nodes = scope.named_children if top_level_only else syntax.walk(scope)
-    for decl in nodes:
-        if decl.type != "declaration":
-            continue
-        for declarator in decl.children_by_field_name("declarator"):
-            if declarator.type == "init_declarator":
-                declarator = declarator.child_by_field_name("declarator")
-            if declarator is None or declarator.type != "array_declarator":
-                continue
-            name = declarator.child_by_field_name("declarator")
-            if name is not None and name.type == "identifier":  # one dimension, plain name
-                yield text(name), declarator
-
-
-def _array_size(ctx: TreeRuleContext, name: str, at: Node, defines: dict[str, int]) -> ArraySize | None:
-    """The declared size of array `name` visible at `at`, when its declarations agree on one size."""
-    func = _enclosing_function(at)
-    for scope, top in ((func, False), (ctx.root, True)):
-        if scope is None:
-            continue
-        found = [decl for found, decl in _array_declarations(scope, top_level_only=top) if found == name]
-        if found:
-            sizes = {(text(size), _value(size, defines)) if size is not None else None
-                     for decl in found for size in [decl.child_by_field_name("size")]}
-            if len(sizes) != 1 or None in sizes:
-                return None  # `char s[]` or declarations that disagree: no claim
-            raw, value = next(iter(sizes))
-            return ArraySize(raw, value)
-        if scope is func and (_is_parameter(func, name) or _declares(func, name)):
-            return None  # a parameter or a non-array local shadows any global array of that name
-    return None
-
-
-def _declares(scope: Node, name: str) -> bool:
-    for decl in syntax.walk(scope):
-        if decl.type == "declaration":
-            for declarator in decl.children_by_field_name("declarator"):
-                ident = syntax.declared_name(declarator)
-                if ident is not None and text(ident) == name:
-                    return True
-    return False
-
-
-def _is_parameter(func: Node, name: str) -> bool:
-    return any(syntax.parameter_name(p) == name for p in syntax.parameters(func))
-
-
-def _unparen(node: Node) -> Node:
-    """The outermost node of a chain of parentheses around `node` (the one whose parent is the context)."""
-    while node.parent is not None and node.parent.type == "parenthesized_expression":
-        node = node.parent
-    return node
-
-
-def _operator(node: Node) -> str | None:
-    op = node.child_by_field_name("operator")
-    return text(op) if op is not None else None
-
-
-def _is_test(node: Node) -> bool:
-    """`node` is used as a truth test: `!p`, `p == NULL`, `if (p)`, `p && ...`, `p ? a : b`."""
-    outer = _unparen(node)
-    parent = outer.parent
-    if parent is None:
-        return False
-    if parent.type == "unary_expression" and _operator(parent) == "!":
-        return True
-    if parent.type == "binary_expression":
-        op = _operator(parent)
-        if op in {"&&", "||"}:
-            return True
-        if op in {"==", "!="}:
-            other = parent.child_by_field_name("right" if parent.child_by_field_name("left") == outer else "left")
-            return other is not None and text(other).replace(" ", "") in {n.replace(" ", "") for n in _NULLS}
-    if parent.type in {"if_statement", "while_statement", "condition_clause", "do_statement"}:
-        return True
-    if parent.type == "conditional_expression" and parent.child_by_field_name("condition") == outer:
-        return True
-    return parent.type == "for_statement" and parent.child_by_field_name("condition") == outer
 
 
 # --------------------------------------------------------------------------------------------- checks
@@ -178,17 +33,17 @@ def _is_test(node: Node) -> bool:
        "Every `%s` / `%[` conversion of a `scanf`-family call has a width, and the width leaves room for the "
        "terminating `\\0` in the declared buffer.", *C_FAMILY)
 def bounded_scanf(ctx: TreeRuleContext, spec: StrengthSpec):
-    defines = _defines(ctx.root)
-    for call, name in _calls(ctx):
-        if name not in _SCANF_FORMAT_ARG:
+    defines = buffers.numeric_defines(ctx.root)
+    for call, name in buffers.named_calls(ctx):
+        if name not in buffers.SCANF_FORMAT_ARG:
             continue
         args = syntax.arguments(call)
-        index = _SCANF_FORMAT_ARG[name]
+        index = buffers.SCANF_FORMAT_ARG[name]
         if len(args) <= index or args[index].type != "string_literal" or not text(args[index]).startswith('"'):
             continue
         fmt = text(args[index])[1:-1]
         position, strings, ok = index + 1, [], True
-        for match in _CONVERSION.finditer(fmt):
+        for match in buffers.CONVERSION.finditer(fmt):
             suppressed, width, conversion = match.groups()
             if conversion is None:  # "%%"
                 continue
@@ -199,7 +54,7 @@ def bounded_scanf(ctx: TreeRuleContext, spec: StrengthSpec):
                     ok = False  # one unbounded string conversion spoils the call
                     break
                 dest = args[position] if position < len(args) else None
-                size = (_array_size(ctx, text(dest), call, defines)
+                size = (buffers.array_size(ctx, text(dest), call, defines)
                         if dest is not None and dest.type == "identifier" else None)
                 if size is not None and size.value is not None and int(width) > size.value - 1:
                     ok = False  # the width overflows the buffer
@@ -228,24 +83,24 @@ def _join(items) -> str:
        "`fgets` / `snprintf` receive a size that matches the destination buffer (`sizeof buf` or a constant no "
        "larger than its declared size).", *C_FAMILY)
 def sized_buffer_call(ctx: TreeRuleContext, spec: StrengthSpec):
-    defines = _defines(ctx.root)
-    for call, name in _calls(ctx):
-        if name not in _SIZED_CALLS:
+    defines = buffers.numeric_defines(ctx.root)
+    for call, name in buffers.named_calls(ctx):
+        if name not in buffers.SIZED_CALLS:
             continue
-        buf_index, size_index = _SIZED_CALLS[name]
+        buf_index, size_index = buffers.SIZED_CALLS[name]
         args = syntax.arguments(call)
         if len(args) <= size_index or args[buf_index].type != "identifier":
             continue
         buf, size_arg = text(args[buf_index]), args[size_index]
-        declared = _array_size(ctx, buf, call, defines)
+        declared = buffers.array_size(ctx, buf, call, defines)
         if declared is None:
             continue  # a pointer: `sizeof buf` would be the pointer's size, so nothing is claimed
-        match = _SIZEOF_NAME.fullmatch(text(size_arg).strip())
+        match = buffers.SIZEOF_NAME.fullmatch(text(size_arg).strip())
         if size_arg.type == "sizeof_expression" and match and match.group(1) == buf:
             yield _strength(ctx, spec, call, f"`{name}` is given `{text(size_arg)}`, so the limit always matches "
                                              f"`{buf}[{declared.text}]`, even if the array is resized later.")
             continue
-        limit = _value(size_arg, defines)
+        limit = buffers.const_value(size_arg, defines)
         if text(size_arg).strip() == declared.text or (
                 limit is not None and declared.value is not None and limit <= declared.value):
             yield _strength(ctx, spec, call, f"`{name}` is limited to {text(size_arg)} bytes, which fits "
@@ -256,55 +111,41 @@ def sized_buffer_call(ctx: TreeRuleContext, spec: StrengthSpec):
        "The result of an allocation, `fopen` or `scanf` is tested before it is used, so failure is handled.",
        *C_FAMILY)
 def checked_result(ctx: TreeRuleContext, spec: StrengthSpec):
-    for call, name in _calls(ctx):
-        if name in _SCANF_FORMAT_ARG:
-            outer = _unparen(call)
+    for call, name in buffers.named_calls(ctx):
+        if name in buffers.SCANF_FORMAT_ARG:
+            outer = buffers.unparen(call)
             parent = outer.parent
-            if parent is not None and parent.type == "binary_expression" and _operator(parent) in _COMPARISONS:
+            compared = parent is not None and parent.type == "binary_expression" and \
+                buffers.operator_of(parent) in buffers.COMPARISONS
+            if compared:
                 yield _strength(ctx, spec, call, f"The return value of `{name}` is checked "
                                                  f"(`{text(parent).replace(text(outer), name + '(...)')}`), so "
                                                  "invalid or missing input is detected.")
-            elif _is_test(call):
+            elif buffers.is_test(call):
                 yield _strength(ctx, spec, call, f"The return value of `{name}` is tested, so invalid or "
                                                  "missing input is detected.")
             continue
-        if name not in _ALLOCATORS:
+        if name not in buffers.ALLOCATORS:
             continue
-        target, holder = _assigned_name(call)
+        target, holder = buffers.assigned_name(call)
         if target is None:
             continue
         if name == "realloc" and any(text(a) == target for a in syntax.arguments(call)):
             continue  # `p = realloc(p, n)` loses the old block on failure even when checked
         what = "a missing or unreadable file is handled" if "open" in name or name == "tmpfile" else \
             "an allocation failure is handled"
-        if holder is not None and _is_test(holder):  # `if ((p = malloc(n)) == NULL)`
+        if holder is not None and buffers.is_test(holder):  # `if ((p = malloc(n)) == NULL)`
             yield _strength(ctx, spec, call, f"`{target}` from `{name}` is checked for NULL right where it is "
                                              f"assigned, so {what}.")
             continue
-        func = _enclosing_function(call)
+        func = buffers.enclosing_function(call)
         if func is None:
             continue
         first_use = next((n for n in syntax.walk(func) if n.type == "identifier" and text(n) == target
                           and n.start_byte >= call.end_byte), None)
-        if first_use is not None and _is_test(first_use):
+        if first_use is not None and buffers.is_test(first_use):
             yield _strength(ctx, spec, call, f"`{target}` from `{name}` is checked for NULL on line "
                                              f"{line_of(first_use)} before it is used, so {what}.")
-
-
-def _assigned_name(call: Node) -> tuple[str | None, Node | None]:
-    """(`p`, None) for `T *p = call(...)`; (`p`, the assignment) for `p = call(...)`."""
-    outer = _unparen(call)
-    parent = outer.parent
-    if parent is None:
-        return None, None
-    if parent.type == "init_declarator":
-        name = syntax.declared_name(parent.child_by_field_name("declarator"))
-        return (text(name) if name is not None else None), None
-    if parent.type == "assignment_expression" and _operator(parent) in {"=", None}:
-        left = parent.child_by_field_name("left")
-        if left is not None and left.type == "identifier":
-            return text(left), parent
-    return None, None
 
 
 @check("GP004", "const-pointer-parameter",
@@ -347,7 +188,7 @@ def const_pointer_parameter(ctx: TreeRuleContext, spec: StrengthSpec):
 @check("GP005", "bounded-index-loop",
        "A counting `for` loop stops at the declared size of every array it indexes with its counter.", *C_FAMILY)
 def bounded_index_loop(ctx: TreeRuleContext, spec: StrengthSpec):
-    defines = _defines(ctx.root)
+    defines = buffers.numeric_defines(ctx.root)
     for loop in syntax.walk(ctx.root):
         if loop.type != "for_statement" or loop.has_error:
             continue
@@ -356,7 +197,7 @@ def bounded_index_loop(ctx: TreeRuleContext, spec: StrengthSpec):
         body = loop.child_by_field_name("body")
         if counter is None or condition is None or body is None:
             continue
-        if condition.type != "binary_expression" or _operator(condition) != "<":
+        if condition.type != "binary_expression" or buffers.operator_of(condition) != "<":
             continue
         left, bound = condition.child_by_field_name("left"), condition.child_by_field_name("right")
         if left is None or bound is None or text(left) != counter:
@@ -368,7 +209,7 @@ def bounded_index_loop(ctx: TreeRuleContext, spec: StrengthSpec):
                          and index is not None and text(index).strip() == counter})
         checked = []
         for array in arrays:
-            size = _array_size(ctx, array, loop, defines)
+            size = buffers.array_size(ctx, array, loop, defines)
             if size is None:
                 continue
             if not _bound_fits(bound, array, size, defines):
@@ -378,7 +219,10 @@ def bounded_index_loop(ctx: TreeRuleContext, spec: StrengthSpec):
         if checked:
             names = _join(f"`{a}[{counter}]`" for a, _ in checked)
             sizes = _join(f"`{a}[{s.text}]`" for a, s in checked)
-            yield _strength(ctx, spec, condition, f"The loop stops before `{text(bound)}`, the size of {sizes}, so "
+            exact = all(text(bound).strip() == s.text or buffers.const_value(bound, defines) == s.value
+                        or buffers.SIZEOF_COUNT.fullmatch(text(bound).strip()) for _, s in checked)
+            relation = "the size of" if exact else "which fits"
+            yield _strength(ctx, spec, condition, f"The loop stops before `{text(bound)}`, {relation} {sizes}, so "
                                                   f"{names} stays in bounds.")
 
 
@@ -410,7 +254,7 @@ def _writes(body: Node, name: str) -> bool:
             target = node.child_by_field_name("left") or node.child_by_field_name("argument")
             if target is not None and text(target) == name:
                 return True
-        if node.type == "pointer_expression" and _operator(node) == "&":
+        if node.type == "pointer_expression" and buffers.operator_of(node) == "&":
             arg = node.child_by_field_name("argument")
             if arg is not None and text(arg) == name:
                 return True  # its address escapes
@@ -431,8 +275,8 @@ def _bound_fits(bound: Node, array: str, size: ArraySize, defines: dict[str, int
     raw = text(bound).strip()
     if raw == size.text:
         return True
-    count = _SIZEOF_COUNT.fullmatch(raw)
+    count = buffers.SIZEOF_COUNT.fullmatch(raw)
     if count and count.group(1) == array:
         return True
-    limit = _value(bound, defines)
+    limit = buffers.const_value(bound, defines)
     return limit is not None and size.value is not None and limit <= size.value

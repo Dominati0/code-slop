@@ -21,6 +21,7 @@ def get_rule(rule_id: str) -> RuleSpec | None:
 
 from ..cfamily import patterns as _c_patterns  # noqa: E402, F401  (registers the C / C++ implementations)
 from ..cfamily import rules as _c_rules  # noqa: E402, F401
+from ..cfamily import safety as _c_safety  # noqa: E402, F401
 from ..cfamily import slop as _c_slop  # noqa: E402, F401
 from ..js import patterns as _js_patterns  # noqa: E402, F401  (registers the JavaScript / TypeScript implementations)
 from ..js import rules as _js_rules  # noqa: E402, F401

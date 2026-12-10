@@ -26,7 +26,7 @@ evidence, a confidence between 0 and 1, and a suggested improvement.
 | CS019 | `self-comparison` | readability | A value compared with itself (`x != x`, `x < x`): always true or false, or an obscure NaN test. Operands with calls are skipped. |
 | CS020 | `collapsible-if` | simplicity | An `if` without `else` whose only statement is another `if` without `else` (as ruff's SIM102 and Sonar's S1066). A chain is reported once. |
 | CS021 | `banner-comments` | readability | Decorative banners (a run of 8 or more `=`, `-`, `*`, `#`, …) above nearly every definition: at least three banners, at least half of them heading a single definition, and at least one banner for every two definitions. Reported once per file. |
-| CS022–CS028 | | | C and C++ only; see below. |
+| CS022–CS030 | | | C and C++ only; see below. |
 
 ## JavaScript and TypeScript
 
@@ -49,7 +49,7 @@ semantics support, so some are adapted and five are not ported.
 | CS019 | `x !== x` and friends; suggests `Number.isNaN(x)`. |
 | CS020, CS021 | As for C. |
 
-CS022–CS028 are not ported: they rest on C's value semantics, headers and
+CS022–CS030 are not ported: they rest on C's value semantics, headers and
 fixed-size buffers.
 
 Not ported, because their premise does not hold in JavaScript:
@@ -77,7 +77,7 @@ reported as syntax errors rather than analysed from a partial tree.
 The same rule IDs apply to C (`.c`, `.h`) and C++ (`.cpp`, `.cc`, `.cxx`,
 `.c++`, `.hpp`, `.hh`, `.hxx`, `.h++`, `.ipp`), parsed with Tree-sitter. A
 `.h` header is read with the C grammar, or the C++ one when that reads it
-better. 18 rules are implemented for C and 20 for C++.
+better. 20 rules are implemented for C and 22 for C++.
 
 | ID | In C / C++ |
 |----|------------|
@@ -107,6 +107,8 @@ preprocessor or fixed-size buffers):
 | CS026 | `unused-definition` | redundancy | In a source file (not a header): a `#define` never used (except `_`-prefixed feature macros and macros defined before an `#include`, which may configure it); a file-level type whose names (typedef name, tag, enumerators) never appear again; a `static` function never referenced; and, at confidence 0.6, a non-static function never referenced in a file that defines `main`. Functions with an attribute on their definition or prototype (`__attribute__((constructor))`) are skipped. |
 | CS027 | `intermediate-buffer` | simplicity | A local `char` array used exactly twice: written by `sprintf` / `snprintf` / `strcpy` / `memcpy` / …, then read once as the source of `strcpy` / `strncpy` / `memcpy` / `strcat`. Suggests writing to the destination directly. |
 | CS028 | `unbounded-string-write` | reliability | `gets` (high); `sprintf` / `vsprintf`; `strcpy` / `strcat` whose source is not a string literal; and `scanf` / `fscanf` / `sscanf` with a literal format containing `%s` or `%[` without a width. Confidence is 0.6 for `sprintf` and `strcpy`, whose arguments may be known to fit. |
+| CS029 | `buffer-size-mismatch` | reliability | A size larger than the buffer it guards, when the buffer is an array declared in the file (one dimension, size a literal or a numeric `#define`): a `scanf` / `fscanf` / `sscanf` width `%Ns` or `%N[` with N ≥ the array size (no room for `\0`); an `fgets` / `snprintf` / `vsnprintf` size that is a larger constant or `sizeof` of a larger array (high, confidence 0.95); or `sizeof p` where `p` is a pointer parameter or local (medium, 0.85). The good side is strengths GP001 and GP002 ([strengths.md](strengths.md)). |
+| CS030 | `unchecked-result` | reliability | The result of `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup`, `strndup`, `fopen`, `fdopen` or `tmpfile`, stored in a variable whose first later use dereferences it (`p[i]`, `p->f`, `*p`, or passing it to a C library function that dereferences its arguments, such as `fclose` or `strcpy`) before any NULL test (medium, 0.75). Returning the pointer, storing it or passing it to the file's own functions is not reported: the check may happen there. Also `p = realloc(p, n)`, which loses the block when `realloc` fails (0.9). The good side is strength GP003. |
 
 The pattern "verify the result by computing it again" (a `verify_calculation(a, b, r)`
 that recomputes `a + b`) is not a rule: telling a deliberate cross-check from a

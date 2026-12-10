@@ -25,6 +25,10 @@ macros in the same file are evaluated.
 | GP004 | const-pointer-parameter | A pointer parameter points to `const` (`const int *values`) or a C++ parameter is a const reference (`const std::string& s`). `int *const p` (a const pointer to mutable data) does not count. |
 | GP005 | bounded-index-loop | A `for (i = 0; i < B; i++)` loop that does not change `i` in its body indexes an array `a[i]` declared in the file, and `B` is the array's declared size (same text, a value no larger, or `sizeof a / sizeof a[0]`). If any indexed array is smaller than `B`, no strength is reported. |
 
-Python, JavaScript and TypeScript have no strength checks yet. Unbounded
-`scanf("%s")` is the weak side of GP001 and is reported by rule CS028 where that
-rule is available.
+Python, JavaScript and TypeScript have no strength checks yet.
+
+The weak sides are rules, and they do cost points: unbounded `scanf("%s")` and
+`gets` are CS028; a `scanf` width, `fgets` or `snprintf` size larger than the
+buffer (or `sizeof` of a pointer) is CS029; an allocation or `fopen` result used
+before a NULL test, and `p = realloc(p, n)`, are CS030. A call is never both a
+strength and a finding.

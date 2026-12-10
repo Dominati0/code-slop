@@ -16,7 +16,7 @@ and C++. The analysis engine, CLI, API, web app, optional AI features
 
 ## What it finds today (Python)
 
-28 rules across seven quality dimensions (21 of them apply to Python), including
+30 rules across seven quality dimensions (21 of them apply to Python), including
 unused variables, unreachable code, duplicated expressions, excessive nesting,
 high cyclomatic complexity, loop-invariant work, list membership tests inside
 loops, single-method classes, trivial wrappers, bare `except:`, mutable default
@@ -38,7 +38,7 @@ and reported as `unknown` with a reason otherwise.
 ## JavaScript and TypeScript
 
 `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts` and `.cts` files are parsed
-with Tree-sitter. 16 of the 28 rules are implemented for them; the others rest
+with Tree-sitter. 16 of the 30 rules are implemented for them; the others rest
 on Python or C semantics that JavaScript does not share and are skipped (see
 [docs/rules.md](docs/rules.md#javascript-and-typescript)). Metrics and scoring
 use the same definitions as for Python, and so do the conservative Big-O
@@ -56,11 +56,12 @@ cat snippet.ts | uv run codeslop analyze - --language typescript
 
 `.c`, `.h`, `.cpp`, `.cc`, `.cxx`, `.hpp` and the other usual C++ extensions
 are parsed with Tree-sitter, one file at a time and without the preprocessor.
-18 rules are implemented for C and 20 for C++ (see
+20 rules are implemented for C and 22 for C++ (see
 [docs/rules.md](docs/rules.md#c-and-c)), including C-specific ones for
 assignments that change nothing, temporaries that only relay a value, loops
 without an effect, unused includes and definitions, and unbounded string
-writes (`gets`, `sprintf`, `strcpy`, `scanf("%s")`). Big-O estimates use the specified
+writes (`gets`, `sprintf`, `strcpy`, `scanf("%s")`), sizes larger than their buffer
+and allocations used before a NULL check. Big-O estimates use the specified
 costs of the C library and the C++ standard library (`strlen` is O(n),
 `push_back` O(1), `std::set` lookups O(log n), `std::sort` O(n log n)), and say
 `unknown` for macros, calls into other files, `while` loops and recursion.
