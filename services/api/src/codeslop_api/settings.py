@@ -11,6 +11,8 @@ class Settings:
     environment: str = "development"
     cors_origins: tuple[str, ...] = ("http://localhost:5173",)
     max_source_bytes: int = 200_000
+    rate_limit_per_minute: int = 60  # per client IP; 0 disables the limiter
+    trust_proxy_headers: bool = False  # use X-Forwarded-For for the client IP (only behind a trusted proxy)
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> Settings:
@@ -20,4 +22,6 @@ class Settings:
             environment=env.get("CODESLOP_ENV", cls.environment),
             cors_origins=tuple(o.strip() for o in origins.split(",") if o.strip()) if origins else cls.cors_origins,
             max_source_bytes=int(env.get("CODESLOP_MAX_SOURCE_BYTES", cls.max_source_bytes)),
+            rate_limit_per_minute=int(env.get("CODESLOP_RATE_LIMIT_PER_MINUTE", cls.rate_limit_per_minute)),
+            trust_proxy_headers=env.get("CODESLOP_TRUST_PROXY_HEADERS", "").lower() in {"1", "true", "yes"},
         )

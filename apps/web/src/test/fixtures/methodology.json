@@ -1,0 +1,150 @@
+{
+ "formula": "overall = \u03a3 weight[d] \u00d7 score[d]; score[d] = max(0, 100 \u2212 \u03a3 deductions[d]); finding deduction = severity_points \u00d7 confidence \u00f7 size_factor, size_factor = max(1, \u221a(code_lines \u00f7 100))",
+ "weights": {
+  "efficiency": 0.2,
+  "complexity": 0.15,
+  "redundancy": 0.15,
+  "readability": 0.15,
+  "maintainability": 0.15,
+  "simplicity": 0.1,
+  "reliability": 0.1
+ },
+ "severity_points": {
+  "info": 2.0,
+  "low": 6.0,
+  "medium": 12.0,
+  "high": 20.0
+ },
+ "limitations": [
+  "Scores reflect only what the static rules and metrics can see; a high score is not proof of good design.",
+  "Rules are heuristics with stated confidence; some findings may be intentional in context.",
+  "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
+  "The maintainability index is an empirical formula calibrated on other codebases.",
+  "AI-style pattern assessment is never part of this score."
+ ],
+ "complexity_assumptions": [
+  "n is the size of the largest input; every input collection is assumed to have size n.",
+  "Auxiliary space only: the inputs themselves are not counted."
+ ],
+ "rules": [
+  {
+   "rule_id": "CS001",
+   "name": "unused-variable",
+   "dimension": "redundancy",
+   "description": "A local variable is assigned but its value is never read.",
+   "rationale": "Dead assignments make readers wonder what the value was for, and often point to a forgotten step or a leftover from refactoring."
+  },
+  {
+   "rule_id": "CS002",
+   "name": "unreachable-code",
+   "dimension": "redundancy",
+   "description": "Statements that follow a return, raise, break or continue in the same block can never run.",
+   "rationale": "Code that can never run still has to be read and maintained, and it usually signals a logic mistake."
+  },
+  {
+   "rule_id": "CS003",
+   "name": "duplicate-expression",
+   "dimension": "redundancy",
+   "description": "The same non-trivial expression is computed more than once on values that do not change in between.",
+   "rationale": "Recomputing the same value wastes work and creates two places that must be kept in sync when the formula changes."
+  },
+  {
+   "rule_id": "CS004",
+   "name": "excessive-nesting",
+   "dimension": "readability",
+   "description": "Blocks are nested deeper than the configured limit, which makes control flow hard to follow.",
+   "rationale": "Each nesting level adds a condition the reader must hold in mind; deep nesting is strongly linked to defects."
+  },
+  {
+   "rule_id": "CS005",
+   "name": "high-cyclomatic-complexity",
+   "dimension": "complexity",
+   "description": "A function has more independent paths than the configured limit.",
+   "rationale": "Every independent path needs its own test; high complexity makes a function hard to test, review and change safely."
+  },
+  {
+   "rule_id": "CS006",
+   "name": "loop-invariant-computation",
+   "dimension": "efficiency",
+   "description": "A linear-time call whose inputs do not change inside the loop is recomputed on every iteration.",
+   "rationale": "Recomputing a linear-time result on every iteration turns an O(n) loop into O(n\u00b2) work for no benefit."
+  },
+  {
+   "rule_id": "CS007",
+   "name": "single-method-class",
+   "dimension": "simplicity",
+   "description": "A class holds only `__init__` and one public method, so it behaves like a function with extra steps.",
+   "rationale": "A class used as a one-shot function adds a constructor, state and indirection without adding behaviour."
+  },
+  {
+   "rule_id": "CS008",
+   "name": "list-membership-in-loop",
+   "dimension": "efficiency",
+   "description": "A membership test against a list runs inside a loop, making the loop quadratic.",
+   "rationale": "Each `in` on a list scans it from the start, so a loop doing lookups becomes quadratic; sets answer in O(1) on average."
+  },
+  {
+   "rule_id": "CS009",
+   "name": "range-len-indexing",
+   "dimension": "readability",
+   "description": "`for i in range(len(x))` followed by `x[i]` is a manual version of `enumerate`.",
+   "rationale": "Indexing by position hides the intent and invites off-by-one errors; `enumerate` says exactly what is meant."
+  },
+  {
+   "rule_id": "CS010",
+   "name": "string-concatenation-in-loop",
+   "dimension": "efficiency",
+   "description": "A string is built with `+=` inside a loop.",
+   "rationale": "Strings are immutable, so `+=` may copy the whole string each time; `''.join` builds it once."
+  },
+  {
+   "rule_id": "CS011",
+   "name": "trivial-wrapper",
+   "dimension": "simplicity",
+   "description": "A function only forwards its parameters, unchanged, to another call.",
+   "rationale": "A wrapper that adds nothing is one more name to learn and one more hop when reading the code."
+  },
+  {
+   "rule_id": "CS012",
+   "name": "redundant-boolean",
+   "dimension": "simplicity",
+   "description": "Boolean logic is spelled out longhand: `if c: return True else: return False`, or `x == True`.",
+   "rationale": "Spelling out boolean logic longhand adds lines and branches that hide a one-expression answer."
+  },
+  {
+   "rule_id": "CS013",
+   "name": "bare-except",
+   "dimension": "reliability",
+   "description": "`except:` catches everything, including KeyboardInterrupt and SystemExit.",
+   "rationale": "A bare `except:` also catches Ctrl+C and interpreter shutdown, and hides the real error."
+  },
+  {
+   "rule_id": "CS014",
+   "name": "mutable-default-argument",
+   "dimension": "reliability",
+   "description": "A mutable default value is created once and shared across calls.",
+   "rationale": "Default values are evaluated once, so a mutable default keeps changes from one call to the next."
+  },
+  {
+   "rule_id": "CS015",
+   "name": "long-function",
+   "dimension": "readability",
+   "description": "A function is longer than the configured number of lines.",
+   "rationale": "Long functions usually do several jobs; they are harder to name, test and reuse."
+  },
+  {
+   "rule_id": "CS016",
+   "name": "too-many-parameters",
+   "dimension": "simplicity",
+   "description": "A function takes more parameters than the configured limit.",
+   "rationale": "Many parameters make calls error-prone and often mean the function has more than one responsibility."
+  },
+  {
+   "rule_id": "CS017",
+   "name": "silenced-exception",
+   "dimension": "reliability",
+   "description": "An exception handler does nothing, so failures disappear without a trace.",
+   "rationale": "Swallowing an exception silently turns a visible failure into wrong behaviour later, far from the cause."
+  }
+ ]
+}

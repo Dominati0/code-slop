@@ -1,41 +1,37 @@
-import { useEffect, useState } from "react";
-import { getHealth, type Health } from "./lib/api";
+import { Layout } from "./components/Layout";
+import { AnalysisProvider } from "./lib/analysis";
+import { Link, usePathname } from "./lib/router";
+import Analyzer from "./pages/Analyzer";
+import Docs from "./pages/Docs";
+import Landing from "./pages/Landing";
+import Report from "./pages/Report";
 
-type State = { kind: "loading" } | { kind: "ok"; health: Health } | { kind: "error"; message: string };
+const ROUTES: Record<string, () => React.JSX.Element> = {
+  "/": Landing,
+  "/analyze": Analyzer,
+  "/report": Report,
+  "/docs": Docs,
+};
 
-// Phase 1 shell. The landing page, analyzer and reports arrive in Phase 4; until
-// then this page shows only what is real: the live status of the API and engine.
-export default function App() {
-  const [state, setState] = useState<State>({ kind: "loading" });
-
-  useEffect(() => {
-    getHealth()
-      .then((health) => setState({ kind: "ok", health }))
-      .catch((err: Error) => setState({ kind: "error", message: err.message }));
-  }, []);
-
+function NotFound() {
   return (
-    <main className="mx-auto max-w-3xl px-6 py-24">
-      <p className="font-mono text-xs uppercase tracking-widest text-neutral-500">Code Slop</p>
-      <h1 className="mt-4 text-4xl font-semibold tracking-tight">Your code works. But is it good?</h1>
-      <p className="mt-4 text-neutral-600">
-        The web interface is under construction. The analysis engine is available today through Python.
-      </p>
-      <section className="mt-12 border border-neutral-200 p-4 font-mono text-sm" aria-live="polite">
-        <h2 className="mb-2 text-neutral-500">API status</h2>
-        {state.kind === "loading" && <p>Checking…</p>}
-        {state.kind === "error" && <p role="alert">{state.message}</p>}
-        {state.kind === "ok" && (
-          <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1">
-            <dt className="text-neutral-500">status</dt>
-            <dd>{state.health.status}</dd>
-            <dt className="text-neutral-500">engine</dt>
-            <dd>{state.health.engine_version}</dd>
-            <dt className="text-neutral-500">languages</dt>
-            <dd>{state.health.supported_languages.join(", ")}</dd>
-          </dl>
-        )}
-      </section>
-    </main>
+    <div className="mx-auto max-w-4xl px-4 py-20">
+      <h1 className="text-2xl font-semibold">Page not found</h1>
+      <Link href="/" className="mt-4 inline-block underline underline-offset-4">
+        Go home
+      </Link>
+    </div>
+  );
+}
+
+export default function App() {
+  const path = usePathname().replace(/\/+$/, "") || "/";
+  const Page = ROUTES[path] ?? NotFound;
+  return (
+    <AnalysisProvider>
+      <Layout>
+        <Page />
+      </Layout>
+    </AnalysisProvider>
   );
 }

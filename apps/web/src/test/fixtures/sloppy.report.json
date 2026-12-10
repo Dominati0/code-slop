@@ -1,0 +1,718 @@
+{
+ "schema_version": "1",
+ "engine_version": "0.1.0.dev0",
+ "language": "python",
+ "filename": "sloppy.py",
+ "parsed": true,
+ "syntax_error": null,
+ "findings": [
+  {
+   "rule_id": "CS007",
+   "name": "single-method-class",
+   "severity": "low",
+   "dimension": "simplicity",
+   "message": "Class `OrderProcessor` only has `__init__` and `process()`.",
+   "location": {
+    "line": 1,
+    "column": 1,
+    "end_line": 15,
+    "end_column": 22
+   },
+   "evidence": "class OrderProcessor: methods = __init__, process",
+   "confidence": 0.6,
+   "suggestion": "Consider a plain function that takes the constructor arguments plus the arguments of `process()`; use `functools.partial` if you need to pre-bind configuration.",
+   "symbol": "OrderProcessor"
+  },
+  {
+   "rule_id": "CS014",
+   "name": "mutable-default-argument",
+   "severity": "medium",
+   "dimension": "reliability",
+   "message": "`process` uses the mutable default `[]`, which is shared between calls.",
+   "location": {
+    "line": 5,
+    "column": 35,
+    "end_line": 5,
+    "end_column": 37
+   },
+   "evidence": "def process(self, blocked_ids=[]):",
+   "confidence": 0.95,
+   "suggestion": "Default to `None` and create the object inside the function.",
+   "symbol": "OrderProcessor.process"
+  },
+  {
+   "rule_id": "CS001",
+   "name": "unused-variable",
+   "severity": "low",
+   "dimension": "redundancy",
+   "message": "Local variable `unused_total` is assigned but never used.",
+   "location": {
+    "line": 8,
+    "column": 9,
+    "end_line": 8,
+    "end_column": 21
+   },
+   "evidence": "unused_total = 0",
+   "confidence": 0.9,
+   "suggestion": "Remove the assignment to `unused_total`; keep the right-hand side only if it has side effects.",
+   "symbol": "OrderProcessor.process"
+  },
+  {
+   "rule_id": "CS009",
+   "name": "range-len-indexing",
+   "severity": "low",
+   "dimension": "readability",
+   "message": "Loop indexes `self.orders[i]` via `range(len(self.orders))`.",
+   "location": {
+    "line": 9,
+    "column": 9,
+    "end_line": 14,
+    "end_column": 39
+   },
+   "evidence": "for i in range(len(self.orders)):\n...",
+   "confidence": 0.9,
+   "suggestion": "Use `for i, item in enumerate(self.orders):` (or iterate `self.orders` directly if the index is not needed).",
+   "symbol": "OrderProcessor.process"
+  },
+  {
+   "rule_id": "CS008",
+   "name": "list-membership-in-loop",
+   "severity": "medium",
+   "dimension": "efficiency",
+   "message": "`order['id'] in blocked` scans the list `blocked` on every iteration (O(n) per lookup).",
+   "location": {
+    "line": 11,
+    "column": 16,
+    "end_line": 11,
+    "end_column": 38
+   },
+   "evidence": "`blocked` is assigned a list in this scope; lookup is inside the loop on line 9",
+   "confidence": 0.8,
+   "suggestion": "If the elements are hashable, build `blocked` as a set (or keep a set alongside it) for O(1) average lookups.",
+   "symbol": "OrderProcessor.process"
+  },
+  {
+   "rule_id": "CS001",
+   "name": "unused-variable",
+   "severity": "low",
+   "dimension": "redundancy",
+   "message": "Local variable `limit` is assigned but never used.",
+   "location": {
+    "line": 13,
+    "column": 13,
+    "end_line": 13,
+    "end_column": 18
+   },
+   "evidence": "limit = max(blocked_ids)",
+   "confidence": 0.9,
+   "suggestion": "Remove the assignment to `limit`; keep the right-hand side only if it has side effects.",
+   "symbol": "OrderProcessor.process"
+  },
+  {
+   "rule_id": "CS006",
+   "name": "loop-invariant-computation",
+   "severity": "medium",
+   "dimension": "efficiency",
+   "message": "`max(blocked_ids)` is recomputed on every iteration of the loop on line 9, but its inputs do not change inside the loop.",
+   "location": {
+    "line": 13,
+    "column": 21,
+    "end_line": 13,
+    "end_column": 37
+   },
+   "evidence": "loop on line 9; inputs blocked_ids are not modified in its body",
+   "confidence": 0.85,
+   "suggestion": "Compute `max(blocked_ids)` once before the loop and reuse the result.",
+   "symbol": "OrderProcessor.process"
+  },
+  {
+   "rule_id": "CS010",
+   "name": "string-concatenation-in-loop",
+   "severity": "low",
+   "dimension": "efficiency",
+   "message": "String `result` is grown with `+=` inside a loop.",
+   "location": {
+    "line": 14,
+    "column": 13,
+    "end_line": 14,
+    "end_column": 39
+   },
+   "evidence": "result += str(order[\"id\"])",
+   "confidence": 0.7,
+   "suggestion": "Collect the pieces in a list and call `''.join(parts)` once; repeated concatenation can copy the string on every iteration.",
+   "symbol": "OrderProcessor.process"
+  },
+  {
+   "rule_id": "CS012",
+   "name": "redundant-boolean",
+   "severity": "low",
+   "dimension": "simplicity",
+   "message": "An if/else only returns True or False.",
+   "location": {
+    "line": 19,
+    "column": 5,
+    "end_line": 22,
+    "end_column": 21
+   },
+   "evidence": "if flag == True:\n    return True\nelse:\n    return False",
+   "confidence": 0.95,
+   "suggestion": "Replace the whole statement with `return bool(flag == True)` (drop `bool()` if the condition is already a boolean).",
+   "symbol": "is_valid"
+  },
+  {
+   "rule_id": "CS012",
+   "name": "redundant-boolean",
+   "severity": "low",
+   "dimension": "simplicity",
+   "message": "Comparison `flag == True` compares against a boolean literal.",
+   "location": {
+    "line": 19,
+    "column": 8,
+    "end_line": 19,
+    "end_column": 20
+   },
+   "evidence": "flag == True",
+   "confidence": 0.85,
+   "suggestion": "Use the value directly (`if x:` / `if not x:`).",
+   "symbol": "is_valid"
+  },
+  {
+   "rule_id": "CS011",
+   "name": "trivial-wrapper",
+   "severity": "low",
+   "dimension": "simplicity",
+   "message": "`get_total` only forwards its arguments to `add`.",
+   "location": {
+    "line": 25,
+    "column": 1,
+    "end_line": 26,
+    "end_column": 21
+   },
+   "evidence": "def get_total(a, b):\n    return add(a, b)",
+   "confidence": 0.8,
+   "suggestion": "Call `add` directly, or alias it (`get_total = add`) if the name is part of an API.",
+   "symbol": "get_total"
+  },
+  {
+   "rule_id": "CS013",
+   "name": "bare-except",
+   "severity": "medium",
+   "dimension": "reliability",
+   "message": "Bare `except:` catches every exception, including interrupts and exits.",
+   "location": {
+    "line": 36,
+    "column": 5,
+    "end_line": 37,
+    "end_column": 13
+   },
+   "evidence": "except:\n    pass",
+   "confidence": 1.0,
+   "suggestion": "Catch the specific exceptions you expect, or at least `except Exception:`.",
+   "symbol": "risky"
+  },
+  {
+   "rule_id": "CS017",
+   "name": "silenced-exception",
+   "severity": "low",
+   "dimension": "reliability",
+   "message": "Exception handler for everything silently ignores the error.",
+   "location": {
+    "line": 36,
+    "column": 5,
+    "end_line": 37,
+    "end_column": 13
+   },
+   "evidence": "except:\n    pass",
+   "confidence": 0.8,
+   "suggestion": "Log the error, handle it, or use `contextlib.suppress(...)` to make the intent explicit.",
+   "symbol": "risky"
+  },
+  {
+   "rule_id": "CS002",
+   "name": "unreachable-code",
+   "severity": "medium",
+   "dimension": "redundancy",
+   "message": "1 statement(s) after `return` on line 38 can never execute.",
+   "location": {
+    "line": 39,
+    "column": 5,
+    "end_line": 39,
+    "end_column": 18
+   },
+   "evidence": "line 38: return None\nunreachable: lines 39\u201339",
+   "confidence": 1.0,
+   "suggestion": "Delete the unreachable statements, or move them before the `return` if they were meant to run.",
+   "symbol": "risky"
+  },
+  {
+   "rule_id": "CS004",
+   "name": "excessive-nesting",
+   "severity": "medium",
+   "dimension": "readability",
+   "message": "`deep` nests blocks 6 levels deep (limit 4).",
+   "location": {
+    "line": 48,
+    "column": 25,
+    "end_line": 49,
+    "end_column": 40
+   },
+   "evidence": "deepest block starts on line 48: if cell > 2:",
+   "confidence": 1.0,
+   "suggestion": "Use guard clauses (early return/continue), or extract the inner block into a helper function.",
+   "symbol": "deep"
+  },
+  {
+   "rule_id": "CS003",
+   "name": "duplicate-expression",
+   "severity": "low",
+   "dimension": "redundancy",
+   "message": "`width * height + depth` is computed 2 times (lines 54, 55).",
+   "location": {
+    "line": 55,
+    "column": 13,
+    "end_line": 55,
+    "end_column": 35
+   },
+   "evidence": "`width * height + depth` appears on lines 54, 55",
+   "confidence": 0.7,
+   "suggestion": "Compute it once, store it in a well-named variable, and reuse it.",
+   "symbol": "area"
+  }
+ ],
+ "metrics": {
+  "total_lines": 56,
+  "code_lines": 43,
+  "comment_lines": 0,
+  "blank_lines": 13,
+  "function_count": 8,
+  "class_count": 1,
+  "max_nesting_depth": 6,
+  "average_cyclomatic_complexity": 2.38,
+  "max_cyclomatic_complexity": 7,
+  "halstead_volume": 404.42,
+  "maintainability_index": 43.56,
+  "average_function_maintainability": 78.04,
+  "functions": [
+   {
+    "name": "__init__",
+    "qualified_name": "OrderProcessor.__init__",
+    "location": {
+     "line": 2,
+     "column": 5,
+     "end_line": 3,
+     "end_column": 29
+    },
+    "lines": 2,
+    "cyclomatic_complexity": 1,
+    "max_nesting_depth": 0,
+    "parameters": 2,
+    "maintainability_index": 91.19,
+    "time_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n."
+     ]
+    },
+    "space_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted."
+     ]
+    }
+   },
+   {
+    "name": "process",
+    "qualified_name": "OrderProcessor.process",
+    "location": {
+     "line": 5,
+     "column": 5,
+     "end_line": 15,
+     "end_column": 22
+    },
+    "lines": 11,
+    "cyclomatic_complexity": 4,
+    "max_nesting_depth": 2,
+    "parameters": 2,
+    "maintainability_index": 62.27,
+    "time_complexity": {
+     "kind": "estimated",
+     "notation": "O(n^2)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "line 9: loop over `range(len(self.orders))` (\u00d7n).",
+      "line 11: `in blocked` scans a sequence (O(n)).",
+      "Scalar conversions and print are treated as O(1)."
+     ]
+    },
+    "space_complexity": {
+     "kind": "estimated",
+     "notation": "O(n)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted."
+     ]
+    }
+   },
+   {
+    "name": "is_valid",
+    "qualified_name": "is_valid",
+    "location": {
+     "line": 18,
+     "column": 1,
+     "end_line": 22,
+     "end_column": 21
+    },
+    "lines": 5,
+    "cyclomatic_complexity": 2,
+    "max_nesting_depth": 1,
+    "parameters": 1,
+    "maintainability_index": 77.48,
+    "time_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n."
+     ]
+    },
+    "space_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted."
+     ]
+    }
+   },
+   {
+    "name": "get_total",
+    "qualified_name": "get_total",
+    "location": {
+     "line": 25,
+     "column": 1,
+     "end_line": 26,
+     "end_column": 21
+    },
+    "lines": 2,
+    "cyclomatic_complexity": 1,
+    "max_nesting_depth": 0,
+    "parameters": 2,
+    "maintainability_index": 88.56,
+    "time_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n."
+     ]
+    },
+    "space_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted."
+     ]
+    }
+   },
+   {
+    "name": "add",
+    "qualified_name": "add",
+    "location": {
+     "line": 29,
+     "column": 1,
+     "end_line": 30,
+     "end_column": 17
+    },
+    "lines": 2,
+    "cyclomatic_complexity": 1,
+    "max_nesting_depth": 0,
+    "parameters": 2,
+    "maintainability_index": 88.56,
+    "time_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n."
+     ]
+    },
+    "space_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted."
+     ]
+    }
+   },
+   {
+    "name": "risky",
+    "qualified_name": "risky",
+    "location": {
+     "line": 33,
+     "column": 1,
+     "end_line": 39,
+     "end_column": 18
+    },
+    "lines": 7,
+    "cyclomatic_complexity": 2,
+    "max_nesting_depth": 1,
+    "parameters": 1,
+    "maintainability_index": 73.84,
+    "time_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "line 35: calls `open(path).read`, whose cost is not visible to static analysis."
+     ]
+    },
+    "space_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "line 35: calls `open`, whose allocations are not visible."
+     ]
+    }
+   },
+   {
+    "name": "deep",
+    "qualified_name": "deep",
+    "location": {
+     "line": 42,
+     "column": 1,
+     "end_line": 50,
+     "end_column": 13
+    },
+    "lines": 9,
+    "cyclomatic_complexity": 7,
+    "max_nesting_depth": 6,
+    "parameters": 1,
+    "maintainability_index": 67.08,
+    "time_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "line 45: inner loop iterates over `row`, which is derived from the outer loop variable `row`; total work depends on the nested data's shape."
+     ]
+    },
+    "space_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "line 45: inner loop iterates over `row`, which is derived from the outer loop variable `row`; total work depends on the nested data's shape."
+     ]
+    }
+   },
+   {
+    "name": "area",
+    "qualified_name": "area",
+    "location": {
+     "line": 53,
+     "column": 1,
+     "end_line": 56,
+     "end_column": 24
+    },
+    "lines": 4,
+    "cyclomatic_complexity": 1,
+    "max_nesting_depth": 0,
+    "parameters": 3,
+    "maintainability_index": 75.36,
+    "time_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n."
+     ]
+    },
+    "space_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted."
+     ]
+    }
+   }
+  ]
+ },
+ "score": {
+  "overall": 83.0,
+  "dimensions": [
+   {
+    "dimension": "efficiency",
+    "score": 72.0,
+    "weight": 0.2,
+    "deductions": [
+     {
+      "dimension": "efficiency",
+      "points": 9.6,
+      "reason": "CS008 line 11: `order['id'] in blocked` scans the list `blocked` on every iteration (O(n) per lookup).",
+      "source": "CS008",
+      "line": 11
+     },
+     {
+      "dimension": "efficiency",
+      "points": 10.2,
+      "reason": "CS006 line 13: `max(blocked_ids)` is recomputed on every iteration of the loop on line 9, but its inputs do not change inside the loop.",
+      "source": "CS006",
+      "line": 13
+     },
+     {
+      "dimension": "efficiency",
+      "points": 4.2,
+      "reason": "CS010 line 14: String `result` is grown with `+=` inside a loop.",
+      "source": "CS010",
+      "line": 14
+     },
+     {
+      "dimension": "efficiency",
+      "points": 4.0,
+      "reason": "`OrderProcessor.process` is estimated at O(n^2) (static estimate, not measured)",
+      "source": "metric:time_complexity",
+      "line": null
+     }
+    ]
+   },
+   {
+    "dimension": "complexity",
+    "score": 100.0,
+    "weight": 0.15,
+    "deductions": []
+   },
+   {
+    "dimension": "redundancy",
+    "score": 73.0,
+    "weight": 0.15,
+    "deductions": [
+     {
+      "dimension": "redundancy",
+      "points": 5.4,
+      "reason": "CS001 line 8: Local variable `unused_total` is assigned but never used.",
+      "source": "CS001",
+      "line": 8
+     },
+     {
+      "dimension": "redundancy",
+      "points": 5.4,
+      "reason": "CS001 line 13: Local variable `limit` is assigned but never used.",
+      "source": "CS001",
+      "line": 13
+     },
+     {
+      "dimension": "redundancy",
+      "points": 12.0,
+      "reason": "CS002 line 39: 1 statement(s) after `return` on line 38 can never execute.",
+      "source": "CS002",
+      "line": 39
+     },
+     {
+      "dimension": "redundancy",
+      "points": 4.2,
+      "reason": "CS003 line 55: `width * height + depth` is computed 2 times (lines 54, 55).",
+      "source": "CS003",
+      "line": 55
+     }
+    ]
+   },
+   {
+    "dimension": "readability",
+    "score": 82.6,
+    "weight": 0.15,
+    "deductions": [
+     {
+      "dimension": "readability",
+      "points": 5.4,
+      "reason": "CS009 line 9: Loop indexes `self.orders[i]` via `range(len(self.orders))`.",
+      "source": "CS009",
+      "line": 9
+     },
+     {
+      "dimension": "readability",
+      "points": 12.0,
+      "reason": "CS004 line 48: `deep` nests blocks 6 levels deep (limit 4).",
+      "source": "CS004",
+      "line": 48
+     }
+    ]
+   },
+   {
+    "dimension": "maintainability",
+    "score": 100.0,
+    "weight": 0.15,
+    "deductions": []
+   },
+   {
+    "dimension": "simplicity",
+    "score": 80.8,
+    "weight": 0.1,
+    "deductions": [
+     {
+      "dimension": "simplicity",
+      "points": 3.6,
+      "reason": "CS007 line 1: Class `OrderProcessor` only has `__init__` and `process()`.",
+      "source": "CS007",
+      "line": 1
+     },
+     {
+      "dimension": "simplicity",
+      "points": 5.7,
+      "reason": "CS012 line 19: An if/else only returns True or False.",
+      "source": "CS012",
+      "line": 19
+     },
+     {
+      "dimension": "simplicity",
+      "points": 5.1,
+      "reason": "CS012 line 19: Comparison `flag == True` compares against a boolean literal.",
+      "source": "CS012",
+      "line": 19
+     },
+     {
+      "dimension": "simplicity",
+      "points": 4.8,
+      "reason": "CS011 line 25: `get_total` only forwards its arguments to `add`.",
+      "source": "CS011",
+      "line": 25
+     }
+    ]
+   },
+   {
+    "dimension": "reliability",
+    "score": 71.8,
+    "weight": 0.1,
+    "deductions": [
+     {
+      "dimension": "reliability",
+      "points": 11.4,
+      "reason": "CS014 line 5: `process` uses the mutable default `[]`, which is shared between calls.",
+      "source": "CS014",
+      "line": 5
+     },
+     {
+      "dimension": "reliability",
+      "points": 12.0,
+      "reason": "CS013 line 36: Bare `except:` catches every exception, including interrupts and exits.",
+      "source": "CS013",
+      "line": 36
+     },
+     {
+      "dimension": "reliability",
+      "points": 4.8,
+      "reason": "CS017 line 36: Exception handler for everything silently ignores the error.",
+      "source": "CS017",
+      "line": 36
+     }
+    ]
+   }
+  ],
+  "formula": "overall = \u03a3 weight[d] \u00d7 score[d]; score[d] = max(0, 100 \u2212 \u03a3 deductions[d]); finding deduction = severity_points \u00d7 confidence \u00f7 size_factor, size_factor = max(1, \u221a(code_lines \u00f7 100))",
+  "limitations": [
+   "Scores reflect only what the static rules and metrics can see; a high score is not proof of good design.",
+   "Rules are heuristics with stated confidence; some findings may be intentional in context.",
+   "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
+   "The maintainability index is an empirical formula calibrated on other codebases.",
+   "AI-style pattern assessment is never part of this score."
+  ]
+ }
+}

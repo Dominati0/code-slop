@@ -1,0 +1,151 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import App from "../App";
+import { navigate } from "../lib/router";
+import { json, METHODOLOGY, SLOPPY, stubApi, SYNTAX_ERROR } from "../test/helpers";
+
+vi.mock("../components/CodeEditor", () => import("../test/mockEditor"));
+
+function renderAt(path: string) {
+  window.history.pushState({}, "", path);
+  return render(<App />);
+}
+
+describe("landing page", () => {
+  it("analyses the example live and shows the real score", async () => {
+    const fetchMock = stubApi();
+    renderAt("/");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your code works. But is it good?");
+    expect(await screen.findByTestId("overall-score")).toBeTruthy();
+    expect(screen.getByTestId("overall-score").textContent).toBe(SLOPPY.score!.overall.toFixed(1));
+    expect(fetchMock).toHaveBeenCalledWith("/api/v1/analyze", expect.objectContaining({ method: "POST" }));
+  });
+
+  it("shows an error when the API is down", async () => {
+    vi.stubGlobal("fetch", async () => {
+      throw new TypeError("offline");
+    });
+    renderAt("/");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/unreachable/);
+  });
+
+  it("'Open in analyzer' loads the example into the editor", async () => {
+    stubApi();
+    renderAt("/");
+    fireEvent.click(screen.getByText(/Open in analyzer/));
+    const editor = (await screen.findByLabelText("Source code")) as HTMLTextAreaElement;
+    expect(editor.value).toContain("class OrderProcessor");
+  });
+});
+
+describe("analyzer", () => {
+  beforeEach(() => stubApi());
+
+  it("starts empty with the Analyze button disabled", async () => {
+    renderAt("/analyze");
+    expect(screen.getByText(/Paste Python code/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Analyze" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("sends the editor contents and renders score, findings and metrics", async () => {
+    const fetchMock = stubApi();
+    renderAt("/analyze");
+    fireEvent.change(await screen.findByLabelText("Source code"), { target: { value: "def f(a=[]):\n    return a\n" } });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
+    expect(await screen.findByTestId("overall-score")).toBeTruthy();
+    const body = JSON.parse(String(fetchMock.mock.calls.find((c) => String(c[0]).endsWith("/analyze"))![1]!.body));
+    expect(body.source).toBe("def f(a=[]):\n    return a\n");
+    expect(screen.getByRole("heading", { name: /Findings/ }).textContent).toContain(String(SLOPPY.findings.length));
+    expect(screen.getByText("Complexity metrics")).toBeTruthy();
+    expect(screen.getByTestId("marked-lines").textContent).toContain(String(SLOPPY.findings[0].location.line));
+  });
+
+  it("clicking a finding reveals its line and shows the suggestion", async () => {
+    renderAt("/analyze");
+    fireEvent.change(await screen.findByLabelText("Source code"), { target: { value: "x = 1\n" } });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
+    await screen.findByTestId("overall-score");
+    const target = SLOPPY.findings[2];
+    fireEvent.click(screen.getByText(target.message));
+    expect(screen.getByTestId("revealed-line").textContent).toBe(String(target.location.line));
+    expect(screen.getByText(target.suggestion)).toBeTruthy();
+  });
+
+  it("marks results as stale after the code changes", async () => {
+    renderAt("/analyze");
+    const editor = await screen.findByLabelText("Source code");
+    fireEvent.change(editor, { target: { value: "x = 1\n" } });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
+    await screen.findByTestId("overall-score");
+    fireEvent.change(editor, { target: { value: "x = 2\n" } });
+    expect(screen.getByText(/changed since this analysis/)).toBeTruthy();
+  });
+
+  it("shows syntax errors from the engine", async () => {
+    stubApi(() => json(SYNTAX_ERROR));
+    renderAt("/analyze");
+    fireEvent.change(await screen.findByLabelText("Source code"), { target: { value: "def f(:\n" } });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Syntax error on line 1/);
+  });
+
+  it("shows API errors", async () => {
+    stubApi(() => json({ detail: "Source is 300000 bytes; the limit is 200000." }, 413));
+    renderAt("/analyze");
+    fireEvent.change(await screen.findByLabelText("Source code"), { target: { value: "x = 1\n" } });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/the limit is 200000/);
+  });
+
+  it("loads an uploaded .py file and rejects other files", async () => {
+    renderAt("/analyze");
+    const input = screen.getByTestId("file-input");
+    fireEvent.change(input, { target: { files: [new File(["print('hi')\n"], "hello.py")] } });
+    await waitFor(() =>
+      expect((screen.getByLabelText("Source code") as HTMLTextAreaElement).value).toBe("print('hi')\n"),
+    );
+    expect(screen.getByText("hello.py")).toBeTruthy();
+    fireEvent.change(input, { target: { files: [new File(["x"], "notes.txt")] } });
+    expect((await screen.findByRole("alert")).textContent).toMatch(/only Python/);
+  });
+});
+
+describe("report page", () => {
+  it("has an empty state before any analysis", () => {
+    stubApi();
+    renderAt("/report");
+    expect(screen.getByText("No analysis yet")).toBeTruthy();
+  });
+
+  it("shows findings with rationale, deductions and complexity reasoning", async () => {
+    stubApi();
+    renderAt("/analyze");
+    fireEvent.change(await screen.findByLabelText("Source code"), { target: { value: "x = 1\n" } });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
+    await screen.findByTestId("overall-score");
+    act(() => navigate("/report"));
+    expect(await screen.findByText("Analysis report")).toBeTruthy();
+    const rationale = METHODOLOGY.rules.find((r) => r.rule_id === SLOPPY.findings[0].rule_id)!.rationale;
+    expect((await screen.findAllByText(rationale)).length).toBeGreaterThan(0);
+    expect(screen.getByText("Where points were deducted")).toBeTruthy();
+    expect(screen.getByText("Reasoning behind each estimate")).toBeTruthy();
+    const findings = screen.getByRole("heading", { name: /^Findings/ }).closest("section")!;
+    expect(within(findings).getAllByRole("listitem")).toHaveLength(SLOPPY.findings.length);
+  });
+});
+
+describe("docs page", () => {
+  it("renders the rule catalogue and weights from the API", async () => {
+    stubApi();
+    renderAt("/docs");
+    expect(await screen.findByText("CS017")).toBeTruthy();
+    expect(screen.getByText("Dimension weights")).toBeTruthy();
+    expect(screen.getAllByText(METHODOLOGY.limitations[0]).length).toBeGreaterThan(0);
+  });
+});
+
+it("unknown routes show a not-found page", () => {
+  stubApi();
+  renderAt("/nope");
+  expect(screen.getByText("Page not found")).toBeTruthy();
+});

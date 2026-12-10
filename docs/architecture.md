@@ -71,6 +71,13 @@ handling, terminal rendering and exit codes only. Everything it shows, including
 the rule rationale in `--explain` and each finding's score impact, comes from the
 engine. Its JSON output for one file is exactly `AnalysisReport.to_dict()`.
 
+**ADR-8: The web app has no analysis logic and almost no dependencies.** It
+renders the API's report JSON and the `/methodology` endpoint (rules, weights,
+limitations), so the docs page cannot drift from the engine. Routing is a
+40-line history-API router; Monaco is bundled locally and lazy-loaded only on
+the analyzer page, with only the Python grammar registered. Web test fixtures are
+real API responses regenerated with `npm run fixtures`.
+
 **ADR-6: Untrusted code is never executed by the engine or the API.** Static
 analysis only reads source. Benchmarking (Phase 6) will run in an isolated
 sandbox process with resource limits, never inside the API process.

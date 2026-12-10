@@ -1,17 +1,33 @@
-import { describe, expect, it } from "vitest";
-import { ApiError, getHealth } from "./api";
+import { describe, expect, it, vi } from "vitest";
+import { analyzeSource, ApiError, getHealth } from "./api";
 
-const ok = (body: unknown) => (async () => new Response(JSON.stringify(body), { status: 200 })) as typeof fetch;
+const respond = (body: unknown, status = 200) =>
+  vi.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
 
-describe("getHealth", () => {
+describe("api client", () => {
   it("returns the parsed health payload", async () => {
     const payload = { status: "ok", api_version: "0.1", engine_version: "0.1", supported_languages: ["python"] };
-    await expect(getHealth(ok(payload))).resolves.toEqual(payload);
+    await expect(getHealth(respond(payload))).resolves.toEqual(payload);
   });
 
-  it("raises ApiError with the status code on HTTP errors", async () => {
-    const failing = (async () => new Response("", { status: 503 })) as typeof fetch;
-    await expect(getHealth(failing)).rejects.toMatchObject({ name: "ApiError", status: 503 });
+  it("posts source, filename and language to /analyze", async () => {
+    const fetchMock = respond({ parsed: true });
+    await analyzeSource("x = 1\n", "a.py", fetchMock);
+    const [url, init] = (fetchMock as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(url).toBe("/api/v1/analyze");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({ source: "x = 1\n", filename: "a.py", language: "python" });
+  });
+
+  it("surfaces the API's error detail", async () => {
+    await expect(analyzeSource("x", null, respond({ detail: "Source is too big." }, 413))).rejects.toMatchObject({
+      status: 413,
+      message: "Source is too big.",
+    });
+  });
+
+  it("explains rate limiting", async () => {
+    await expect(analyzeSource("x", null, respond({}, 429))).rejects.toThrow(/Too many requests/);
   });
 
   it("raises ApiError when the network fails", async () => {
