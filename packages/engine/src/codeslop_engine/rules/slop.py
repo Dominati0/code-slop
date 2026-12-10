@@ -342,3 +342,48 @@ def redundant_conversion(ctx: RuleContext, spec: RuleSpec):
             message=f"`{ast.unparse(node)}`: {what}.",
             suggestion=f"Write `{replacement}`.",
             confidence=0.9)
+
+
+# --------------------------------------------------------------------------------------------- CS043
+
+_HTTP_METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "request"}
+
+
+def _requests_aliases(tree: ast.Module) -> tuple[set[str], set[str]]:
+    """Names bound to the `requests` module, and names imported from it (`from requests import get`)."""
+    modules, functions = set(), set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            modules |= {a.asname or a.name for a in node.names if a.name == "requests"}
+        elif isinstance(node, ast.ImportFrom) and node.module == "requests" and node.level == 0:
+            functions |= {a.asname or a.name for a in node.names if a.name in _HTTP_METHODS}
+    return modules, functions
+
+
+@rule("CS043", "request-without-timeout", Dimension.RELIABILITY,
+      "A `requests` call (`requests.get(url)`, `requests.post(…)`, …) without a `timeout=`.",
+      rationale=("`requests` waits forever by default: one unresponsive server hangs the caller (a worker, a "
+                 "cron job, a request handler) indefinitely. Bandit B113 and ruff S113 flag the same call."))
+def request_without_timeout(ctx: RuleContext, spec: RuleSpec):
+    if placeholders.skips_file(ctx.filename):
+        return  # tests talk to local servers they control
+    modules, functions = _requests_aliases(ctx.tree)
+    if not modules and not functions:
+        return
+    for node in ast.walk(ctx.tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        direct = isinstance(func, ast.Name) and func.id in functions
+        qualified = (isinstance(func, ast.Attribute) and func.attr in _HTTP_METHODS
+                     and isinstance(func.value, ast.Name) and func.value.id in modules)
+        if not (direct or qualified):
+            continue
+        if any(k.arg == "timeout" or k.arg is None for k in node.keywords):
+            continue  # set, or possibly passed through **kwargs
+        yield ctx.finding(
+            spec, node, severity=Severity.MEDIUM,
+            message=f"`{ast.unparse(node.func)}(…)` has no timeout: it waits forever if the server never answers.",
+            suggestion=("Pass a timeout in seconds, e.g. `timeout=10` (or `timeout=(3.05, 27)` for connect and "
+                        "read), and handle `requests.Timeout`."),
+            confidence=0.85)

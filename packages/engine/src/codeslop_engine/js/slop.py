@@ -175,3 +175,56 @@ def spread_accumulator(ctx: TreeRuleContext, spec: RuleSpec):
                 suggestion=f"Build the result in one pass: {fix}.{safety}",
                 confidence=0.85, evidence=" ".join(text(value).split())[:120])
             break
+
+
+# --------------------------------------------------------------------------------------------- CS042
+
+define("CS042", "async-callback-not-awaited", Dimension.RELIABILITY,
+       "An `async` function passed where its promise is ignored: `xs.forEach(async x => …)` or "
+       "`new Promise(async (resolve, reject) => …)`.",
+       rationale=("`forEach` discards what its callback returns, so the loop finishes before any of the awaited "
+                  "work does, the steps run concurrently in no guaranteed order, and a failure becomes an "
+                  "unhandled rejection. An async Promise executor loses errors thrown after its first `await` "
+                  "(ESLint: no-async-promise-executor)."))
+
+_ASYNC_FUNCTIONS = {"arrow_function", "function_expression", "function"}
+
+
+def _is_async(node: Node) -> bool:
+    return node.type in _ASYNC_FUNCTIONS and any(c.type == "async" for c in node.children)
+
+
+@implements("CS042", *JS)
+def async_callback_not_awaited(ctx: TreeRuleContext, spec: RuleSpec):
+    for node in syntax.walk(ctx.root):
+        if node.type == "call_expression":
+            callee = node.child_by_field_name("function")
+            prop = callee.child_by_field_name("property") if callee is not None and \
+                callee.type == "member_expression" else None
+            args = [a for a in (node.child_by_field_name("arguments") or node).named_children if a.type != "comment"]
+            if prop is None or text(prop) != "forEach" or not args or not _is_async(args[0]):
+                continue
+            target = " ".join(text(callee.child_by_field_name("object") or callee).split())
+            if len(target) > 40:
+                target = "xs"
+            yield ctx.finding(
+                spec, args[0], severity=Severity.MEDIUM,
+                message=(f"`{target}.forEach` ignores the promises its async callback returns: the loop ends before "
+                         "the awaited work does, and errors become unhandled rejections."),
+                suggestion=(f"Run the steps in order with `for (const x of {target}) {{ await … }}`, or together "
+                            f"with `await Promise.all({target}.map(async (x) => …))` (Map and Set: iterate "
+                            "`.values()` or `.entries()`)."),
+                confidence=0.8, evidence=" ".join(text(node).split())[:100])
+        elif node.type == "new_expression":
+            ctor = node.child_by_field_name("constructor")
+            args = node.child_by_field_name("arguments")
+            first = next((a for a in args.named_children if a.type != "comment"), None) if args is not None else None
+            if ctor is None or text(ctor) != "Promise" or first is None or not _is_async(first):
+                continue
+            yield ctx.finding(
+                spec, first, severity=Severity.MEDIUM,
+                message=("An async Promise executor: an error thrown after its first `await` rejects nothing and is "
+                         "lost, and the wrapper is usually unnecessary."),
+                suggestion=("Make the enclosing function `async` and `await` the work directly, or keep a plain "
+                            "(non-async) executor that calls `resolve` / `reject` from callbacks."),
+                confidence=0.85, evidence=" ".join(text(node).split())[:100])

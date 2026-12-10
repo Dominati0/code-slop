@@ -25,6 +25,7 @@ the ones below cannot, so they stay signals.
 | AIS010 | `success-flag-struct` | (C/C++) result structs with both a success flag and an error code / status field. |
 | AIS011 | `redundant-type-checks` | (Python) `if not isinstance(x, T): raise …` where `x` is already annotated `T`. |
 | AIS012 | `grandiose-names` | Class or function names with "Enterprise", "Universal", "Ultimate", "Advanced", "Robust", … |
+| AIS013 | `swallowed-exception` | (Python) `except Exception` (or bare `except`) handlers that only print or log the error and then return `None` / `False`, `pass` or `continue`. Sometimes right at a program's top level, hence a signal. |
 
 Findings of CS021 (banner comments), CS023 (store-then-return), CS031
 (placeholder comments) and CS032 (handlers that only rethrow) are also listed as
@@ -40,8 +41,8 @@ fixed disclaimer.
 
 Measured on 2,927 real-world files (CPython, Django, Flask, requests, Express,
 axios, Lua, Redis, LevelDB, Dear ImGui, TheAlgorithms/C-Plus-Plus and VS Code's
-`base`, tests excluded): 93.3% `insufficient_evidence`, 6.3% `few_signals`,
-0.4% `some_signals`, none `many_signals`. On the slop corpus every entry marked
+`base`, tests excluded): 92.9% `insufficient_evidence`, 6.6% `few_signals`,
+0.5% `some_signals`, none `many_signals`. On the slop corpus every entry marked
 `heuristic` raises at least one signal, and no clean rewrite raises any.
 
 ## Where it shows

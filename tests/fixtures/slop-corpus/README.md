@@ -58,6 +58,7 @@ uv run python benchmarks/slop_corpus.py
 | [Use a list as a FIFO queue with pop(0)](python/pop-front-queue/) | efficiency | list.pop(0) shifts every remaining element: draining n items costs O(n²). | collections.deque with popleft() is O(1); or iterate directly when nothing is appended. | CS034 |
 | [Count frequencies with list.count in a loop](python/count-in-loop/) | efficiency | items.count(item) scans the whole list for every item: O(n²). | collections.Counter(items): one pass. | CS008 |
 | [Nested loops to find a pair](python/pair-search/) | efficiency | Comparing every pair is O(n²) when a set of seen values answers the question in one pass. | Keep a set of seen numbers and test target - n: O(n) time, O(n) memory. | CS009; complexity estimate |
+| [HTTP call without a timeout, errors printed and swallowed](python/request-without-timeout/) | reliability | requests waits forever by default, so one unresponsive server hangs the caller; and `except Exception: print(...); return None` turns every failure, including bugs, into a None the caller has to guess about. | Pass timeout=, let the exception reach a caller that can handle it, and take the session as a parameter. | CS043 |
 
 ### JavaScript
 
@@ -71,6 +72,7 @@ uv run python benchmarks/slop_corpus.py
 | [Booleans converted to booleans](javascript/redundant-boolean-conversion/) | slop | cond ? true : false, Boolean(a === b) and if (x) return true; else return false; all wrap a value that is already a boolean. | Return the condition. | CS012 |
 | [JSDoc and line comments that narrate the code](javascript/restating-comments/) | slop | The JSDoc repeats the name, and each comment narrates the next line. The loop re-implements filter(). | users.filter(u => u.active); comment only what is not obvious. | heuristic: restating-comment, boilerplate-docstring |
 | [Array.find inside map (a nested-loop join)](javascript/find-in-map/) | efficiency | authors.find runs for every post: O(posts × authors). | Build a Map from id to author once: O(posts + authors). | complexity estimate |
+| [forEach with an async callback; async Promise executor](javascript/async-foreach/) | reliability | forEach ignores the promises its callback returns: 'All records saved' is logged before any insert finishes, and a failed insert is an unhandled rejection. The async executor loses errors (a missing file never rejects the promise). | await Promise.all(records.map(...)) (or for...of with await when the inserts must run in order); make the function async instead of wrapping it in new Promise. | CS042 |
 
 ### TypeScript
 

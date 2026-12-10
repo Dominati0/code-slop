@@ -16,14 +16,14 @@ and C++. The analysis engine, CLI, API, web app, optional AI features
 
 ## What it finds today (Python)
 
-41 rules across seven quality dimensions (28 of them apply to Python), including
+43 rules across seven quality dimensions (29 of them apply to Python), including
 unused variables, unreachable code, duplicated expressions, excessive nesting,
 high cyclomatic complexity, loop-invariant work, list membership tests and
 `count` / `index` scans inside loops, lists used as queues, sorting to take a
 minimum, single-method classes, trivial wrappers, bare `except:`, mutable default
 arguments, loops that run once, values compared with themselves, nested `if`s
 that are one condition, unused imports, redundant conversions, handlers that
-only rethrow and placeholder code ("In a real application, you would…"). See
+only rethrow, HTTP calls without a timeout and placeholder code ("In a real application, you would…"). See
 [docs/rules.md](docs/rules.md).
 
 ## Teaching it what slop looks like
@@ -31,7 +31,7 @@ only rethrow and placeholder code ("In a real application, you would…"). See
 The [slop corpus](tests/fixtures/slop-corpus/README.md) is a set of annotated
 examples of the code coding assistants tend to write, each with why it is slop,
 a clean rewrite, and how Code Slop detects it. Patterns that can be told apart
-from legitimate code became rules (CS031–CS041, checked against about 25,000
+from legitimate code became rules (CS031–CS043, checked against about 25,000
 real-world files); efficiency rewrites are backed by measurements
 (`codeslop bench` and small C/C++/Node harnesses). The rest are
 [AI-style signals](docs/ai-style.md): a heuristic reported with every analysis,
@@ -52,7 +52,7 @@ and reported as `unknown` with a reason otherwise.
 ## JavaScript and TypeScript
 
 `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts` and `.cts` files are parsed
-with Tree-sitter. 20 of the 41 rules are implemented for them; the others rest
+with Tree-sitter. 21 of the 43 rules are implemented for them; the others rest
 on Python or C semantics that JavaScript does not share and are skipped (see
 [docs/rules.md](docs/rules.md#javascript-and-typescript)). Metrics and scoring
 use the same definitions as for Python, and so do the conservative Big-O

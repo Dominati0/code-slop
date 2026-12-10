@@ -489,3 +489,46 @@ def test_cs041_reports_conversions_to_the_same_type(source, replacement):
 ])
 def test_cs041_ignores_conversions_that_may_matter(source):
     assert lines(source, "a.py", "CS041") == []
+
+
+# CS042 async-callback-not-awaited --------------------------------------------------------------------------
+
+@pytest.mark.parametrize(("source", "filename"), [
+    ("async function f(xs) {\n  xs.forEach(async (x) => { await g(x); });\n}\n", "a.js"),
+    ("function f(m: Map<string, number>) {\n  m.forEach(async function (v) { await g(v); });\n}\n", "a.ts"),
+    ("function f() {\n  return new Promise(async (resolve) => { resolve(await g()); });\n}\n", "a.js"),
+])
+def test_cs042_reports_ignored_async_callbacks(source, filename):
+    assert lines(source, filename, "CS042") == [2]
+
+
+@pytest.mark.parametrize("source", [
+    "async function f(xs) {\n  for (const x of xs) await g(x);\n}\n",
+    "async function f(xs) {\n  await Promise.all(xs.map(async (x) => g(x)));\n}\n",
+    "function f(xs) {\n  xs.forEach((x) => g(x));\n}\n",
+    "function f() {\n  return new Promise((resolve) => setTimeout(resolve, 10));\n}\n",
+])
+def test_cs042_ignores_awaited_or_synchronous_callbacks(source):
+    assert lines(source, "a.js", "CS042") == []
+
+
+# CS043 request-without-timeout -----------------------------------------------------------------------------
+
+@pytest.mark.parametrize("source", [
+    "import requests\n\ndef f(u):\n    return requests.get(u).json()\n",
+    "import requests as rq\n\ndef f(u, d):\n    return rq.post(u, json=d)\n",
+    "from requests import get\n\ndef f(u):\n    return get(u, stream=True)\n",
+])
+def test_cs043_reports_requests_without_timeout(source):
+    assert lines(source, "client.py", "CS043") == [4]
+
+
+@pytest.mark.parametrize(("source", "filename"), [
+    ("import requests\n\ndef f(u):\n    return requests.get(u, timeout=5)\n", "client.py"),
+    ("import requests\n\ndef f(u, **kw):\n    return requests.get(u, **kw)\n", "client.py"),
+    ("import httpx\n\ndef f(u):\n    return httpx.get(u)\n", "client.py"),  # httpx has a default timeout
+    ("def f(session, u):\n    return session.get(u)\n", "client.py"),
+    ("import requests\n\ndef test_f(u):\n    requests.get(u)\n", "tests/test_client.py"),
+])
+def test_cs043_ignores_calls_with_a_timeout_or_other_clients(source, filename):
+    assert lines(source, filename, "CS043") == []

@@ -202,6 +202,31 @@ def _names(classes: list[tuple[int, str, int]], functions: list[tuple[int, str]]
 _ARG_LINE = re.compile(r"^\s*(\w+)\s*(?:\([^)]*\))?\s*:\s*(.+)$")
 
 
+def _prints_and_moves_on(handler: ast.ExceptHandler) -> bool:
+    """`except Exception as e: print(f"Error: {e}"); return None` (and logging, pass, continue)."""
+    broad = handler.type is None or (isinstance(handler.type, ast.Name)
+                                     and handler.type.id in {"Exception", "BaseException"})
+    if not broad or not handler.body:
+        return False
+    reported = False
+    for stmt in handler.body:
+        if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call):
+            func = stmt.value.func
+            name = func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else ""
+            if name not in {"print", "error", "exception", "warning", "warn", "info", "debug"}:
+                return False
+            reported = True
+        elif isinstance(stmt, ast.Pass | ast.Continue):
+            continue
+        elif isinstance(stmt, ast.Return):
+            if stmt.value is not None and not (isinstance(stmt.value, ast.Constant)
+                                               and stmt.value.value in (None, False, "", 0)):
+                return False
+        else:
+            return False
+    return reported
+
+
 def _docs_echo_names(doc: str) -> bool:
     """Every documented parameter's description only repeats its name and type ("numbers (list): A list of
     numbers.")."""
@@ -264,6 +289,11 @@ def _python_signals(tree: ast.Module, source: str, lines: list[str]) -> list[Sty
         signals.append(StyleSignal("AIS002", "boilerplate-docstrings",
                                    "Args docstrings whose parameter descriptions only repeat each name and type.",
                                    boiler[:20]))
+    swallowed = [h.lineno for h in ast.walk(tree) if isinstance(h, ast.ExceptHandler) and _prints_and_moves_on(h)]
+    if swallowed:
+        signals.append(StyleSignal("AIS013", "swallowed-exception",
+                                   "`except Exception` handlers that only print or log the error and carry on.",
+                                   swallowed[:20]))
     if defensive:
         signals.append(StyleSignal("AIS011", "redundant-type-checks",
                                    "isinstance checks that repeat the parameter's annotation and raise TypeError.",

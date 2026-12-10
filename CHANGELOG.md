@@ -26,9 +26,11 @@ All notable changes to this project are documented here. The format follows
   - CS033 `strlen-in-loop-condition` (C/C++), CS034 `list-as-queue` and CS035 `sort-for-min-max` (Python),
     CS036 `spread-accumulator` (JS/TS), CS037 `needless-copy` and CS038 `endl-in-loop` (C++).
   - CS039 `redundant-null-check` (C/C++), CS040 `unused-import` and CS041 `redundant-conversion` (Python).
+  - CS042 `async-callback-not-awaited` (JS/TS: `forEach(async …)`, async Promise executors) and CS043
+    `request-without-timeout` (Python `requests`).
   - CS023 `redundant-temporary` now also covers Python and JavaScript/TypeScript; CS008 also reports
     `list.count(x)` / `list.index(x)` in loops.
-- **AI-style signals** (`ai_style` in every report, a table in the CLI, evidence for AI Explain): 12
+- **AI-style signals** (`ai_style` in every report, a table in the CLI, evidence for AI Explain): 13
   deterministic stylistic signals from the corpus, with a fixed disclaimer. A heuristic, never a claim of
   authorship and never part of the score. See `docs/ai-style.md`.
 - C and C++ rules CS029 `buffer-size-mismatch` (a `scanf` width or `fgets` / `snprintf` size larger than the
