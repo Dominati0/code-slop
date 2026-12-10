@@ -3,6 +3,7 @@
 // requested from the configured AI provider. Nothing is executed or saved to disk.
 import { lazy, Suspense, useEffect, useState } from "react";
 import { AIGate } from "../components/AIGate";
+import { BenchmarkPanel } from "../components/BenchmarkPanel";
 import { UnverifiedClaims } from "../components/AIExplanation";
 import { ComparisonView } from "../components/ComparisonView";
 import { ErrorMessage, Loading } from "../components/StatusMessage";
@@ -181,6 +182,14 @@ export default function Lab() {
               </button>
             </div>
             <ComparisonView comparison={comparison} />
+            {!stale && comparison.validation.parses && (
+              <section aria-labelledby="bench-heading" className="space-y-3 border-t border-neutral-200 pt-6">
+                <h3 id="bench-heading" className="text-sm font-semibold">
+                  Measure it
+                </h3>
+                <BenchmarkPanel original={original} proposed={proposed} functions={sharedFunctions(comparison)} />
+              </section>
+            )}
           </section>
         )}
       </div>
@@ -228,4 +237,12 @@ function AINotesView({ notes }: { notes: AINotes }) {
       </p>
     </div>
   );
+}
+
+/** Top-level functions (no methods) present in both versions. */
+function sharedFunctions(c: Comparison): string[] {
+  const names = (r: Comparison["original"]) =>
+    new Set((r.metrics?.functions ?? []).map((f) => f.qualified_name).filter((n) => !n.includes(".")));
+  const after = names(c.proposed);
+  return [...names(c.original)].filter((n) => after.has(n));
 }

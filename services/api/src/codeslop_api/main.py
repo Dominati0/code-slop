@@ -7,11 +7,22 @@ lives only for the duration of that request.
 from __future__ import annotations
 
 import logging
+import threading
 from typing import Any
 
 import codeslop_ai
 import codeslop_engine
 from codeslop_ai import AINotConfiguredError, Provider, ProviderError, RefusalError, create_provider
+from codeslop_bench import (
+    INPUT_KINDS,
+    BenchmarkSpec,
+    BenchmarkSpecError,
+    SandboxError,
+    benchmark,
+    compare_benchmarks,
+    network_isolation_available,
+)
+from codeslop_bench.runner import NOTES as BENCH_NOTES
 from codeslop_engine import (
     AnalysisReport,
     Comparison,
@@ -34,6 +45,8 @@ from .schemas import (
     AIRequest,
     AIStatus,
     AnalyzeRequest,
+    BenchmarkRequest,
+    BenchmarkStatus,
     CompareRequest,
     ErrorResponse,
     HealthResponse,
@@ -44,6 +57,7 @@ from .settings import Settings
 
 log = logging.getLogger("codeslop.api")
 AI_PATHS = {"/api/v1/explain", "/api/v1/optimize"}
+BENCH_PATH = "/api/v1/benchmark"
 _ERRORS = {code: {"model": ErrorResponse} for code in (400, 413, 422, 429)}
 _AI_ERRORS = {**_ERRORS, **{code: {"model": ErrorResponse} for code in (502, 503)}}
 
@@ -53,6 +67,8 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
     settings = settings or Settings.from_env()
     limiter = RateLimiter(settings.rate_limit_per_minute)
     ai_limiter = RateLimiter(settings.ai_rate_limit_per_minute)
+    bench_limiter = RateLimiter(settings.bench_rate_limit_per_minute)
+    bench_slots = threading.BoundedSemaphore(max(1, settings.bench_concurrency))
     engine_config = EngineConfig(max_source_bytes=settings.max_source_bytes)
     if provider is None and settings.ai.enabled:
         provider = create_provider(settings.ai)  # misconfiguration fails at startup, not on first request
@@ -79,6 +95,8 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
             retry_after = limiter.check(client)
             if retry_after is None and request.url.path in AI_PATHS:
                 retry_after = ai_limiter.check(client)
+            if retry_after is None and request.url.path == BENCH_PATH:
+                retry_after = bench_limiter.check(client)
             if retry_after is not None:
                 return JSONResponse(
                     {"detail": "Rate limit exceeded. Try again shortly."},
@@ -105,6 +123,12 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
                 provider=provider.name if provider else None,
                 model=provider.model if provider else None,
                 destination=settings.ai.destination if provider else None,
+            ),
+            benchmarks=BenchmarkStatus(
+                enabled=settings.benchmarks_enabled,
+                network_isolated=network_isolation_available() if settings.benchmarks_enabled else None,
+                input_kinds=list(INPUT_KINDS),
+                max_n=settings.bench_max_n,
             ),
         )
 
@@ -184,6 +208,39 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
                 for r in all_rules()
             ],
         )
+
+    @v1.post(
+        "/benchmark",
+        responses={**_ERRORS, 503: {"model": ErrorResponse}},
+        summary="Run a function on generated inputs in the sandbox and measure it",
+    )
+    def run_benchmark(body: BenchmarkRequest) -> JSONResponse:
+        """Off unless CODESLOP_BENCHMARKS_ENABLED=true. Runs in a separate, limited, network-isolated process."""
+        if not settings.benchmarks_enabled:
+            raise HTTPException(status_code=503, detail="Benchmarking is disabled on this server. Static analysis "
+                                "and comparison work without it; the CLI can benchmark locally.")
+        for text in (body.original, body.proposed or ""):
+            if len(text.encode()) > settings.max_source_bytes:
+                raise HTTPException(status_code=413, detail="Source too large to benchmark.")
+        spec = BenchmarkSpec(function=body.function, input_kind=body.input_kind, sizes=tuple(body.sizes))
+        try:
+            spec.validate(max_n=settings.bench_max_n)
+        except BenchmarkSpecError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        if not bench_slots.acquire(blocking=False):
+            raise HTTPException(status_code=429, detail="Another benchmark is running. Try again shortly.")
+        try:
+            if body.proposed is not None:
+                return JSONResponse(compare_benchmarks(body.original, body.proposed, spec).to_dict())
+            run, isolated = benchmark(body.original, spec)
+            return JSONResponse({"spec": {**spec.__dict__, "sizes": list(spec.sizes)}, "original": run.to_dict(),
+                                 "network_isolated": isolated, "notes": BENCH_NOTES})
+        except BenchmarkSpecError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        except SandboxError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        finally:
+            bench_slots.release()
 
     app.include_router(v1)
     return app

@@ -17,6 +17,11 @@ class Settings:
     trust_proxy_headers: bool = False  # use X-Forwarded-For for the client IP (only behind a trusted proxy)
     ai_rate_limit_per_minute: int = 10  # stricter limit for endpoints that call an AI provider; 0 disables
     ai: AIConfig = field(default_factory=AIConfig)
+    # Benchmarks run submitted code (sandboxed). Off unless the operator turns them on.
+    benchmarks_enabled: bool = False
+    bench_rate_limit_per_minute: int = 5
+    bench_concurrency: int = 1
+    bench_max_n: int = 100_000
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> Settings:
@@ -30,4 +35,8 @@ class Settings:
             trust_proxy_headers=env.get("CODESLOP_TRUST_PROXY_HEADERS", "").lower() in {"1", "true", "yes"},
             ai_rate_limit_per_minute=int(env.get("CODESLOP_AI_RATE_LIMIT_PER_MINUTE", cls.ai_rate_limit_per_minute)),
             ai=AIConfig.from_env(env),
+            benchmarks_enabled=env.get("CODESLOP_BENCHMARKS_ENABLED", "").lower() in {"1", "true", "yes"},
+            bench_rate_limit_per_minute=int(env.get("CODESLOP_BENCH_RATE_LIMIT_PER_MINUTE", 5)),
+            bench_concurrency=int(env.get("CODESLOP_BENCH_CONCURRENCY", 1)),
+            bench_max_n=int(env.get("CODESLOP_BENCH_MAX_N", 100_000)),
         )

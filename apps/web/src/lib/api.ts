@@ -1,7 +1,15 @@
 // Typed client for the Code Slop API. The web app talks only to /api; the Vite
 // dev server (and the production reverse proxy) forwards it to FastAPI. No keys
 // or secrets ever live in frontend code.
-import type { AIExplanation, AIOptimization, AnalysisReport, Comparison, Health, Methodology } from "./types";
+import type {
+  AIExplanation,
+  AIOptimization,
+  AnalysisReport,
+  BenchmarkComparison,
+  Comparison,
+  Health,
+  Methodology,
+} from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -96,4 +104,17 @@ export function optimizeSource(
   fetchImpl: typeof fetch = fetch,
 ): Promise<AIOptimization> {
   return postJson<AIOptimization>("/api/v1/optimize", { source, filename, third_party_consent: true }, fetchImpl);
+}
+
+export interface BenchmarkRequest {
+  original: string;
+  proposed: string;
+  function: string;
+  input_kind: string;
+  sizes: number[];
+}
+
+/** Runs both versions in the server's sandbox. Only available when the server enables benchmarks. */
+export function benchmarkSources(body: BenchmarkRequest, fetchImpl: typeof fetch = fetch): Promise<BenchmarkComparison> {
+  return postJson<BenchmarkComparison>("/api/v1/benchmark", body, fetchImpl);
 }

@@ -5,6 +5,7 @@ Exit codes:
   1  a quality gate failed (--fail-under / --fail-on)
   2  usage or input error (missing file, unsupported language, file too large, ...)
   3  at least one file could not be parsed (syntax error)
+  4  benchmark: the code failed or was stopped inside the sandbox, or outputs differ (--against)
 """
 
 from __future__ import annotations
@@ -17,14 +18,23 @@ from typing import Annotated, Any
 
 import codeslop_engine
 import typer
+from codeslop_bench import (
+    INPUT_KINDS,
+    BenchmarkSpec,
+    BenchmarkSpecError,
+    SandboxError,
+    benchmark,
+    compare_benchmarks,
+)
+from codeslop_bench.runner import NOTES as BENCH_NOTES
 from codeslop_engine import AnalysisReport, SourceTooLargeError, UnsupportedLanguageError, all_rules, analyze
 from rich.console import Console
 
 from . import __version__
 from .files import InputError, collect_files, read_source
-from .render import render_report, render_rules, render_summary
+from .render import render_benchmark, render_report, render_rules, render_summary
 
-EXIT_OK, EXIT_GATE_FAILED, EXIT_INPUT_ERROR, EXIT_SYNTAX_ERROR = 0, 1, 2, 3
+EXIT_OK, EXIT_GATE_FAILED, EXIT_INPUT_ERROR, EXIT_SYNTAX_ERROR, EXIT_BENCH_FAILED = 0, 1, 2, 3, 4
 SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3}
 
 app = typer.Typer(
@@ -116,6 +126,54 @@ def analyze_command(
 def rules_command() -> None:
     """List every static analysis rule."""
     render_rules(Console(), all_rules())
+
+
+@app.command("bench")
+def bench_command(
+    path: Annotated[Path, typer.Argument(help="Python file containing the function.")],
+    function: Annotated[str, typer.Option("--function", "-F", help="Top-level function taking one argument.")],
+    input_kind: Annotated[
+        str, typer.Option("--input", "-i", help=f"Generated input: {', '.join(INPUT_KINDS)}.")
+    ] = "list[int]",
+    sizes: Annotated[str, typer.Option(help="Comma-separated input sizes, increasing.")] = "100,1000,10000",
+    against: Annotated[
+        Path | None, typer.Option("--against", "-a", help="Second version to run on identical inputs.")
+    ] = None,
+    output_format: Annotated[OutputFormat, typer.Option("--format", "-f", help="Report format on stdout.")] = (
+        OutputFormat.text
+    ),
+) -> None:
+    """Measure a function's time, memory and output in a sandboxed process, optionally against another version."""
+    err = Console(stderr=True)
+    try:
+        spec = BenchmarkSpec(function=function, input_kind=input_kind,
+                             sizes=tuple(int(s) for s in sizes.split(",") if s.strip()))
+        original = read_source(path)
+        if against is None:
+            run, isolated = benchmark(original, spec)
+            payload = {"spec": {**spec.__dict__, "sizes": list(spec.sizes)}, "original": run.to_dict(),
+                       "network_isolated": isolated, "notes": BENCH_NOTES}
+            failed = not run.ok
+        else:
+            result = compare_benchmarks(original, read_source(against), spec)
+            payload = result.to_dict()
+            failed = not (result.original.ok and result.proposed.ok) or result.all_outputs_match is False
+    except ValueError as exc:  # includes BenchmarkSpecError and bad --sizes
+        message = str(exc) if isinstance(exc, BenchmarkSpecError) else "--sizes must be comma-separated integers."
+        err.print(f"[bold red]error:[/] {message}", highlight=False)
+        raise typer.Exit(EXIT_INPUT_ERROR) from None
+    except InputError as exc:
+        err.print(f"[bold red]error:[/] {exc}", highlight=False)
+        raise typer.Exit(EXIT_INPUT_ERROR) from None
+    except SandboxError as exc:
+        err.print(f"[bold red]error:[/] {exc}", highlight=False)
+        raise typer.Exit(EXIT_BENCH_FAILED) from None
+
+    if output_format is OutputFormat.json:
+        sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+    else:
+        render_benchmark(Console(), payload, original_name=str(path), proposed_name=str(against) if against else None)
+    raise typer.Exit(EXIT_BENCH_FAILED if failed else EXIT_OK)
 
 
 def _run(paths: list[Path]) -> list[AnalysisReport]:

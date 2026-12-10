@@ -12,7 +12,10 @@
   `GET /api/v1/health` names the destination, the web app shows it and asks for
   agreement before the first AI request in a session, and the API refuses AI
   requests without `third_party_consent: true`. See [ai.md](ai.md).
-* AI-proposed code is parsed and analysed, never executed, and never written to
+* Benchmarks are the only feature that runs submitted code. They are off in the
+  API unless `CODESLOP_BENCHMARKS_ENABLED=true`, and they run in a separate,
+  resource-limited, network-isolated process. See [benchmarking.md](benchmarking.md).
+* AI-proposed code is parsed and analysed, never executed by the analyzer, and never written to
   a file. "Accept" only replaces the editor contents in the browser.
 
 ## Controls in place
@@ -25,6 +28,7 @@
 | Rate limiting | API middleware, per client IP, POST requests only | 60 per minute (`CODESLOP_RATE_LIMIT_PER_MINUTE`, 0 disables) |
 | CORS | Explicit allow-list (`CODESLOP_CORS_ORIGINS`) | `http://localhost:5173` |
 | AI rate limiting | Separate, stricter limit on `/explain` and `/optimize` | 10 per minute (`CODESLOP_AI_RATE_LIMIT_PER_MINUTE`) |
+| Benchmark sandbox | Separate process: 512 MB memory, 20 s CPU, 30 s wall clock, no file writes, no network namespace, audit hook | Off in the API (`CODESLOP_BENCHMARKS_ENABLED`), 5 per minute, 1 at a time, n ≤ 100,000 |
 | AI output | Strict JSON schema, then checked against the engine report; unverifiable claims are marked | – |
 | Secrets | Environment variables only (AI keys included); `.env` is git-ignored; the frontend talks to `/api` and holds no keys | – |
 

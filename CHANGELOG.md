@@ -7,6 +7,15 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `codeslop_bench`: sandboxed benchmarking (separate process with memory, CPU,
+  wall-clock and file limits, network namespace, audit hook). Measures median
+  time, peak memory, output equality and observed growth on deterministic
+  generated inputs.
+- CLI: `codeslop bench FILE -F NAME [--against OTHER] [--input KIND] [--sizes ...]`,
+  exit code 4 for sandbox failures or differing outputs.
+- API: `POST /api/v1/benchmark` (off by default), benchmark status in `/health`.
+- Web: "Measure it" panel in the Optimization Lab.
+- `docs/benchmarking.md`.
 - `codeslop_ai`: optional AI layer with Claude (Anthropic SDK, structured
   outputs, server-side refusal fallback) and OpenAI-compatible providers
   (OpenAI, Ollama, LM Studio). Explanations and rewrite proposals are grounded

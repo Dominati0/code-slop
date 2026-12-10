@@ -5,7 +5,7 @@ description = "Code Slop command-line interface: analyse source files in the ter
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = ["codeslop-engine", "typer>=0.12", "rich>=13"]
+dependencies = ["codeslop-engine", "codeslop-bench", "typer>=0.12", "rich>=13"]
 
 [project.scripts]
 codeslop = "codeslop_cli.main:app"
@@ -19,3 +19,4 @@ packages = ["src/codeslop_cli"]
 
 [tool.uv.sources]
 codeslop-engine = { workspace = true }
+codeslop-bench = { workspace = true }

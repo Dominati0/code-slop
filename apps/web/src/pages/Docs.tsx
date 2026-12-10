@@ -11,6 +11,7 @@ const SECTIONS = [
   ["scoring", "Scoring"],
   ["lab", "Optimization Lab"],
   ["ai", "AI features"],
+  ["benchmarks", "Benchmarks"],
   ["cli", "CLI"],
   ["api", "API"],
   ["languages", "Languages"],
@@ -202,6 +203,25 @@ CODESLOP_AI_MODEL=llama3.1
 CODESLOP_AI_BASE_URL=http://localhost:11434/v1`}</Code>
         </Section>
 
+        <Section id="benchmarks" title="Benchmarks">
+          <p>
+            Benchmarks run a top-level function on generated inputs (lists, strings or integers of increasing size) and
+            report the median time, peak memory, whether two versions return the same output, and the observed growth
+            rate. They measure; they do not prove. Matching outputs on generated inputs are evidence, not a guarantee.
+          </p>
+          <p>
+            Code runs in a separate Python process with memory, CPU and time limits, no file writes, no third-party
+            packages and, where the server supports it, no network.{" "}
+            {health &&
+              (health.benchmarks.enabled ? (
+                <>Benchmarks are <b>on</b> for this server.</>
+              ) : (
+                <>Benchmarks are <b>off</b> on this server; run them locally with the CLI.</>
+              ))}
+          </p>
+          <Code>{`uv run codeslop bench slow.py -F dedupe --sizes 100,1000,10000 --against fast.py`}</Code>
+        </Section>
+
         <Section id="cli" title="CLI">
           <p>Install from the repository with uv (Python 3.11+). No AI key or network access is needed.</p>
           <Code>{`git clone ${GITHUB_URL}.git && cd code-slop
@@ -212,7 +232,7 @@ uv run codeslop analyze src/ --format json   # JSON for tooling
 uv run codeslop analyze src/ --fail-under 80 # CI quality gate`}</Code>
           <p>
             Exit codes: <code>0</code> ok, <code>1</code> quality gate failed, <code>2</code> input error, <code>3</code>{" "}
-            syntax error.
+            syntax error, <code>4</code> benchmark failed or outputs differ.
           </p>
         </Section>
 
@@ -234,6 +254,10 @@ uv run codeslop analyze src/ --fail-under 80 # CI quality gate`}</Code>
               <tr className="border-b border-neutral-100">
                 <td className="py-1.5 pr-4">POST /api/v1/optimize</td>
                 <td className="py-1.5 font-sans text-sm">{"{source, third_party_consent: true}"} → AI proposal + comparison</td>
+              </tr>
+              <tr className="border-b border-neutral-100">
+                <td className="py-1.5 pr-4">POST /api/v1/benchmark</td>
+                <td className="py-1.5 font-sans text-sm">{"{original, proposed?, function, input_kind, sizes}"} → measurements (if enabled)</td>
               </tr>
               <tr className="border-b border-neutral-100">
                 <td className="py-1.5 pr-4">GET /api/v1/methodology</td>

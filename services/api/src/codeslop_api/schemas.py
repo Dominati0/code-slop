@@ -19,12 +19,20 @@ class AIStatus(BaseModel):
     destination: str | None = Field(description="Where code is sent when an AI feature is used.")
 
 
+class BenchmarkStatus(BaseModel):
+    enabled: bool
+    network_isolated: bool | None = Field(description="Whether the sandbox can cut off network access here.")
+    input_kinds: list[str]
+    max_n: int
+
+
 class HealthResponse(BaseModel):
     status: str
     api_version: str
     engine_version: str
     supported_languages: list[str]
     ai: AIStatus
+    benchmarks: BenchmarkStatus
 
 
 class AnalyzeRequest(BaseModel):
@@ -49,6 +57,14 @@ class AIRequest(BaseModel):
         description="Must be true: confirms the user agreed to send this code to the provider named in "
         "/health's ai.destination.",
     )
+
+
+class BenchmarkRequest(BaseModel):
+    original: str = Field(description="Python source containing the function.")
+    proposed: str | None = Field(default=None, description="Optional second version, run on identical inputs.")
+    function: str = Field(max_length=100, description="Top-level function taking one argument.")
+    input_kind: str = Field(default="list[int]", description="Generated input: see /health benchmarks.input_kinds.")
+    sizes: list[int] = Field(default=[100, 1000, 10000], description="Input sizes, increasing.")
 
 
 class RuleInfo(BaseModel):
