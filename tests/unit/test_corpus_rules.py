@@ -227,3 +227,75 @@ def test_cs033_ignores_loops_that_may_change_the_length(source):
 def test_cs033_const_string_passed_to_unknown_function_is_still_reported():
     source = "void f(const char *mode) {\n  for (int i = 0; i < strlen(mode); i++) report(mode, i);\n}\n"
     assert lines(source, "a.c", "CS033") == [2]
+
+
+# CS008 list scans (count / index) --------------------------------------------------------------------------
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("def f(items):\n    items = list(items)\n    return {x: items.count(x) for x in items}\n", [3]),
+    ("def f():\n    xs = [3, 1, 2]\n    for v in g():\n        print(xs.index(v))\n", [4]),
+])
+def test_cs008_reports_count_and_index_in_loops(source, expected):
+    assert lines(source, "a.py", "CS008") == expected
+
+
+@pytest.mark.parametrize("source", [
+    "def f(xs):\n    for v in g():\n        print(xs.count(v))\n",  # not provably a list
+    "def f():\n    xs = []\n    for v in g():\n        xs.append(v)\n        print(xs.count(v))\n",  # changes
+    "def f():\n    xs = [1]\n    for v in g():\n        xs[0] = v\n        print(xs.index(v))\n",
+    "def f():\n    xs = [1, 2]\n    print(xs.count(1))\n",  # not in a loop
+    "def f():\n    s = 'abc'\n    for v in g():\n        print(s.count(v))\n",  # a string
+])
+def test_cs008_ignores_scans_that_cannot_be_hoisted(source):
+    assert lines(source, "a.py", "CS008") == []
+
+
+# CS034 list-as-queue ---------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("def f(start):\n    queue = [start]\n    while queue:\n        node = queue.pop(0)\n        g(node)\n", [4]),
+    ("def f(xs):\n    out = []\n    for x in xs:\n        out.insert(0, x)\n    return out\n", [4]),
+])
+def test_cs034_reports_front_operations_in_loops(source, expected):
+    assert lines(source, "a.py", "CS034") == expected
+
+
+@pytest.mark.parametrize("source", [
+    "def f(q):\n    while q:\n        g(q.pop(0))\n",  # not provably a list (may already be a deque-like)
+    "def f():\n    q = [1, 2]\n    return q.pop(0)\n",  # not in a loop
+    "def f():\n    q = [1, 2]\n    while q:\n        g(q.pop())\n",  # pop from the end is O(1)
+    "def f(rows):\n    for r in rows:\n        v = list(r)\n        g(v.pop(0))\n",  # rebuilt each iteration
+    "def f():\n    q = [1]\n    while q:\n        g(q.pop(i))\n",
+])
+def test_cs034_ignores_other_pops(source):
+    assert lines(source, "a.py", "CS034") == []
+
+
+# CS035 sort-for-min-max ------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize(("source", "replacement"), [
+    ("def f(xs):\n    return sorted(xs)[0]\n", "min(xs)"),
+    ("def f(xs):\n    return sorted(xs)[-1]\n", "max(xs)"),
+    ("def f(xs):\n    return sorted(xs, reverse=True)[0]\n", "max(xs)"),
+    ("def f(es):\n    return sorted(es, key=lambda e: e.t)[-1]\n", "max(es, key=lambda e: e.t)"),
+])
+def test_cs035_suggests_min_or_max(source, replacement):
+    (finding,) = [f for f in code(source, "a.py").findings if f.rule_id == "CS035"]
+    assert f"`{replacement}`" in finding.suggestion
+
+
+def test_cs035_warns_about_ties_with_a_key():
+    (finding,) = [f for f in code("def f(es):\n    return sorted(es, key=len)[-1]\n", "a.py").findings
+                  if f.rule_id == "CS035"]
+    assert "equal keys" in finding.suggestion
+
+
+@pytest.mark.parametrize("source", [
+    "def f(xs):\n    return sorted(xs)[1]\n",  # the second element
+    "def f(xs):\n    return sorted(xs)[:3]\n",
+    "def f(xs, r):\n    return sorted(xs, reverse=r)[0]\n",  # direction unknown
+    "def sorted(xs):\n    return xs\n\ndef f(xs):\n    return sorted(xs)[0]\n",  # shadowed
+    "def f(xs):\n    ys = sorted(xs)\n    return ys[0], ys[-1], ys\n",
+])
+def test_cs035_ignores_other_uses_of_sorted(source):
+    assert lines(source, "a.py", "CS035") == []

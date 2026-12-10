@@ -7,6 +7,7 @@ import ast
 from .. import placeholders
 from ..models import Dimension, Severity
 from .base import RuleContext, RuleSpec, rule
+from .efficiency import _container_kinds, _innermost_loop, _rebound_in, _scope_of
 from .patterns import _comment_blocks
 
 
@@ -83,3 +84,93 @@ def useless_catch(ctx: RuleContext, spec: RuleSpec):
         yield ctx.finding(spec, first, severity=Severity.LOW,
                           message=f"The `try` on line {node.lineno} only re-raises what it catches.",
                           suggestion=suggestion, confidence=0.9, evidence=ctx.snippet(first, 2))
+
+
+@rule("CS034", "list-as-queue", Dimension.EFFICIENCY,
+      "`xs.pop(0)` or `xs.insert(0, v)` inside a loop, on a list: each call shifts every other element.",
+      rationale=("Removing or inserting at the front of a Python list moves all the other elements, so draining or "
+                 "filling a list from the front in a loop is O(n²). `collections.deque` does both ends in O(1)."))
+def list_as_queue(ctx: RuleContext, spec: RuleSpec):
+    kinds_cache: dict[int, dict[str, str]] = {}
+    for node in ast.walk(ctx.tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and isinstance(node.func.value, ast.Name) and not node.keywords):
+            continue
+        method, args = node.func.attr, node.args
+        front = (method == "pop" and len(args) == 1) or (method == "insert" and len(args) == 2)
+        if not front or not (isinstance(args[0], ast.Constant) and args[0].value == 0
+                             and type(args[0].value) is int):
+            continue
+        name = node.func.value.id
+        scope = _scope_of(ctx, node)
+        kinds = kinds_cache.setdefault(id(scope), _container_kinds(scope))
+        loop = _innermost_loop(ctx, node, include_comprehensions=True)
+        if kinds.get(name) != "list" or loop is None or _rebound_in(loop, name):
+            continue  # a list rebuilt on every iteration does not grow with the loop
+        other = "popleft()" if method == "pop" else f"appendleft({ast.unparse(args[1])})"
+        yield ctx.finding(
+            spec, node, severity=Severity.MEDIUM,
+            message=(f"`{ast.unparse(node)}` shifts every element of the list `{name}`, on each iteration of the "
+                     f"loop on line {loop.lineno}: O(n) per call, O(n²) overall."),
+            suggestion=(f"Make `{name}` a `collections.deque` and call `{name}.{other}` (O(1)). If nothing is added "
+                        "while draining, iterate over the list instead."),
+            confidence=0.8,
+            evidence=f"`{name}` is assigned a list in this scope")
+
+
+def _builtin_shadowed(tree: ast.Module, name: str) -> bool:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) and node.name == name:
+            return True
+        if isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx, ast.Store):
+            return True
+        if isinstance(node, ast.alias) and (node.asname or node.name.split(".")[0]) == name:
+            return True
+        if isinstance(node, ast.arg) and node.arg == name:
+            return True
+    return False
+
+
+def _index(node: ast.expr) -> int | None:
+    if isinstance(node, ast.Constant) and type(node.value) is int:
+        return node.value
+    if (isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub) and isinstance(node.operand, ast.Constant)
+            and type(node.operand.value) is int):
+        return -node.operand.value
+    return None
+
+
+@rule("CS035", "sort-for-min-max", Dimension.EFFICIENCY,
+      "`sorted(xs)[0]` or `sorted(xs)[-1]` (with or without `key=` / `reverse=`): a full sort to read one end.",
+      rationale=("Sorting is O(n log n) and copies the whole sequence; `min` and `max` find the same element in "
+                 "one O(n) pass without a copy."))
+def sort_for_min_max(ctx: RuleContext, spec: RuleSpec):
+    shadowed: bool | None = None
+    for node in ast.walk(ctx.tree):
+        if not (isinstance(node, ast.Subscript) and isinstance(node.value, ast.Call)
+                and isinstance(node.value.func, ast.Name) and node.value.func.id == "sorted"):
+            continue
+        call = node.value
+        position = _index(node.slice)
+        keywords = {k.arg: k.value for k in call.keywords}
+        if position not in {0, -1} or len(call.args) != 1 or set(keywords) - {"key", "reverse"} or None in keywords:
+            continue
+        reverse = keywords.get("reverse")
+        if reverse is not None and not (isinstance(reverse, ast.Constant) and isinstance(reverse.value, bool)):
+            continue
+        if shadowed is None:
+            shadowed = _builtin_shadowed(ctx.tree, "sorted")
+        if shadowed:
+            return
+        descending = bool(reverse is not None and reverse.value)
+        wanted = "min" if (position == 0) != descending else "max"
+        key = f", key={ast.unparse(keywords['key'])}" if "key" in keywords else ""
+        replacement = f"{wanted}({ast.unparse(call.args[0])}{key})"
+        caveats = ["on an empty sequence it raises ValueError instead of IndexError"]
+        if position == -1 and "key" in keywords:
+            caveats.insert(0, f"among items with equal keys {wanted}() returns the first, `sorted(...)[-1]` the last")
+        yield ctx.finding(
+            spec, node, severity=Severity.LOW,
+            message=f"`{ast.unparse(node)}` sorts the whole sequence (O(n log n), plus a copy) to read one element.",
+            suggestion=f"Use `{replacement}`: one O(n) pass, no copy. Note that {' and '.join(caveats)}.",
+            confidence=0.85)

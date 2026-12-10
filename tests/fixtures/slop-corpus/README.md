@@ -54,9 +54,9 @@ uv run python benchmarks/slop_corpus.py
 | [Deduplicate with 'not in list'](python/dedupe-membership/) | efficiency | 'item not in seen' scans the whole list each time: O(n²) for n items. | dict.fromkeys(items) (keeps order) or a set for membership: O(n). | CS008 |
 | [Build a string with += in a loop](python/string-building/) | efficiency | Each += may copy the whole string so far: quadratic in the worst case, and str(item) + ',' allocates temporaries on top. | ','.join(map(str, items)). | CS010 |
 | [Sort the same list on every iteration](python/sort-in-loop/) | efficiency | sorted(items) does not depend on the loop variable, yet runs n times: O(n² log n). | Compute the median once before the loop: O(n log n). | CS006 |
-| [Sort only to take the first or last element](python/sorted-for-min-max/) | efficiency | sorted(xs)[0] sorts (O(n log n)) and copies the list to read one element; doing it twice sorts twice. | min(xs) / max(xs) (with the same key=) is one O(n) pass with no copy. | planned rule |
-| [Use a list as a FIFO queue with pop(0)](python/pop-front-queue/) | efficiency | list.pop(0) shifts every remaining element: draining n items costs O(n²). | collections.deque with popleft() is O(1); or iterate directly when nothing is appended. | planned rule |
-| [Count frequencies with list.count in a loop](python/count-in-loop/) | efficiency | items.count(item) scans the whole list for every item: O(n²). | collections.Counter(items): one pass. | planned rule |
+| [Sort only to take the first or last element](python/sorted-for-min-max/) | efficiency | sorted(xs)[0] sorts (O(n log n)) and copies the list to read one element; doing it twice sorts twice. | min(xs) / max(xs) (with the same key=) is one O(n) pass with no copy. | CS035 |
+| [Use a list as a FIFO queue with pop(0)](python/pop-front-queue/) | efficiency | list.pop(0) shifts every remaining element: draining n items costs O(n²). | collections.deque with popleft() is O(1); or iterate directly when nothing is appended. | CS034 |
+| [Count frequencies with list.count in a loop](python/count-in-loop/) | efficiency | items.count(item) scans the whole list for every item: O(n²). | collections.Counter(items): one pass. | CS008 |
 | [Nested loops to find a pair](python/pair-search/) | efficiency | Comparing every pair is O(n²) when a set of seen values answers the question in one pass. | Keep a set of seen numbers and test target - n: O(n) time, O(n) memory. | CS009; complexity estimate |
 
 ### JavaScript
@@ -101,3 +101,18 @@ uv run python benchmarks/slop_corpus.py
 | [catch that only rethrows](cpp/useless-catch/) | slop | catch (...) { throw; } does nothing, and catch (const std::exception& e) { throw e; } is worse: it throws a copy sliced to std::exception, losing the real type. | Remove the try/catch (or use throw; when you really must rethrow). | CS032 |
 | [std::find inside a loop](cpp/find-in-loop/) | efficiency | A linear search of b for every element of a: O(\|a\|·\|b\|). | Put b in a std::unordered_set once: O(\|a\| + \|b\|). | CS008 |
 | [A singleton manager around one function](cpp/manager-singleton/) | slop | A class with a private constructor, deleted copies and getInstance(), all to call std::cout once. | A free function. | heuristic: single-use-class, generic-name |
+
+## Measured
+
+Efficiency entries are backed by measurements, not only by the complexity argument. Python entries were run with `codeslop bench <entry>/slop.py -F <function> -a <entry>/clean.py` on generated inputs; times are medians on one machine, so read the ratio, not the absolute numbers.
+
+| Entry | Tool | Function, input, n | Slop | Clean | Speed-up | Notes |
+|---|---|---|---|---|---|---|
+| [Deduplicate with 'not in list'](python/dedupe-membership/) | codeslop bench | `unique`, list[int], 10,000 | 122 ms | 283 µs | 430× | n^1.86 vs n^1.13 |
+| [Build a string with += in a loop](python/string-building/) | codeslop bench | `to_csv_line`, list[int], 10,000 | 695 µs | 397 µs | 1.75× | n^1.01 vs n^1.0: CPython resizes the string in place when nothing else refers to it, so += stays linear here; other interpreters (PyPy) and strings with other references do not get this |
+| [Sort the same list on every iteration](python/sort-in-loop/) | codeslop bench | `above_median`, list[int], 3,000 | 728 ms | 310 µs | 2,345× | n^2.47 vs n^1.34 |
+| [Sort only to take the first or last element](python/sorted-for-min-max/) | codeslop bench | `spread`, list[int], 10,000 | 2.06 ms | 153 µs | 13.5× | n^1.4 vs n^1.03 |
+| [Use a list as a FIFO queue with pop(0)](python/pop-front-queue/) | codeslop bench | `drain`, list[int], 10,000 | 5.69 ms | 181 µs | 31× | n^1.6 vs n^1.07 |
+| [Count frequencies with list.count in a loop](python/count-in-loop/) | codeslop bench | `frequencies`, list[int], 10,000 | 532 ms | 368 µs | 1,443× | n^2.01 vs n^1.07 |
+| [Nested loops to find a pair](python/pair-search/) | codeslop bench | `has_pair_with_sum`, list[int], 3,000 | 134 ms | 164 µs | 817× | n^2.09 vs n^1.07 |
+| [strlen in the loop condition](c/strlen-in-loop-condition/) | C harness, GCC 13 -O2 (Clang 18 alike) | `to_upper`, char string, 100,000 | 71.4 ms | 0.063 ms | 1,100× | count_vowels, which only reads the string, is hoisted by both compilers at -O2 (0.05 ms) but takes 73 ms at -O0 |

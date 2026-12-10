@@ -133,7 +133,17 @@
     "CS008"
    ],
    "detection": "rule",
-   "signals": []
+   "signals": [],
+   "bench": {
+    "tool": "codeslop bench",
+    "function": "unique",
+    "input": "list[int]",
+    "n": 10000,
+    "slop": "122 ms",
+    "clean": "283 µs",
+    "speedup": "430×",
+    "growth": "n^1.86 vs n^1.13"
+   }
   },
   {
    "id": "python/string-building",
@@ -149,7 +159,17 @@
     "CS010"
    ],
    "detection": "rule",
-   "signals": []
+   "signals": [],
+   "bench": {
+    "tool": "codeslop bench",
+    "function": "to_csv_line",
+    "input": "list[int]",
+    "n": 10000,
+    "slop": "695 µs",
+    "clean": "397 µs",
+    "speedup": "1.75×",
+    "growth": "n^1.01 vs n^1.0: CPython resizes the string in place when nothing else refers to it, so += stays linear here; other interpreters (PyPy) and strings with other references do not get this"
+   }
   },
   {
    "id": "python/sort-in-loop",
@@ -165,7 +185,17 @@
     "CS006"
    ],
    "detection": "rule",
-   "signals": []
+   "signals": [],
+   "bench": {
+    "tool": "codeslop bench",
+    "function": "above_median",
+    "input": "list[int]",
+    "n": 3000,
+    "slop": "728 ms",
+    "clean": "310 µs",
+    "speedup": "2,345×",
+    "growth": "n^2.47 vs n^1.34"
+   }
   },
   {
    "id": "python/sorted-for-min-max",
@@ -177,9 +207,21 @@
    "clean": "clean.py",
    "why": "sorted(xs)[0] sorts (O(n log n)) and copies the list to read one element; doing it twice sorts twice.",
    "fix": "min(xs) / max(xs) (with the same key=) is one O(n) pass with no copy.",
-   "rules": [],
-   "detection": "planned",
-   "signals": []
+   "rules": [
+    "CS035"
+   ],
+   "detection": "rule",
+   "signals": [],
+   "bench": {
+    "tool": "codeslop bench",
+    "function": "spread",
+    "input": "list[int]",
+    "n": 10000,
+    "slop": "2.06 ms",
+    "clean": "153 µs",
+    "speedup": "13.5×",
+    "growth": "n^1.4 vs n^1.03"
+   }
   },
   {
    "id": "python/pop-front-queue",
@@ -191,9 +233,21 @@
    "clean": "clean.py",
    "why": "list.pop(0) shifts every remaining element: draining n items costs O(n²).",
    "fix": "collections.deque with popleft() is O(1); or iterate directly when nothing is appended.",
-   "rules": [],
-   "detection": "planned",
-   "signals": []
+   "rules": [
+    "CS034"
+   ],
+   "detection": "rule",
+   "signals": [],
+   "bench": {
+    "tool": "codeslop bench",
+    "function": "drain",
+    "input": "list[int]",
+    "n": 10000,
+    "slop": "5.69 ms",
+    "clean": "181 µs",
+    "speedup": "31×",
+    "growth": "n^1.6 vs n^1.07"
+   }
   },
   {
    "id": "python/count-in-loop",
@@ -205,9 +259,21 @@
    "clean": "clean.py",
    "why": "items.count(item) scans the whole list for every item: O(n²).",
    "fix": "collections.Counter(items): one pass.",
-   "rules": [],
-   "detection": "planned",
-   "signals": []
+   "rules": [
+    "CS008"
+   ],
+   "detection": "rule",
+   "signals": [],
+   "bench": {
+    "tool": "codeslop bench",
+    "function": "frequencies",
+    "input": "list[int]",
+    "n": 10000,
+    "slop": "532 ms",
+    "clean": "368 µs",
+    "speedup": "1,443×",
+    "growth": "n^2.01 vs n^1.07"
+   }
   },
   {
    "id": "python/pair-search",
@@ -223,7 +289,17 @@
     "CS009"
    ],
    "detection": "estimate",
-   "signals": []
+   "signals": [],
+   "bench": {
+    "tool": "codeslop bench",
+    "function": "has_pair_with_sum",
+    "input": "list[int]",
+    "n": 3000,
+    "slop": "134 ms",
+    "clean": "164 µs",
+    "speedup": "817×",
+    "growth": "n^2.09 vs n^1.07"
+   }
   },
   {
    "id": "javascript/placeholder-implementation",
@@ -447,7 +523,17 @@
     "CS033"
    ],
    "detection": "rule",
-   "signals": []
+   "signals": [],
+   "bench": {
+    "tool": "C harness, GCC 13 -O2 (Clang 18 alike)",
+    "function": "to_upper",
+    "input": "char string",
+    "n": 100000,
+    "slop": "71.4 ms",
+    "clean": "0.063 ms",
+    "speedup": "1,100×",
+    "growth": "count_vowels, which only reads the string, is hoisted by both compilers at -O2 (0.05 ms) but takes 73 ms at -O0"
+   }
   },
   {
    "id": "c/null-check-before-free",

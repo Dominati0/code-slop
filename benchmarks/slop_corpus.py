@@ -92,6 +92,18 @@ def render_readme(entries: list[dict]) -> str:
         out += [f"\n### {name}\n", "| Entry | Category | Why it is slop | Fix | Detected by |", "|---|---|---|---|---|"]
         out += [f"| [{_cell(e['title'])}]({e['path']}/) | {e['category']} | {_cell(e['why'])} | {_cell(e['fix'])} "
                 f"| {_detected_by(e)} |" for e in rows]
+    measured = [e for e in entries if e.get("bench")]
+    if measured:
+        out += ["\n## Measured\n",
+                "Efficiency entries are backed by measurements, not only by the complexity argument. Python entries "
+                "were run with `codeslop bench <entry>/slop.py -F <function> -a <entry>/clean.py` on generated "
+                "inputs; times are medians on one machine, so read the ratio, not the absolute numbers.\n",
+                "| Entry | Tool | Function, input, n | Slop | Clean | Speed-up | Notes |",
+                "|---|---|---|---|---|---|---|"]
+        for e in measured:
+            b = e["bench"]
+            out.append(f"| [{_cell(e['title'])}]({e['path']}/) | {b['tool']} | `{b['function']}`, {b['input']}, "
+                       f"{b['n']:,} | {b['slop']} | {b['clean']} | {b['speedup']} | {_cell(b['growth'])} |")
     return "\n".join(out) + "\n"
 
 
