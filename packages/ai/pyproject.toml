@@ -1,6 +1,6 @@
 [project]
 name = "codeslop-ai"
-version = "0.1.0"
+version = "0.2.0"
 description = "Code Slop AI reasoning: provider-independent explanations and optimization proposals grounded in engine findings."
 readme = "README.md"
 license = "MIT"
@@ -15,7 +15,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Quality Assurance",
 ]
-dependencies = ["codeslop-engine>=0.1.0,<0.2", "pydantic>=2.7"]
+dependencies = ["codeslop-engine>=0.2.0,<0.3", "pydantic>=2.7"]
 
 [project.optional-dependencies]
 anthropic = ["anthropic>=2.19"]

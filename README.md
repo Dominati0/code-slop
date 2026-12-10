@@ -9,10 +9,9 @@ Code Slop combines deterministic static analysis, AI reasoning grounded in
 those findings, and measured benchmarks. Static analysis always works on its
 own, without an AI API key.
 
-**Status: v0.1.0, the first release.** Python is fully supported; JavaScript,
-TypeScript, C and C++ static analysis is available on `main` (unreleased). The analysis
-engine, CLI, API, web app, optional AI features and sandboxed benchmarking all
-work and are tested. See the [release notes](docs/releases/v0.1.0.md) and
+**Status: v0.2.0.** Static analysis covers Python, JavaScript, TypeScript, C
+and C++. The analysis engine, CLI, API, web app, optional AI features
+(Python) and sandboxed benchmarking (Python) all work and are tested. See the [release notes](docs/releases/v0.2.0.md) and
 [CHANGELOG.md](CHANGELOG.md).
 
 ## What it finds today (Python)
@@ -164,9 +163,10 @@ Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 | 5 | AI integration: provider adapter, explanations, optimization proposals | done |
 | 6 | Benchmarking: sandboxed runtime and memory comparison | done |
 | 7 | Release v0.1.0 | done |
+| 8 | JavaScript, TypeScript, C and C++ through Tree-sitter (v0.2.0) | done |
 
-Since v0.1.0: JavaScript, TypeScript, C and C++ static analysis and Big-O
-estimates through Tree-sitter (unreleased). Publishing to PyPI is planned.
+Next: the Optimization Lab, AI features and benchmarks for the new languages,
+and publishing to PyPI.
 
 ## Principles
 

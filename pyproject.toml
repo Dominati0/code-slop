@@ -1,6 +1,6 @@
 [project]
 name = "code-slop-workspace"
-version = "0.1.0"
+version = "0.2.0"
 description = "Code Slop monorepo (Python workspace root; not published)."
 requires-python = ">=3.11"
 dependencies = ["codeslop-engine", "codeslop-api", "codeslop", "codeslop-ai[anthropic,openai]", "codeslop-bench"]

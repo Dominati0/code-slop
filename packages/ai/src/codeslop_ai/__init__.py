@@ -1,6 +1,6 @@
 """Code Slop AI reasoning. Optional: static analysis never depends on it."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 from .config import AIConfig, AINotConfiguredError
 from .providers import Provider, ProviderError, RefusalError, create_provider
