@@ -18,10 +18,24 @@ from dataclasses import dataclass, field
 
 from ..complexity import BASE_ASSUMPTION, CONST, LINEAR, NLOGN, SPACE_ASSUMPTION, Order, _add, format_order
 from ..models import ComplexityEstimate, ValueKind
+from ..treesitter import loops
 from . import syntax
 from .syntax import JsFunction, Node, text
 
-LOG: Order = (0, 1)
+LOG = loops.LOG
+
+LOOP_SYNTAX = loops.LoopSyntax(
+    update_field="increment",
+    declaration_types=frozenset({"lexical_declaration", "variable_declaration"}),
+    declarator_type="variable_declarator",
+    declarator_name_field="name",
+    compound_assignment_types=frozenset({"augmented_assignment_expression"}),
+    number_types=frozenset({"number"}),
+    member_types=frozenset({"member_expression"}),
+    member_property_field="property",
+    size_properties=frozenset({"length", "size"}),
+    plain_member_parts=frozenset({"identifier", "property_identifier", "this", "member_expression"}),
+)
 
 _ARRAY, _SET, _STRING, _OBJECT = "array", "set", "string", "object"
 
@@ -71,6 +85,7 @@ class _Context:
     kinds: dict[str, str] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
     loop_vars: list[str] = field(default_factory=list)
+    bounded: list[str] = field(default_factory=list)  # indexes of the enclosing counted loops
 
     def note(self, line: str) -> None:
         if line not in self.notes:
@@ -201,7 +216,7 @@ class JsComplexityEstimator:
             header = max((self._time(c, ctx) for c in (node.child_by_field_name("initializer"),
                                                         node.child_by_field_name("increment")) if c is not None),
                          default=CONST)
-            return max(header, self._loop_body_time(node, [index], factor, ctx))
+            return max(header, self._counted_body(node, index, factor, ctx))
         if kind == "for_in_statement":
             right = node.child_by_field_name("right")
             factor = self._for_in_factor(node, ctx)
@@ -219,9 +234,16 @@ class JsComplexityEstimator:
             return self._children_time(node, ctx)  # property lookup on an object: O(1)
         return self._children_time(node, ctx)
 
+    def _counted_body(self, loop: Node, index: str, factor: Order, ctx: _Context) -> Order:
+        ctx.bounded.append(index)
+        try:
+            return self._loop_body_time(loop, [index], factor, ctx)
+        finally:
+            ctx.bounded.pop()
+
     def _loop_body_time(self, loop: Node, names: list[str], factor: Order, ctx: _Context) -> Order:
         if factor > CONST:
-            ctx.note(f"line {_line(loop)}: loop `{_short(_loop_header(loop))}` (×{_factor_label(factor)}).")
+            ctx.note(f"line {_line(loop)}: loop `{_short(loops.header_text(loop))}` (×{_factor_label(factor)}).")
         names = names + _declared_in(loop.child_by_field_name("body"))
         ctx.loop_vars.extend(names)
         try:
@@ -231,40 +253,13 @@ class JsComplexityEstimator:
 
     def _counted_loop(self, loop: Node, ctx: _Context) -> tuple[str, Order]:
         """(index name, iteration factor) of `for (let i = a; i < b; i++)`-style loops, else unknown."""
-        header = f"line {_line(loop)}: `{_short(_loop_header(loop))}`"
-        init = loop.child_by_field_name("initializer")
-        conditions = [c for c in loop.children_by_field_name("condition") if c.type != ";"]
-        cond = next((c for c in conditions if c.is_named and c.type != "empty_statement"), None)
-        update = loop.child_by_field_name("increment")
-        if init is None or cond is None or update is None:
-            raise _Unknown(f"{header}: a counted loop without a full header cannot be bounded statically.")
-        index, start = _loop_start(init)
-        if index is None:
-            raise _Unknown(f"{header}: the loop index cannot be identified.")
-        step = _step_direction(update, index)
-        if step is None:
-            raise _Unknown(f"{header}: the loop step is not a constant increment, decrement or scaling.")
-        if cond.type != "binary_expression" or text(cond.child_by_field_name("left")) != index:
-            raise _Unknown(f"{header}: the loop condition is not a plain bound on `{index}`.")
-        op = syntax.operator(cond)
-        bound = cond.child_by_field_name("right")
-        growing = step in {"add", "mul"}
-        if (growing and op not in {"<", "<="}) or (not growing and op not in {">", ">="}):
-            raise _Unknown(f"{header}: the loop condition does not bound the step's direction.")
-        size_expr = bound if growing else start
-        self._reject_derived(size_expr, header, ctx)
-        self._reject_derived(start if growing else bound, header, ctx)
-        if _assigns(loop.child_by_field_name("body"), index):
-            raise _Unknown(f"{header}: `{index}` is also changed inside the loop body.")
-        size = _size_order(size_expr)
-        if size is None:
-            raise _Unknown(f"{header}: the bound `{_short(size_expr)}` cannot be related to the input size.")
-        if size == CONST:
-            return index, CONST
-        if step in {"mul", "div"}:
-            ctx.note(f"{header}: the index is scaled by a constant each step, so it runs O(log n) times.")
-            return index, LOG
-        return index, LINEAR
+        try:
+            index, factor, note = loops.counted_loop(loop, LOOP_SYNTAX, ctx.loop_vars, ctx.bounded)
+        except loops.LoopUnknown as exc:
+            raise _Unknown(exc.reason) from None
+        if note:
+            ctx.note(note)
+        return index, factor
 
     def _reject_derived(self, expr: Node | None, header: str, ctx: _Context) -> None:
         if expr is None:
@@ -451,7 +446,7 @@ class JsComplexityEstimator:
                            "statically.")
         if kind == "for_statement":
             index, factor = self._counted_loop(node, ctx)
-            return self._loop_space(node, [index], _add(loop, factor), loop, ctx)
+            return self._counted_space(node, index, _add(loop, factor), loop, ctx)
         if kind == "for_in_statement":
             factor = self._for_in_factor(node, ctx)
             names = _pattern_names(node.child_by_field_name("left"))
@@ -472,6 +467,13 @@ class JsComplexityEstimator:
                     ctx.note(f"line {_line(node)}: item assignment inside a loop may grow `{text(root)}`.")
                     cost = loop
         return max(cost, self._space_children(node, loop, ctx))
+
+    def _counted_space(self, loop_node: Node, index: str, inner: Order, outer: Order, ctx: _Context) -> Order:
+        ctx.bounded.append(index)
+        try:
+            return self._loop_space(loop_node, [index], inner, outer, ctx)
+        finally:
+            ctx.bounded.pop()
 
     def _loop_space(self, loop_node: Node, names: list[str], inner: Order, outer: Order, ctx: _Context) -> Order:
         names = names + _declared_in(loop_node.child_by_field_name("body"))
@@ -628,96 +630,9 @@ def _pattern_names(pattern: Node | None) -> list[str]:
             and (n.parent is None or n.parent.type != "type_annotation")]
 
 
-def _loop_header(loop: Node) -> str:
-    """The loop's source up to its body, e.g. `for (const x of xs)`."""
-    body = loop.child_by_field_name("body")
-    end = body.start_byte if body is not None else loop.end_byte
-    return loop.text[: end - loop.start_byte].decode("utf-8", "replace").strip()
-
-
-def _loop_start(init: Node) -> tuple[str | None, Node | None]:
-    if init.type in {"lexical_declaration", "variable_declaration"}:
-        decls = [c for c in init.named_children if c.type == "variable_declarator"]
-        if len(decls) == 1 and decls[0].child_by_field_name("name").type == "identifier":
-            return text(decls[0].child_by_field_name("name")), decls[0].child_by_field_name("value")
-        return None, None
-    expr = init.named_children[0] if init.type == "expression_statement" and init.named_children else init
-    if expr.type == "assignment_expression" and expr.child_by_field_name("left").type == "identifier":
-        return text(expr.child_by_field_name("left")), expr.child_by_field_name("right")
-    return None, None
-
-
-def _step_direction(update: Node, index: str) -> str | None:
-    """'add' / 'sub' for constant steps, 'mul' / 'div' for constant scaling, else None."""
-    if update.type == "update_expression":
-        target = update.child_by_field_name("argument")
-        if text(target) != index:
-            return None
-        return "add" if "++" in text(update) else "sub"
-    if update.type == "augmented_assignment_expression" and text(update.child_by_field_name("left")) == index:
-        right = update.child_by_field_name("right")
-        if right.type != "number" or float(text(right).replace("_", "") or 0) <= 0:
-            return None
-        op = syntax.operator(update)
-        if op == "+=":
-            return "add"
-        if op == "-=":
-            return "sub"
-        if op in {"*=", "<<="} and float(text(right)) >= (1 if op == "<<=" else 2):
-            return "mul"
-        if op in {"/=", ">>=", ">>>="} and float(text(right)) >= (1 if op != "/=" else 2):
-            return "div"
-    return None
-
-
-def _size_order(expr: Node | None) -> Order | None:
-    """CONST for numeric literals, LINEAR for sizes built from names, `.length`/`.size` and constants with
-    + − / (e.g. `n`, `xs.length - 1`, `n / 2`); None for anything else (calls, products of variables)."""
-    if expr is None:
-        return None
-    if expr.type == "number":
-        return CONST
-    if expr.type in {"identifier", "member_expression"}:
-        if expr.type == "member_expression" and text(expr.child_by_field_name("property")) not in {"length", "size"}:
-            return LINEAR if _is_plain_member(expr) else None
-        return LINEAR
-    if expr.type == "parenthesized_expression" and expr.named_children:
-        return _size_order(expr.named_children[0])
-    if expr.type == "binary_expression":
-        op = syntax.operator(expr)
-        left, right = _size_order(expr.child_by_field_name("left")), _size_order(expr.child_by_field_name("right"))
-        if left is None or right is None:
-            return None
-        if op in {"+", "-"}:
-            return max(left, right)
-        if op in {"/", ">>"} and right == CONST:
-            return left
-        if op in {"*", "<<"} and CONST in (left, right):
-            return max(left, right)
-    return None
-
-
-def _is_plain_member(expr: Node) -> bool:
-    """`this.count`, `opts.limit`: a property read with no call inside."""
-    return all(n.type in {"identifier", "property_identifier", "this", "member_expression"}
-               for n in [expr, *syntax.walk(expr)])
-
-
 def _declared_in(body: Node | None) -> list[str]:
     """Names declared inside a loop body (not in nested functions): their values may differ per iteration."""
     if body is None:
         return []
     return [n for d in syntax.walk_scope(body) if d.type == "variable_declarator"
             for n in _pattern_names(d.child_by_field_name("name"))]
-
-
-def _assigns(body: Node | None, name: str) -> bool:
-    if body is None:
-        return False
-    for node in syntax.walk(body):
-        if node.type in {"assignment_expression", "augmented_assignment_expression"}:
-            if text(node.child_by_field_name("left")) == name:
-                return True
-        elif node.type == "update_expression" and text(node.child_by_field_name("argument")) == name:
-            return True
-    return False

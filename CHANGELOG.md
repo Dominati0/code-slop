@@ -21,6 +21,19 @@ All notable changes to this project are documented here. The format follows
     stdin, and a languages column in `codeslop rules`.
   - API: `language` accepts `javascript` and `typescript`; `/methodology` lists the languages of every rule.
   - Web: working language selector, JS/TS upload, editor highlighting and examples per language.
+- **C and C++** static analysis (`.c`, `.h`, `.cpp`, `.cc`, `.cxx`, `.c++`, `.hpp`, `.hh`, `.hxx`, `.h++`, `.ipp`):
+  - Parsed with Tree-sitter through the optional extra `codeslop-engine[cpp]`, without the preprocessor. Files
+    with a few spots the grammar cannot read (usually macros) are still analysed: the spots are listed as a
+    limitation, rules skip them and the functions containing them get an unknown estimate. Files that are mostly
+    unreadable are reported as syntax errors.
+  - C: CS001, CS002, CS004, CS005, CS012, CS015, CS016. C++ adds CS008 (`std::find` on a vector in a loop),
+    CS009 (index-only loops) and CS017 (empty `catch`). The rest are skipped, with reasons in `docs/rules.md`.
+  - Same metrics and scoring, and conservative Big-O estimates using the specified costs of the C library and the
+    C++ standard library (string functions, containers by declared type, algorithms), same-file functions,
+    methods, constructors and lambdas, and file constants as loop bounds.
+  - CLI, API and web: `c` and `cpp` languages, directory walks, upload, editor highlighting and examples.
+- Big-O (JavaScript and C/C++): an inner loop bounded by an outer loop's index (`j = i + 1; j < n`) is now an
+  O(n) upper bound per outer iteration instead of unknown.
 
 ### Changed
 - `/compare`, `/explain` and `/optimize` answer 400 for non-Python code instead of analysing it as Python.

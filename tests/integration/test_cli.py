@@ -91,8 +91,8 @@ def test_missing_file_exits_2(cli):
 
 
 def test_unsupported_language_exits_2(cli, tmp_path):
-    source = tmp_path / "main.c"
-    source.write_text("int main(void) { return 0; }\n")
+    source = tmp_path / "Main.java"
+    source.write_text("class Main {}\n")
     result = cli("analyze", source)
     assert result.exit_code == 2
     assert "not supported yet" in result.stderr
@@ -146,6 +146,31 @@ def test_js_explain_shows_complexity_reasoning(cli):
     assert result.exit_code == 0
     assert "O(n^2) (est.)" in result.stdout
     assert "scans an array (O(n))" in result.stdout
+
+
+C_SLOPPY = FIXTURES.parent / "c" / "sloppy.c"
+CPP_SLOPPY = FIXTURES.parent / "cpp" / "sloppy.cpp"
+
+
+def test_c_and_cpp_files_json_match_engine_exactly(cli):
+    for path in (C_SLOPPY, CPP_SLOPPY):
+        result = cli("analyze", path, "-f", "json")
+        assert result.exit_code == 0
+        assert json.loads(result.stdout) == analyze(path.read_text(), filename=str(path)).to_dict()
+
+
+def test_cpp_explain_shows_complexity_reasoning(cli):
+    result = cli("analyze", CPP_SLOPPY, "--explain")
+    assert result.exit_code == 0
+    assert "O(n^2) (est.)" in result.stdout
+    assert "visits every element of its range" in result.stdout
+
+
+def test_directory_walk_includes_c_and_cpp(cli, tmp_path):
+    (tmp_path / "a.c").write_text("int f(void) { return 0; }\n")
+    (tmp_path / "b.hpp").write_text("inline int g() { return 1; }\n")
+    data = json.loads(cli("analyze", tmp_path, "-f", "json").stdout)
+    assert sorted(Path(r["filename"]).name for r in data["reports"]) == ["a.c", "b.hpp"]
 
 
 def test_stdin_with_language(cli):

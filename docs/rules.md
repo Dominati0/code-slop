@@ -61,6 +61,49 @@ Tree-sitter's grammars occasionally reject valid code in rare automatic
 semicolon insertion and regex-versus-division edge cases. Such files are
 reported as syntax errors rather than analysed from a partial tree.
 
+## C and C++
+
+The same rule IDs apply to C (`.c`, `.h`) and C++ (`.cpp`, `.cc`, `.cxx`,
+`.c++`, `.hpp`, `.hh`, `.hxx`, `.h++`, `.ipp`), parsed with Tree-sitter. A
+`.h` header is read with the C grammar, or the C++ one when that reads it
+better. Seven rules are implemented for C and ten for C++.
+
+| ID | In C / C++ |
+|----|------------|
+| CS001 | A local of a primitive type (`int`, `size_t`, `char *`, arrays of them) declared in a function and never read. Objects of class type are skipped (their constructor or destructor may be the point, as with `std::lock_guard`), and so are references, `extern`, `[[maybe_unused]]` / `__attribute__((unused))`, names starting with `_`, and functions with inline assembly. `(void)x;` counts as a read. |
+| CS002 | Statements after `return`, `break`, `continue`, `goto` or `throw` in the same block or `case`. Scanning stops at a label or `case` (a jump target) and at a preprocessor directive; declarations without an initialiser and type definitions are not dead code. |
+| CS004, CS005, CS015, CS016 | As for Python. Cyclomatic complexity counts `if`, loops, `case` with a value (not `default`), `catch`, `?:`, `&&` and `\|\|` (and `and` / `or`). `(void)` is an empty parameter list. Methods, out-of-line `Class::method` definitions and lambdas are functions. |
+| CS008 (C++) | `std::find` / `std::count` over `v.begin(), v.end()` inside a loop, when `v` is a local or parameter declared as `std::vector`, `std::deque` or `std::list` and is not rebuilt inside the loop. Suggests a `std::unordered_set`. |
+| CS009 (C++) | `for (size_t i = 0; i < v.size(); ++i)` whose body uses `i` only to read `v[i]`; suggests a range-for. Writes, `&v[i]` and other uses of `i` keep the loop. |
+| CS012 | `if (c) return true; else return false;` and `c ? true : false`. The suggestion keeps the condition when it is already a comparison, and otherwise converts it explicitly (`static_cast<bool>(c)` in C++, `(c) != 0` in C). `x == true` is not reported: for an integer it is not the same as `x`. `if constexpr` is skipped. |
+| CS017 (C++) | An empty `catch` block, including `catch (...) {}`. Lower confidence when the block contains a comment. |
+
+Not ported, because their premise does not hold in C or C++:
+
+* **CS003 duplicate-expression** and **CS006 loop-invariant-computation** need to
+  know which calls are pure, and any call may be a macro.
+* **CS007 single-method-class**: function objects with one `operator()` or
+  `run()` are idiomatic C++.
+* **CS010 string-concatenation-in-loop**: `std::string::operator+=` appends in
+  amortised O(1).
+* **CS011 trivial-wrapper**: thin wrappers are how C keeps a stable ABI and how
+  headers expose inline APIs.
+* **CS013 bare-except**: its premise (catching Ctrl+C and interpreter shutdown)
+  is Python's; an empty `catch (...)` is still reported by CS017.
+* **CS014 mutable-default-argument**: C++ evaluates default arguments on every
+  call.
+
+Files are read one at a time **without the preprocessor**: macros are not
+expanded and every `#if` branch is parsed. Real C and C++ code uses macros the
+grammar cannot read (`LUA_API int f(void)`, `class EXPORT Name`,
+`GUARDED_BY(mu)`), so unlike JavaScript a file with a few unreadable spots is
+still analysed. Tree-sitter isolates each spot in an ERROR node; the report's
+limitations list them, rules skip the blocks and functions that contain one,
+and those functions get an `unknown` complexity estimate. A file whose
+unreadable spots cover more than a quarter of its text is reported as a syntax
+error. A macro used like a statement (`FOR_EACH(x, list) { … }`) is an unknown
+call.
+
 ## Thresholds
 
 Configured through `codeslop_engine.EngineConfig`:

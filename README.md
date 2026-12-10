@@ -9,8 +9,8 @@ Code Slop combines deterministic static analysis, AI reasoning grounded in
 those findings, and measured benchmarks. Static analysis always works on its
 own, without an AI API key.
 
-**Status: v0.1.0, the first release.** Python is fully supported; JavaScript
-and TypeScript static analysis is available on `main` (unreleased). The analysis
+**Status: v0.1.0, the first release.** Python is fully supported; JavaScript,
+TypeScript, C and C++ static analysis is available on `main` (unreleased). The analysis
 engine, CLI, API, web app, optional AI features and sandboxed benchmarking all
 work and are tested. See the [release notes](docs/releases/v0.1.0.md) and
 [CHANGELOG.md](CHANGELOG.md).
@@ -47,9 +47,25 @@ uv run codeslop analyze examples/sloppy.js
 cat snippet.ts | uv run codeslop analyze - --language typescript
 ```
 
-The engine's core stays dependency-free: JavaScript/TypeScript parsing comes
-from the optional extra `codeslop-engine[javascript]`, which the CLI and API
-install.
+## C and C++
+
+`.c`, `.h`, `.cpp`, `.cc`, `.cxx`, `.hpp` and the other usual C++ extensions
+are parsed with Tree-sitter, one file at a time and without the preprocessor.
+7 rules are implemented for C and 10 for C++ (see
+[docs/rules.md](docs/rules.md#c-and-c)). Big-O estimates use the specified
+costs of the C library and the C++ standard library (`strlen` is O(n),
+`push_back` O(1), `std::set` lookups O(log n), `std::sort` O(n log n)), and say
+`unknown` for macros, calls into other files, `while` loops and recursion.
+Macros the grammar cannot read are listed in the report and skipped rather
+than guessed at.
+
+```bash
+uv run codeslop analyze examples/sloppy.c examples/sloppy.cpp
+```
+
+The engine's core stays dependency-free: Tree-sitter parsing comes from the
+optional extras `codeslop-engine[javascript]` and `codeslop-engine[cpp]`, which
+the CLI and API install.
 
 ## Quick start
 
@@ -149,8 +165,8 @@ Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 | 6 | Benchmarking: sandboxed runtime and memory comparison | done |
 | 7 | Release v0.1.0 | done |
 
-Since v0.1.0: JavaScript and TypeScript static analysis and Big-O estimates
-through Tree-sitter (unreleased). Next: C and C++ through Clang tooling. Publishing to PyPI is also planned.
+Since v0.1.0: JavaScript, TypeScript, C and C++ static analysis and Big-O
+estimates through Tree-sitter (unreleased). Publishing to PyPI is planned.
 
 ## Principles
 

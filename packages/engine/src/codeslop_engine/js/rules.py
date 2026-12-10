@@ -23,7 +23,7 @@ from . import syntax
 from .syntax import Node, text
 
 if TYPE_CHECKING:
-    from .context import JsRuleContext
+    from ..treesitter.context import TreeRuleContext as JsRuleContext
 
 JS = ("javascript", "typescript")
 
@@ -257,7 +257,8 @@ def single_method_class(ctx: JsRuleContext, spec: RuleSpec):
 def trivial_wrapper(ctx: JsRuleContext, spec: RuleSpec):
     for info in ctx.functions:
         func = info.node
-        if info.is_method or info.name.startswith("<") or syntax.is_async(func) or syntax.is_generator(func):
+        if func.type == "method_definition" or info.name.startswith("<") or syntax.is_async(func) \
+                or syntax.is_generator(func):
             continue
         if func.type != "function_declaration" and (func.parent is None or func.parent.type != "variable_declarator"):
             continue  # object properties and class fields often must be functions (callbacks, deferred lookups)

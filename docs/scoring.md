@@ -90,6 +90,34 @@ the receiver's type, from a literal or a TypeScript annotation; otherwise the
 result is `unknown`. Values declared inside a loop body count as derived from
 the loop, and so do callback parameters.
 
+In both JavaScript and C/C++, an inner counted loop whose start or bound
+follows an outer loop's index (`for (j = i + 1; j < n; j++)`) is estimated as
+O(n) per outer iteration: the index stays within O(n), so this is an upper
+bound, and the reasons say so.
+
+**C and C++** use the same contract (`cfamily/complexity.py`) with the
+specified costs of the C library and the C++ standard library. C string and
+memory functions (`strlen`, `strcmp`, `memcpy`, `memset`, …) walk their buffer
+(O(n)), so `strlen` in a loop condition makes the loop O(n²): the condition and
+the update are costed on every iteration. Container kinds come from declared
+types (parameters, locals and class fields): `std::vector` / `std::deque` /
+`std::string` append and index in O(1) but `insert` / `erase` / `find` are O(n);
+`std::unordered_*` operations are O(1) on average (noted, since the worst case
+is O(n)); `std::set` / `std::map` operations are O(log n); `std::priority_queue`
+push and pop are O(log n). Algorithms take their range as n: `std::find`,
+`std::count`, `std::accumulate`, … are O(n), `std::sort` and `qsort` O(n log n),
+`std::lower_bound`, `std::binary_search` and `bsearch` O(log n), and a lambda or
+same-file function passed to them multiplies in. Range-`for` loops are O(n)
+over a container and O(1) over a literal list or a fixed-size array. Names
+defined as numbers in the file (`#define N 64`, enumerators, `const` /
+`constexpr` numbers) bound loops in O(1). Space counts containers built with a
+size or by copying (`std::vector<int> v(n)`), elements added inside loops,
+`new T[n]`, `malloc` / `calloc` / `realloc` with a size related to n, `strdup`
+and variable-length arrays; memory allocated inside a loop is assumed to be
+kept. `while` / `do` loops, `goto`, calls to macros, functions in other files
+and function pointers, methods on values of unknown type, recursion, and
+functions containing an unreadable spot are `unknown` with the reason.
+
 ## Limitations
 
 * A high score means the rules found little to object to, not that the design is good.

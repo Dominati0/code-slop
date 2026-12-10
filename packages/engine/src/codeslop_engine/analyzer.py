@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 from . import __version__
+from .cfamily import metrics as c_metrics
+from .cfamily.parser import C_LANGUAGES, describe_unreadable
 from .config import EngineConfig
 from .js import metrics as js_metrics
-from .js.context import JsRuleContext
 from .js.parser import JS_LANGUAGES
 from .metrics import compute_metrics
 from .models import SCHEMA_VERSION, AnalysisReport, Finding
 from .parser import detect_language, parse
 from .rules import IMPLEMENTATIONS, RuleContext, rules_for
 from .scoring import score
+from .treesitter.context import TreeRuleContext
 
 _SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2, "info": 3}
 
@@ -58,12 +60,27 @@ def analyze(
 
     limitations: list[str] = []
     if language in JS_LANGUAGES:
-        ctx = JsRuleContext(tree=parsed.tree, source=source, config=config, language=language)
+        ctx = TreeRuleContext(tree=parsed.tree, source=source, config=config, language=language,
+                              functions=list(js_metrics.DIALECT.iter_functions(parsed.tree.root_node)))
         metrics = js_metrics.compute_metrics(parsed.tree, source)
         limitations = [
             f"{len(rules_for(language))} of {len(IMPLEMENTATIONS['python'])} rules are implemented for "
             "JavaScript/TypeScript; the others rest on Python-specific semantics (see docs/rules.md).",
         ]
+    elif language in C_LANGUAGES:
+        ctx = TreeRuleContext(tree=parsed.tree, source=source, config=config, language=language,
+                              functions=list(c_metrics.DIALECT.iter_functions(parsed.tree.root_node)))
+        metrics = c_metrics.compute_metrics(parsed.tree, source)
+        limitations = [
+            f"{len(rules_for(language))} of {len(IMPLEMENTATIONS['python'])} rules are implemented for "
+            f"{'C++' if language == 'cpp' else 'C'}; the others rest on semantics that do not carry over "
+            "(see docs/rules.md).",
+            "The file was read without the preprocessor: macros are not expanded, so calls to macros count as "
+            "unknown calls and every `#if` branch is analysed.",
+        ]
+        unreadable = describe_unreadable(parsed.tree.root_node)
+        if unreadable:
+            limitations.append(unreadable)
     else:
         ctx = RuleContext(tree=parsed.tree, source=source, config=config)
         metrics = compute_metrics(parsed.tree, source)

@@ -51,10 +51,12 @@ ai_client = TestClient(create_app(Settings(rate_limit_per_minute=0, ai_rate_limi
                                            ai=AIConfig(provider="anthropic")), provider=CannedProvider()))
 source = (ROOT / "examples/sloppy.py").read_text()
 js_source = (ROOT / "examples/sloppy.js").read_text()
+cpp_source = (ROOT / "examples/sloppy.cpp").read_text()
 ai_body = {"source": DEDUPE, "filename": "dedupe.py", "third_party_consent": True}
 fixtures = {
     "sloppy.report.json": client.post("/api/v1/analyze", json={"source": source, "filename": "sloppy.py"}),
     "sloppy-js.report.json": client.post("/api/v1/analyze", json={"source": js_source, "filename": "sloppy.js"}),
+    "sloppy-cpp.report.json": client.post("/api/v1/analyze", json={"source": cpp_source, "filename": "sloppy.cpp"}),
     "syntax-error.report.json": client.post("/api/v1/analyze", json={"source": "def f(:\n", "filename": "bad.py"}),
     "methodology.json": client.get("/api/v1/methodology"),
     "health.json": client.get("/api/v1/health"),

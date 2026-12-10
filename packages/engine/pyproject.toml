@@ -18,8 +18,10 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-# JavaScript / TypeScript parsing. The core engine (Python analysis) stays dependency-free.
+# Tree-sitter parsing for JavaScript / TypeScript and for C / C++. The core engine (Python analysis) stays
+# dependency-free.
 javascript = ["tree-sitter>=0.25,<0.26", "tree-sitter-javascript>=0.25,<0.26", "tree-sitter-typescript>=0.23,<0.24"]
+cpp = ["tree-sitter>=0.25,<0.26", "tree-sitter-c>=0.24,<0.25", "tree-sitter-cpp>=0.23,<0.24"]
 
 [project.urls]
 Homepage = "https://github.com/Dominati0/code-slop"

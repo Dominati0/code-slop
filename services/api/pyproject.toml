@@ -15,7 +15,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Quality Assurance",
 ]
-dependencies = ["codeslop-engine[javascript]>=0.1.0,<0.2", "codeslop-ai>=0.1.0,<0.2", "codeslop-bench>=0.1.0,<0.2", "fastapi>=0.115", "uvicorn[standard]>=0.30"]
+dependencies = ["codeslop-engine[javascript,cpp]>=0.1.0,<0.2", "codeslop-ai>=0.1.0,<0.2", "codeslop-bench>=0.1.0,<0.2", "fastapi>=0.115", "uvicorn[standard]>=0.30"]
 
 [project.urls]
 Homepage = "https://github.com/Dominati0/code-slop"

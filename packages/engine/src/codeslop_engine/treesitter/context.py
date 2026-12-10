@@ -1,4 +1,4 @@
-"""The context every JavaScript / TypeScript rule receives (the counterpart of ``rules.base.RuleContext``)."""
+"""The context every Tree-sitter-based rule receives (the counterpart of ``rules.base.RuleContext``)."""
 
 from __future__ import annotations
 
@@ -8,41 +8,39 @@ from typing import Any
 from ..config import EngineConfig
 from ..models import Finding, Severity
 from ..rules.base import RuleSpec
-from . import syntax
-from .syntax import JsFunction, Node
+from .metrics import TsFunction
+from .nodes import Node, end_line_of, is_descendant, line_of, location_of, snippet, walk
 
 
 @dataclass
-class JsRuleContext:
+class TreeRuleContext:
     tree: Any  # tree_sitter.Tree
     source: str
     config: EngineConfig
     language: str
+    functions: list[TsFunction]
     lines: list[str] = field(init=False)
-    functions: list[JsFunction] = field(init=False)
 
     def __post_init__(self) -> None:
         self.lines = self.source.splitlines()
-        self.functions = list(syntax.iter_functions(self.root))
 
     @property
     def root(self) -> Node:
         return self.tree.root_node
 
     def nodes(self) -> list[Node]:
-        return list(syntax.walk(self.root))
+        return list(walk(self.root))
 
     def enclosing_symbol(self, node: Node) -> str | None:
         best = None
-        line = syntax.line_of(node)
+        line = line_of(node)
         for info in self.functions:
-            if syntax.line_of(info.node) <= line <= syntax.end_line_of(info.node) \
-                    and syntax.is_descendant(node, info.node):
+            if line_of(info.node) <= line <= end_line_of(info.node) and is_descendant(node, info.node):
                 best = info.qualified_name  # later entries are nested deeper
         return best
 
     def snippet(self, node: Node, max_lines: int = 3) -> str:
-        return syntax.snippet(self.lines, node, max_lines)
+        return snippet(self.lines, node, max_lines)
 
     def finding(
         self,
@@ -62,7 +60,7 @@ class JsRuleContext:
             severity=severity,
             dimension=spec.dimension,
             message=message,
-            location=syntax.location_of(node),
+            location=location_of(node),
             evidence=evidence if evidence is not None else self.snippet(node),
             confidence=confidence,
             suggestion=suggestion,

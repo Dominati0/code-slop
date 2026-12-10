@@ -88,7 +88,7 @@ export interface QualityScore {
   limitations: string[];
 }
 
-export type Language = "python" | "javascript" | "typescript";
+export type Language = "python" | "javascript" | "typescript" | "c" | "cpp";
 
 export interface SyntaxErrorInfo {
   message: string;

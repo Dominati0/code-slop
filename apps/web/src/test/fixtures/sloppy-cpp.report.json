@@ -1,0 +1,410 @@
+{
+ "schema_version": "1",
+ "engine_version": "0.1.0",
+ "language": "cpp",
+ "filename": "sloppy.cpp",
+ "parsed": true,
+ "syntax_error": null,
+ "findings": [
+  {
+   "rule_id": "CS008",
+   "name": "list-membership-in-loop",
+   "severity": "medium",
+   "dimension": "efficiency",
+   "message": "`std::find` scans `b` on every iteration of the loop (O(n) per lookup).",
+   "location": {
+    "line": 11,
+    "column": 13,
+    "end_line": 11,
+    "end_column": 45
+   },
+   "evidence": "`b` is a sequence container; lookup is inside the loop on line 10",
+   "confidence": 0.75,
+   "suggestion": "Build a `std::unordered_set` from `b` once before the loop and use `.count()` (or `.contains()` in C++20) for O(1) average lookups.",
+   "symbol": "common"
+  },
+  {
+   "rule_id": "CS009",
+   "name": "range-len-indexing",
+   "severity": "low",
+   "dimension": "readability",
+   "message": "The loop uses `i` only to read `prices[i]`.",
+   "location": {
+    "line": 20,
+    "column": 5,
+    "end_line": 22,
+    "end_column": 6
+   },
+   "evidence": "for (size_t i = 0; i < prices.size(); ++i) {\n...",
+   "confidence": 0.7,
+   "suggestion": "Use `for (const auto& item : prices)`; it states the intent and rules out off-by-one and signedness errors.",
+   "symbol": "total"
+  },
+  {
+   "rule_id": "CS012",
+   "name": "redundant-boolean",
+   "severity": "low",
+   "dimension": "simplicity",
+   "message": "`name.empty() ? false : true` spells out a boolean conversion.",
+   "location": {
+    "line": 38,
+    "column": 12,
+    "end_line": 38,
+    "end_column": 39
+   },
+   "evidence": "name.empty() ? false : true",
+   "confidence": 0.9,
+   "suggestion": "Use `!(name.empty())`.",
+   "symbol": "is_valid"
+  },
+  {
+   "rule_id": "CS001",
+   "name": "unused-variable",
+   "severity": "low",
+   "dimension": "redundancy",
+   "message": "Local variable `attempts` is declared but its value is never read.",
+   "location": {
+    "line": 42,
+    "column": 9,
+    "end_line": 42,
+    "end_column": 17
+   },
+   "evidence": "int attempts = 0;",
+   "confidence": 0.85,
+   "suggestion": "Remove `attempts`; keep the initialiser only if it has side effects.",
+   "symbol": "parse_port"
+  },
+  {
+   "rule_id": "CS017",
+   "name": "silenced-exception",
+   "severity": "low",
+   "dimension": "reliability",
+   "message": "`catch (const std::exception& error)` block silently ignores the error.",
+   "location": {
+    "line": 55,
+    "column": 7,
+    "end_line": 56,
+    "end_column": 6
+   },
+   "evidence": "} catch (const std::exception& error) {\n}",
+   "confidence": 0.8,
+   "suggestion": "Log the error or handle it; if ignoring it is intended, say why in a comment.",
+   "symbol": "save"
+  }
+ ],
+ "metrics": {
+  "total_lines": 57,
+  "code_lines": 49,
+  "comment_lines": 2,
+  "blank_lines": 6,
+  "function_count": 6,
+  "class_count": 0,
+  "max_nesting_depth": 3,
+  "average_cyclomatic_complexity": 2.67,
+  "max_cyclomatic_complexity": 4,
+  "halstead_volume": 441.72,
+  "maintainability_index": 42.46,
+  "average_function_maintainability": 70.44,
+  "functions": [
+   {
+    "name": "common",
+    "qualified_name": "common",
+    "location": {
+     "line": 8,
+     "column": 1,
+     "end_line": 16,
+     "end_column": 2
+    },
+    "lines": 9,
+    "cyclomatic_complexity": 3,
+    "max_nesting_depth": 2,
+    "parameters": 2,
+    "maintainability_index": 66.18,
+    "time_complexity": {
+     "kind": "estimated",
+     "notation": "O(n^2)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "line 10: loop `for (int x : a)` (\u00d7n).",
+      "line 11: `find` visits every element of its range (O(n)); the range is assumed to hold up to n elements."
+     ]
+    },
+    "space_complexity": {
+     "kind": "estimated",
+     "notation": "O(n)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted.",
+      "line 12: `.push_back()` inside a loop grows a container."
+     ]
+    }
+   },
+   {
+    "name": "total",
+    "qualified_name": "total",
+    "location": {
+     "line": 18,
+     "column": 1,
+     "end_line": 24,
+     "end_column": 2
+    },
+    "lines": 7,
+    "cyclomatic_complexity": 2,
+    "max_nesting_depth": 1,
+    "parameters": 1,
+    "maintainability_index": 69.17,
+    "time_complexity": {
+     "kind": "estimated",
+     "notation": "O(n)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "line 20: loop `for (size_t i = 0; i < prices.size(); ++i)` (\u00d7n)."
+     ]
+    },
+    "space_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted."
+     ]
+    }
+   },
+   {
+    "name": "has_duplicates",
+    "qualified_name": "has_duplicates",
+    "location": {
+     "line": 26,
+     "column": 1,
+     "end_line": 35,
+     "end_column": 2
+    },
+    "lines": 10,
+    "cyclomatic_complexity": 4,
+    "max_nesting_depth": 3,
+    "parameters": 1,
+    "maintainability_index": 63.65,
+    "time_complexity": {
+     "kind": "estimated",
+     "notation": "O(n^2)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "line 27: loop `for (size_t i = 0; i < items.size(); ++i)` (\u00d7n).",
+      "line 28: `for (size_t j = i + 1; j < items.size(); ++j)`: the range follows the outer index `i`, which stays within O(n), so it runs at most O(n) times per outer iteration (upper bound).",
+      "line 28: loop `for (size_t j = i + 1; j < items.size(); ++j)` (\u00d7n)."
+     ]
+    },
+    "space_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted.",
+      "line 28: `for (size_t j = i + 1; j < items.size(); ++j)`: the range follows the outer index `i`, which stays within O(n), so it runs at most O(n) times per outer iteration (upper bound)."
+     ]
+    }
+   },
+   {
+    "name": "is_valid",
+    "qualified_name": "is_valid",
+    "location": {
+     "line": 37,
+     "column": 1,
+     "end_line": 39,
+     "end_column": 2
+    },
+    "lines": 3,
+    "cyclomatic_complexity": 2,
+    "max_nesting_depth": 0,
+    "parameters": 1,
+    "maintainability_index": 81.31,
+    "time_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n."
+     ]
+    },
+    "space_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted."
+     ]
+    }
+   },
+   {
+    "name": "parse_port",
+    "qualified_name": "parse_port",
+    "location": {
+     "line": 41,
+     "column": 1,
+     "end_line": 48,
+     "end_column": 2
+    },
+    "lines": 8,
+    "cyclomatic_complexity": 2,
+    "max_nesting_depth": 1,
+    "parameters": 1,
+    "maintainability_index": 71.23,
+    "time_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n."
+     ]
+    },
+    "space_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted."
+     ]
+    }
+   },
+   {
+    "name": "save",
+    "qualified_name": "save",
+    "location": {
+     "line": 50,
+     "column": 1,
+     "end_line": 57,
+     "end_column": 2
+    },
+    "lines": 8,
+    "cyclomatic_complexity": 3,
+    "max_nesting_depth": 2,
+    "parameters": 1,
+    "maintainability_index": 71.09,
+    "time_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n."
+     ]
+    },
+    "space_complexity": {
+     "kind": "estimated",
+     "notation": "O(1)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted."
+     ]
+    }
+   }
+  ]
+ },
+ "score": {
+  "overall": 94.19,
+  "dimensions": [
+   {
+    "dimension": "efficiency",
+    "score": 83.0,
+    "weight": 0.2,
+    "deductions": [
+     {
+      "dimension": "efficiency",
+      "points": 9.0,
+      "reason": "CS008 line 11: `std::find` scans `b` on every iteration of the loop (O(n) per lookup).",
+      "source": "CS008",
+      "line": 11
+     },
+     {
+      "dimension": "efficiency",
+      "points": 4.0,
+      "reason": "`common` is estimated at O(n^2) (static estimate, not measured)",
+      "source": "metric:time_complexity",
+      "line": null
+     },
+     {
+      "dimension": "efficiency",
+      "points": 4.0,
+      "reason": "`has_duplicates` is estimated at O(n^2) (static estimate, not measured)",
+      "source": "metric:time_complexity",
+      "line": null
+     }
+    ]
+   },
+   {
+    "dimension": "complexity",
+    "score": 100.0,
+    "weight": 0.15,
+    "deductions": []
+   },
+   {
+    "dimension": "redundancy",
+    "score": 94.9,
+    "weight": 0.15,
+    "deductions": [
+     {
+      "dimension": "redundancy",
+      "points": 5.1,
+      "reason": "CS001 line 42: Local variable `attempts` is declared but its value is never read.",
+      "source": "CS001",
+      "line": 42
+     }
+    ]
+   },
+   {
+    "dimension": "readability",
+    "score": 95.8,
+    "weight": 0.15,
+    "deductions": [
+     {
+      "dimension": "readability",
+      "points": 4.2,
+      "reason": "CS009 line 20: The loop uses `i` only to read `prices[i]`.",
+      "source": "CS009",
+      "line": 20
+     }
+    ]
+   },
+   {
+    "dimension": "maintainability",
+    "score": 100.0,
+    "weight": 0.15,
+    "deductions": []
+   },
+   {
+    "dimension": "simplicity",
+    "score": 94.6,
+    "weight": 0.1,
+    "deductions": [
+     {
+      "dimension": "simplicity",
+      "points": 5.4,
+      "reason": "CS012 line 38: `name.empty() ? false : true` spells out a boolean conversion.",
+      "source": "CS012",
+      "line": 38
+     }
+    ]
+   },
+   {
+    "dimension": "reliability",
+    "score": 95.2,
+    "weight": 0.1,
+    "deductions": [
+     {
+      "dimension": "reliability",
+      "points": 4.8,
+      "reason": "CS017 line 55: `catch (const std::exception& error)` block silently ignores the error.",
+      "source": "CS017",
+      "line": 55
+     }
+    ]
+   }
+  ],
+  "formula": "overall = \u03a3 weight[d] \u00d7 score[d]; score[d] = max(0, 100 \u2212 \u03a3 deductions[d]); finding deduction = severity_points \u00d7 confidence \u00f7 size_factor, size_factor = max(1, \u221a(code_lines \u00f7 100))",
+  "limitations": [
+   "Scores reflect only what the static rules and metrics can see; a high score is not proof of good design.",
+   "Rules are heuristics with stated confidence; some findings may be intentional in context.",
+   "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
+   "The maintainability index is an empirical formula calibrated on other codebases.",
+   "AI-style pattern assessment is never part of this score.",
+   "10 of 17 rules are implemented for C++; the others rest on semantics that do not carry over (see docs/rules.md).",
+   "The file was read without the preprocessor: macros are not expanded, so calls to macros count as unknown calls and every `#if` branch is analysed."
+  ]
+ }
+}

@@ -88,7 +88,8 @@ CheckFn = Callable[[Any], Iterable[Finding]]
 #: Python implementations, in registration order. Every rule is defined (and has its spec) here first.
 REGISTRY: list[tuple[RuleSpec, CheckFn]] = []
 #: Implementations per language. A rule may be implemented for several languages under the same id and spec;
-#: the check receives that language's context (``RuleContext`` for Python, ``JsRuleContext`` for JS/TS).
+#: the check receives that language's context (``RuleContext`` for Python, ``TreeRuleContext`` for the
+#: Tree-sitter languages).
 IMPLEMENTATIONS: dict[str, list[tuple[RuleSpec, CheckFn]]] = {"python": REGISTRY}
 
 
@@ -135,5 +136,5 @@ def rule_languages(rule_id: str) -> list[str]:
     """Languages this installation supports that implement ``rule_id``, in a stable order."""
     from ..parser import SUPPORTED_LANGUAGES
 
-    return [lang for lang, impls in IMPLEMENTATIONS.items()
-            if lang in SUPPORTED_LANGUAGES and any(s.rule_id == rule_id for s, _ in impls)]
+    return [lang for lang in SUPPORTED_LANGUAGES
+            if any(s.rule_id == rule_id for s, _ in IMPLEMENTATIONS.get(lang, []))]

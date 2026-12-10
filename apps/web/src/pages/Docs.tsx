@@ -287,9 +287,8 @@ uv run codeslop analyze src/ --fail-under 80 # CI quality gate`}</Code>
             {health ? (
               <>Supported now: <b>{health.supported_languages.join(", ")}</b> (engine {health.engine_version}).</>
             ) : (
-              <>Supported now: <b>python, javascript, typescript</b>.</>
-            )}{" "}
-            C and C++ are planned, using Clang tooling.
+              <>Supported now: <b>python, javascript, typescript, c, cpp</b>.</>
+            )}
           </p>
           <p>
             Python is parsed with its own <code>ast</code> module. JavaScript and TypeScript (including JSX and TSX)
@@ -298,9 +297,18 @@ uv run codeslop analyze src/ --fail-under 80 # CI quality gate`}</Code>
             above); the others are skipped, for example mutable default arguments, which JavaScript re-evaluates on
             every call. Big-O estimates follow the same rules as for Python, with the usual costs of arrays, strings,
             Set and Map (for example, <code>includes</code> on an array is O(n), <code>has</code> on a Set is O(1)),
-            and say unknown when a loop bound, a call or a value&apos;s type cannot be read from the code. The
-            Optimization Lab, AI features and benchmarks are Python only for now.
+            and say unknown when a loop bound, a call or a value&apos;s type cannot be read from the code.
           </p>
+          <p>
+            C and C++ are parsed with Tree-sitter too, one file at a time and without the preprocessor, so macros are
+            not expanded. Real C and C++ code uses macros the grammar cannot read, so a file with a few unreadable
+            spots is still analysed: the report lists them, rules skip them, and every function containing one gets
+            an unknown estimate. Big-O estimates use the specified costs of the C library and the C++ standard library
+            (for example, <code>strlen</code> is O(n), <code>push_back</code> on a <code>std::vector</code> is O(1),{" "}
+            <code>std::set</code> lookups are O(log n) and <code>std::sort</code> is O(n log n)); a call to a macro or
+            to a function in another file is unknown.
+          </p>
+          <p>The Optimization Lab, AI features and benchmarks are Python only for now.</p>
         </Section>
 
         <Section id="privacy" title="Privacy">

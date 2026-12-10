@@ -3,7 +3,8 @@
 ```
 code-slop/
 ├── packages/engine/        codeslop_engine: parsing, rules, metrics, scoring, compare (no core dependencies;
-│                            js/ holds the JavaScript/TypeScript support, behind the optional Tree-sitter extra)
+│                            treesitter/ holds what the Tree-sitter languages share; js/ and cfamily/ hold the
+│                            JavaScript/TypeScript and C/C++ support, each behind an optional Tree-sitter extra)
 ├── packages/ai/            codeslop_ai: optional AI providers, prompts, output validation
 ├── services/api/           codeslop_api: FastAPI service that calls the engine
 ├── apps/cli/               codeslop CLI (Typer + Rich) that imports the engine directly
@@ -32,14 +33,15 @@ code-slop/
 ## Engine pipeline
 
 1. **`parser`**: detects the language (extension, then shebang) and parses
-   Python with the standard-library `ast`, JavaScript and TypeScript with
-   Tree-sitter (`js/parser.py`). Syntax errors become a structured
-   `SyntaxErrorInfo` in the report, not an exception.
+   Python with the standard-library `ast`, and JavaScript, TypeScript, C and
+   C++ with Tree-sitter (`js/parser.py`, `cfamily/parser.py`). Syntax errors
+   become a structured `SyntaxErrorInfo` in the report, not an exception.
 2. **`rules`**: each rule is defined once with `@rule(...)` (id, name,
    dimension, rationale and its Python check, which receives a `RuleContext`).
    Other languages register their own check for the same rule with
-   `@implements(rule_id, *languages)`; the JS/TS checks in `js/rules.py`
-   receive a `JsRuleContext`. `rules_for(language)` is what the analyzer runs.
+   `@implements(rule_id, *languages)`; the JS/TS checks in `js/rules.py` and
+   the C/C++ checks in `cfamily/rules.py` receive a `TreeRuleContext`.
+   `rules_for(language)` is what the analyzer runs.
 3. **`metrics`** and **`complexity`**: size, McCabe complexity, nesting,
    Halstead volume, maintainability index and conservative Big-O estimates.
 4. **`scoring`**: turns findings and metrics into seven dimension scores and a
@@ -78,6 +80,23 @@ guessed tree. Big-O estimation (`js/complexity.py`) follows the Python
 estimator's contract and order representation, modelling JavaScript's
 built-in costs; anything it cannot read is `unknown` with a reason.
 
+**ADR-10: C and C++ via Tree-sitter, sharing the JavaScript plumbing.** C and
+C++ follow ADR-9: the grammars are the `codeslop-engine[cpp]` extra (the CLI
+and API depend on it), and a rule keeps its id and rationale and is implemented
+only where its premise holds. What every Tree-sitter language needs (node
+helpers, the rule context, the metrics with their Python formulas, and the
+counted-loop analysis behind Big-O) lives once in `treesitter/`; each language
+package supplies only its node types and costs, so JavaScript and C/C++ cannot
+drift apart. Clang tooling was considered and not chosen: it needs a compiler
+toolchain and the project's build flags to be useful, while Tree-sitter reads a
+single pasted file. The price is that files are read without the preprocessor.
+Because real C/C++ is full of macros the grammar cannot read, ERROR nodes do not
+reject the file as they do for JavaScript: a file is analysed when its
+unreadable spots cover at most a quarter of it, the spots are listed as a
+limitation, rules skip them and any function containing one gets an `unknown`
+estimate. Clang-based analysis could later be added for projects that provide a
+compilation database.
+
 **ADR-5: uv workspace for Python, npm for the web app.** The engine, API and
 CLI are workspace members with a single lockfile.
 
@@ -90,7 +109,7 @@ engine. Its JSON output for one file is exactly `AnalysisReport.to_dict()`.
 renders the API's report JSON and the `/methodology` endpoint (rules, weights,
 limitations), so the docs page cannot drift from the engine. Routing is a
 40-line history-API router; Monaco is bundled locally and lazy-loaded only on
-the analyzer page, with only the Python, JavaScript and TypeScript grammars
+the analyzer page, with only the Python, JavaScript, TypeScript and C/C++ grammars
 registered (syntax colouring only, no TypeScript language service). Web test fixtures are
 real API responses regenerated with `npm run fixtures`.
 

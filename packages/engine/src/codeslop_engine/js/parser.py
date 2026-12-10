@@ -13,6 +13,7 @@ from pathlib import PurePath
 from typing import Any
 
 from ..models import SyntaxErrorInfo
+from ..treesitter.nodes import parse_with
 
 JS_LANGUAGES = ("javascript", "typescript")
 INSTALL_HINT = "Install the optional parser with `pip install codeslop-engine[javascript]`."
@@ -55,38 +56,4 @@ def _grammars(language: str, filename: str | None) -> list[str]:
 
 def parse_js(source: str, language: str, filename: str | None) -> tuple[Any | None, SyntaxErrorInfo | None]:
     """Return ``(tree, None)`` for valid source, or ``(None, error)`` for the first syntax error."""
-    data = source.encode("utf-8")
-    first_error: SyntaxErrorInfo | None = None
-    for grammar in _grammars(language, filename):
-        tree = _parser(grammar).parse(data)
-        if not tree.root_node.has_error:
-            return tree, None
-        if first_error is None:
-            first_error = _syntax_error(tree.root_node, source)
-    return None, first_error
-
-
-def _syntax_error(root: Any, source: str) -> SyntaxErrorInfo:
-    node = _first_problem(root) or root
-    row, col = node.start_point
-    lines = source.splitlines()
-    line_text = lines[row] if row < len(lines) else None
-    if node.is_missing:
-        message = f"expected `{node.type}`"
-    else:
-        text = node.text.decode("utf-8", "replace").strip().splitlines()
-        snippet = text[0][:30] if text else ""
-        message = f"unexpected `{snippet}`" if snippet else "invalid syntax"
-    return SyntaxErrorInfo(message=message, line=row + 1, column=col + 1, text=line_text)
-
-
-def _first_problem(root: Any) -> Any | None:
-    """The first ERROR or MISSING node in document order."""
-    stack = [root]
-    while stack:
-        node = stack.pop()
-        if node.is_error or node.is_missing:
-            return node
-        if node.has_error:
-            stack.extend(reversed(node.children))
-    return None
+    return parse_with([_parser(g) for g in _grammars(language, filename)], source)

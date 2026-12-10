@@ -18,7 +18,7 @@ def test_node_shebang():
 
 
 def test_supported_when_tree_sitter_is_installed():
-    assert SUPPORTED_LANGUAGES == ("python", "javascript", "typescript")
+    assert SUPPORTED_LANGUAGES == ("python", "javascript", "typescript", "c", "cpp")
 
 
 def test_valid_js_parses():

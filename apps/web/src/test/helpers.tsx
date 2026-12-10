@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 import methodology from "./fixtures/methodology.json";
 import sloppyReport from "./fixtures/sloppy.report.json";
+import sloppyCppReport from "./fixtures/sloppy-cpp.report.json";
 import sloppyJsReport from "./fixtures/sloppy-js.report.json";
 import syntaxErrorReport from "./fixtures/syntax-error.report.json";
 import benchmarkFixture from "./fixtures/benchmark.json";
@@ -24,6 +25,7 @@ import type {
 // Fixtures are real API responses, regenerated with `npm run fixtures` (see package.json).
 export const SLOPPY = sloppyReport as unknown as AnalysisReport;
 export const SLOPPY_JS = sloppyJsReport as unknown as AnalysisReport;
+export const SLOPPY_CPP = sloppyCppReport as unknown as AnalysisReport;
 export const SYNTAX_ERROR = syntaxErrorReport as unknown as AnalysisReport;
 export const METHODOLOGY = methodology as unknown as Methodology;
 export const HEALTH = health as unknown as Health;

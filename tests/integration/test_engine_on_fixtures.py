@@ -54,3 +54,30 @@ def test_sloppy_js_scores_below_clean_js():
     sloppy = analyze((JS_FIXTURES / "javascript" / "sloppy.js").read_text(), filename="sloppy.js")
     clean = analyze((JS_FIXTURES / "javascript" / "clean.js").read_text(), filename="clean.js")
     assert sloppy.score.overall < clean.score.overall
+
+
+EXPECTED_C = {"CS001", "CS002", "CS004", "CS012"}
+EXPECTED_CPP = {"CS001", "CS008", "CS009", "CS012", "CS017"}
+
+
+def test_sloppy_c_and_cpp_fixtures_trigger_expected_rules():
+    c = analyze((JS_FIXTURES / "c" / "sloppy.c").read_text(), filename="sloppy.c")
+    cpp = analyze((JS_FIXTURES / "cpp" / "sloppy.cpp").read_text(), filename="sloppy.cpp")
+    assert (c.language, cpp.language) == ("c", "cpp")
+    assert {f.rule_id for f in c.findings} == EXPECTED_C
+    assert {f.rule_id for f in cpp.findings} == EXPECTED_CPP
+    times = {f.name: f.time_complexity.notation for f in [*c.metrics.functions, *cpp.metrics.functions]}
+    assert times["to_upper"] == "O(n^2)" and times["common"] == "O(n^2)" and times["has_duplicates"] == "O(n^2)"
+
+
+def test_clean_c_and_cpp_fixtures_have_no_findings_and_full_score():
+    for path in (JS_FIXTURES / "c" / "clean.c", JS_FIXTURES / "cpp" / "clean.cpp"):
+        report = analyze(path.read_text(), filename=str(path))
+        assert report.findings == [], path
+        assert report.score.overall == 100
+
+
+def test_examples_match_the_fixtures():
+    root = JS_FIXTURES.parent.parent / "examples"
+    assert (root / "sloppy.c").read_text() == (JS_FIXTURES / "c" / "sloppy.c").read_text()
+    assert (root / "sloppy.cpp").read_text() == (JS_FIXTURES / "cpp" / "sloppy.cpp").read_text()
