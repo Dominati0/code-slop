@@ -96,8 +96,8 @@ uv run python benchmarks/slop_corpus.py
 
 | Entry | Category | Why it is slop | Fix | Detected by |
 |---|---|---|---|---|
-| [Containers passed and iterated by value](cpp/pass-by-value-copies/) | efficiency | std::vector<std::string> words and for (auto word : words) copy every string twice per call; the map and key parameters are copied too, though only read. | Take const& parameters and iterate with const auto&. | planned rule |
-| [std::endl in a loop](cpp/endl-in-loop/) | efficiency | std::endl flushes the stream on every line; for a file or pipe that is a system call per line. | Write '\n' and let the stream flush when it needs to. | planned rule |
+| [Containers passed and iterated by value](cpp/pass-by-value-copies/) | efficiency | std::vector<std::string> words and for (auto word : words) copy every string twice per call; the map and key parameters are copied too, though only read. | Take const& parameters and iterate with const auto&. | CS037 |
+| [std::endl in a loop](cpp/endl-in-loop/) | efficiency | std::endl flushes the stream on every line; for a file or pipe that is a system call per line. | Write '\n' and let the stream flush when it needs to. | CS038 |
 | [catch that only rethrows](cpp/useless-catch/) | slop | catch (...) { throw; } does nothing, and catch (const std::exception& e) { throw e; } is worse: it throws a copy sliced to std::exception, losing the real type. | Remove the try/catch (or use throw; when you really must rethrow). | CS032 |
 | [std::find inside a loop](cpp/find-in-loop/) | efficiency | A linear search of b for every element of a: O(\|a\|·\|b\|). | Put b in a std::unordered_set once: O(\|a\| + \|b\|). | CS008 |
 | [A singleton manager around one function](cpp/manager-singleton/) | slop | A class with a private constructor, deleted copies and getInstance(), all to call std::cout once. | A free function. | heuristic: single-use-class, generic-name |
@@ -117,3 +117,5 @@ Efficiency entries are backed by measurements, not only by the complexity argume
 | [Nested loops to find a pair](python/pair-search/) | codeslop bench | `has_pair_with_sum`, list[int], 3,000 | 134 ms | 164 µs | 817× | n^2.09 vs n^1.07 |
 | [Spread the accumulator inside reduce](javascript/reduce-spread/) | Node.js 22 harness | `indexById`, array of {id, name}, 10,000 | 11.9 s | 1.41 ms | 8,448× | 51× at n=100, 239× at n=1,000 |
 | [strlen in the loop condition](c/strlen-in-loop-condition/) | C harness, GCC 13 -O2 (Clang 18 alike) | `to_upper`, char string, 100,000 | 71.4 ms | 0.063 ms | 1,100× | count_vowels, which only reads the string, is hoisted by both compilers at -O2 (0.05 ms) but takes 73 ms at -O0 |
+| [Containers passed and iterated by value](cpp/pass-by-value-copies/) | C++ harness, GCC 13 -O2 | `total_length`, 1,000 strings of 40 chars, 1,000 calls, 1,000 | 54.7 ms | 0.29 ms | 190× | every call copies the vector and each string twice (parameter and loop variable) |
+| [std::endl in a loop](cpp/endl-in-loop/) | C++ harness, GCC 13 -O2 | `print_all`, ints, std::cout redirected to a file, 100,000 | 27.3 ms | 3.35 ms | 8× | one write(2) per line against one per buffer; same output |

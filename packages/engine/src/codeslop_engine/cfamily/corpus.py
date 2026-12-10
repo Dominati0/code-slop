@@ -207,3 +207,215 @@ def strlen_in_loop_condition(ctx: TreeRuleContext, spec: RuleSpec):
                             f"terminator: `for (size_t i = 0; {key}[i] != '\\0'; i++)`."),
                 confidence=0.6 if effect == "reads" else 0.9,
                 evidence=" ".join(text(condition).split()))
+
+
+# --------------------------------------------------------------------------------------------- CS037
+
+define("CS037", "needless-copy", Dimension.EFFICIENCY,
+       "A `std::string` or standard container taken by value (a parameter, or a range-for variable) and only "
+       "read: every call or iteration copies it for nothing.",
+       rationale=("Copying a string or a container allocates and copies all its elements. When the copy is only "
+                  "read, a `const&` gives the same behaviour without the allocation (clang-tidy's "
+                  "performance-unnecessary-value-param and performance-for-range-copy)."))
+
+_HEAVY = {"string", "wstring", "u8string", "u16string", "u32string", "basic_string", "vector", "map",
+          "unordered_map", "multimap", "set", "unordered_set", "multiset", "list", "deque"}
+_MAPS = {"map", "unordered_map", "multimap"}
+_CONST_METHODS = {"size", "length", "empty", "find", "count", "at", "begin", "end", "cbegin", "cend", "rbegin",
+                  "rend", "c_str", "data", "front", "back", "contains", "substr", "compare", "starts_with",
+                  "ends_with", "find_first_of", "find_last_of", "rfind", "lower_bound", "upper_bound",
+                  "equal_range", "capacity"}
+_READ_OPERATORS = {"==", "!=", "<", ">", "<=", ">=", "+", "<<"}
+
+
+def _container_kind(type_node: Node | None, uses_std: bool) -> str | None:
+    """'string', 'vector', 'map', … for a by-value standard string or container type, else None."""
+    if type_node is None:
+        return None
+    node = type_node
+    if node.type == "qualified_identifier":
+        scope = node.child_by_field_name("scope")
+        if scope is None or text(scope) != "std":
+            return None
+        node = node.child_by_field_name("name")
+    elif not uses_std:
+        return None
+    if node is None:
+        return None
+    if node.type == "template_type":
+        node = node.child_by_field_name("name")
+    if node is None or node.type != "type_identifier":
+        return None
+    return text(node) if text(node) in _HEAVY else None
+
+
+def _element_kind(type_node: Node | None, uses_std: bool) -> str | None:
+    """The kind of a container's first template argument (`std::vector<std::string>` → 'string')."""
+    if type_node is None:
+        return None
+    for n in [type_node, *walk(type_node)]:
+        if n.type == "template_argument_list":
+            first = next((c for c in n.named_children if c.type == "type_descriptor"), None)
+            if first is None:
+                return None
+            inner = first.child_by_field_name("type")
+            return _container_kind(inner, uses_std)
+    return None
+
+
+def _is_read(use: Node, kind: str) -> bool:
+    """Whether this mention of a by-value string/container only reads it."""
+    parent = use.parent
+    if parent is None:
+        return False
+    if parent.type == "field_expression" and parent.child_by_field_name("argument") == use:
+        grand = parent.parent
+        field = parent.child_by_field_name("field")
+        if grand is not None and grand.type == "call_expression" and grand.child_by_field_name("function") == parent:
+            return field is not None and text(field) in _CONST_METHODS
+        return False
+    if parent.type == "subscript_expression" and parent.child_by_field_name("argument") == use:
+        if kind in _MAPS:
+            return False  # operator[] inserts
+        return _is_value_read(parent)
+    if parent.type == "for_range_loop" and parent.child_by_field_name("right") == use:
+        declarator = parent.child_by_field_name("declarator")
+        if declarator is not None and declarator.type in {"reference_declarator", "rvalue_reference_declarator"}:
+            return any(c.type == "type_qualifier" and text(c) == "const" for c in parent.named_children)
+        return True
+    if parent.type == "binary_expression":
+        op = parent.child_by_field_name("operator")
+        return op is not None and text(op) in _READ_OPERATORS
+    if parent.type == "argument_list":
+        call = parent.parent
+        callee = call.child_by_field_name("function") if call is not None else None
+        if callee is not None and callee.type == "field_expression":
+            field = callee.child_by_field_name("field")
+            return field is not None and text(field) in _CONST_METHODS  # e.g. `table.find(key)`
+    return False
+
+
+def _is_value_read(node: Node) -> bool:
+    parent = node.parent
+    if parent is None:
+        return False
+    if parent.type == "assignment_expression" and parent.child_by_field_name("left") == node:
+        return False
+    return parent.type not in {"update_expression", "pointer_expression"}  # x[i]++ or &x[i]
+
+
+def _mentions_of(scope: Node, name: str, skip: Node | None = None) -> list[Node]:
+    return [n for n in walk(scope) if n.type == "identifier" and text(n) == name and n is not skip]
+
+
+def _read_only(scope: Node, name: str, kind: str) -> bool:
+    mentions = _mentions_of(scope, name)
+    return bool(mentions) and all(_is_read(m, kind) for m in mentions)
+
+
+def _by_value_declarator(decl: Node) -> Node | None:
+    """The identifier of a plain `T name` declarator (no &, *, [])."""
+    declarator = decl.child_by_field_name("declarator")
+    return declarator if declarator is not None and declarator.type == "identifier" else None
+
+
+@implements("CS037", "cpp")
+def needless_copy(ctx: TreeRuleContext, spec: RuleSpec):
+    uses_std = "using namespace std" in ctx.source
+    for info in ctx.functions:
+        func = info.node
+        if func.type != "function_definition" or func.has_error:
+            continue
+        body = syntax.body_of(func)
+        declarator = syntax.function_declarator(func)
+        if body is None or declarator is None:
+            continue
+        signature = text(func)[: body.start_byte - func.start_byte]
+        virtual = "virtual" in signature.split() or any(c.type == "virtual_specifier" for c in walk(declarator))
+        declared_types: dict[str, Node] = {}
+        for param in syntax.parameters(func):
+            name = syntax.parameter_name(param)
+            if name and param.child_by_field_name("type") is not None:
+                declared_types[name] = param.child_by_field_name("type")
+        if not virtual and info.name != "main":
+            for param in syntax.parameters(func):
+                if param.type != "parameter_declaration":
+                    continue
+                ident = _by_value_declarator(param)
+                kind = _container_kind(param.child_by_field_name("type"), uses_std)
+                if ident is None or kind is None or not _read_only(body, text(ident), kind):
+                    continue
+                shown = " ".join(text(param.child_by_field_name("type")).split())
+                yield ctx.finding(
+                    spec, param, severity=Severity.MEDIUM,
+                    message=(f"`{text(ident)}` is a `{shown}` taken by value and only read: every call to "
+                             f"`{info.qualified_name}` copies it."),
+                    suggestion=(f"Take it as `const {shown}& {text(ident)}`. (If the function keeps a copy, take it "
+                                "by value and `std::move` it into place instead.)"),
+                    confidence=0.8, evidence=" ".join(text(param).split()), symbol=info.qualified_name)
+        for n in walk(body):
+            if n.type == "declaration":
+                for d in n.named_children:
+                    target = d.child_by_field_name("declarator") if d.type == "init_declarator" else d
+                    if target is not None and target.type == "identifier":
+                        declared_types[text(target)] = n.child_by_field_name("type")
+        for loop in walk(body):
+            if loop.type != "for_range_loop":
+                continue
+            var = loop.child_by_field_name("declarator")
+            right = loop.child_by_field_name("right")
+            loop_body = loop.child_by_field_name("body")
+            if var is None or var.type != "identifier" or right is None or loop_body is None:
+                continue
+            type_node = loop.child_by_field_name("type")
+            kind = _container_kind(type_node, uses_std)
+            if kind is None and type_node is not None and text(type_node) == "auto" and right.type == "identifier":
+                kind = _element_kind(declared_types.get(text(right)), uses_std)
+            if kind is None or not _read_only(loop_body, text(var), kind):
+                continue
+            const = any(c.type == "type_qualifier" and text(c) == "const" for c in loop.named_children)
+            spelled = text(type_node) if type_node is not None else "auto"
+            suggestion = f"Iterate by reference: `for (const {spelled}& {text(var)} : ...)`"
+            suggestion += " (the `const` copy is still a copy)." if const else "."
+            yield ctx.finding(
+                spec, var, severity=Severity.MEDIUM,
+                message=(f"`{text(var)}` copies each element of `{' '.join(text(right).split())}` (a "
+                         f"`{kind}`), but the loop only reads it."),
+                suggestion=suggestion,
+                confidence=0.8, evidence=" ".join(text(loop).split())[:100], symbol=info.qualified_name)
+
+
+# --------------------------------------------------------------------------------------------- CS038
+
+define("CS038", "endl-in-loop", Dimension.EFFICIENCY,
+       "`std::endl` written inside a loop: it ends the line and flushes the stream on every iteration.",
+       rationale=("`std::endl` is `'\\n'` plus a flush. On a file, a pipe or a redirected `std::cout`, each flush "
+                  "is a system call, so a loop writing n lines makes n of them instead of a few."))
+
+_LOOPS = {"for_statement", "for_range_loop", "while_statement", "do_statement"}
+
+
+@implements("CS038", "cpp")
+def endl_in_loop(ctx: TreeRuleContext, spec: RuleSpec):
+    uses_std = "using namespace std" in ctx.source
+    reported: set[int] = set()
+    for node in walk(ctx.root):
+        spelled = text(node)
+        if not ((node.type == "qualified_identifier" and spelled.replace(" ", "") == "std::endl")
+                or (node.type == "identifier" and spelled == "endl" and uses_std
+                    and (node.parent is None or node.parent.type != "qualified_identifier"))):
+            continue
+        loop = node.parent
+        while loop is not None and loop.type not in _LOOPS and loop.type not in {"function_definition",
+                                                                                   "lambda_expression"}:
+            loop = loop.parent
+        if loop is None or loop.type not in _LOOPS or loop.id in reported:
+            continue
+        reported.add(loop.id)
+        yield ctx.finding(
+            spec, node, severity=Severity.LOW,
+            message=f"`{spelled}` flushes the stream on every iteration of the loop on line {line_of(loop)}.",
+            suggestion=("Write `'\\n'` instead, and flush once after the loop if the output must appear at that "
+                        "point (`std::cout << std::flush`). Keep `std::endl` only where each line must be visible "
+                        "immediately, such as progress output."),
+            confidence=0.7, evidence=" ".join(text(node.parent or node).split())[:100])

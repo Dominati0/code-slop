@@ -638,9 +638,21 @@
    "clean": "clean.cpp",
    "why": "std::vector<std::string> words and for (auto word : words) copy every string twice per call; the map and key parameters are copied too, though only read.",
    "fix": "Take const& parameters and iterate with const auto&.",
-   "rules": [],
-   "detection": "planned",
-   "signals": []
+   "rules": [
+    "CS037"
+   ],
+   "detection": "rule",
+   "signals": [],
+   "bench": {
+    "tool": "C++ harness, GCC 13 -O2",
+    "function": "total_length",
+    "input": "1,000 strings of 40 chars, 1,000 calls",
+    "n": 1000,
+    "slop": "54.7 ms",
+    "clean": "0.29 ms",
+    "speedup": "190×",
+    "growth": "every call copies the vector and each string twice (parameter and loop variable)"
+   }
   },
   {
    "id": "cpp/endl-in-loop",
@@ -652,9 +664,21 @@
    "clean": "clean.cpp",
    "why": "std::endl flushes the stream on every line; for a file or pipe that is a system call per line.",
    "fix": "Write '\\n' and let the stream flush when it needs to.",
-   "rules": [],
-   "detection": "planned",
-   "signals": []
+   "rules": [
+    "CS038"
+   ],
+   "detection": "rule",
+   "signals": [],
+   "bench": {
+    "tool": "C++ harness, GCC 13 -O2",
+    "function": "print_all",
+    "input": "ints, std::cout redirected to a file",
+    "n": 100000,
+    "slop": "27.3 ms",
+    "clean": "3.35 ms",
+    "speedup": "8×",
+    "growth": "one write(2) per line against one per buffer; same output"
+   }
   },
   {
    "id": "cpp/useless-catch",

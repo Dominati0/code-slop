@@ -335,3 +335,62 @@ def test_cs036_safety_note_depends_on_the_initial_value():
     shared = code("const f = (xs, init) => xs.reduce((a, x) => [...a, x], init);\n", "a.js").findings
     assert "safe" in fresh[0].suggestion
     assert "not shared" in shared[0].suggestion
+
+
+# CS037 needless-copy ---------------------------------------------------------------------------------------
+
+def test_cs037_cs038_languages():
+    assert rule_languages("CS037") == rule_languages("CS038") == ["cpp"]
+
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("int f(std::vector<int> v) {\n  return v.size() + v[0];\n}\n", [1]),
+    ("bool f(std::map<std::string, int> m,\n       std::string k) {\n  return m.find(k) != m.end();\n}\n", [1, 2]),
+    ("int f(const std::vector<std::string>& ws) {\n  int n = 0;\n  for (auto w : ws) n += w.size();\n"
+     "  return n;\n}\n", [3]),
+    ("void f(const std::vector<std::string>& ws) {\n  for (const std::string w : ws) g(w.c_str());\n}\n", [2]),
+    ("using namespace std;\nint f(string s) {\n  int n = 0;\n  for (char c : s) n += c == 'a';\n  return n;\n}\n",
+     [2]),
+])
+def test_cs037_reports_copies_that_are_only_read(source, expected):
+    assert lines(source, "a.cpp", "CS037") == expected
+
+
+@pytest.mark.parametrize("source", [
+    "void f(std::vector<int> v) {\n  v.push_back(1);\n  g(v);\n}\n",  # modified
+    "std::vector<int> f(std::vector<int> v) {\n  std::sort(v.begin(), v.end());\n  return v;\n}\n",  # returned
+    "void f(std::string s) {\n  store(std::move(s));\n}\n",  # a sink
+    "void f(std::string s) {\n  g(s);\n}\n",  # passed on: g may take it by value
+    "int f(std::map<int, int> m) {\n  return m[0];\n}\n",  # operator[] inserts
+    "void f(std::vector<int> v) {\n  v[0] = 1;\n  h(v.size());\n}\n",
+    "int f(std::string_view s) {\n  return s.size();\n}\n",  # cheap to copy
+    "int f(const std::string& s) {\n  return s.size();\n}\n",
+    "struct A : B {\n  int f(std::string s) override {\n    return s.size();\n  }\n};\n",  # signature fixed
+    "int f(const std::vector<std::string>& ws) {\n  int n = 0;\n  for (auto w : ws) { w += 'x'; n += w.size(); }\n"
+    "  return n;\n}\n",
+    "int f(const std::vector<int>& v) {\n  int n = 0;\n  for (auto x : v) n += x;\n  return n;\n}\n",  # cheap
+    "int f(string s) {\n  return s.size();\n}\n",  # `string` without `using namespace std` may be anything
+])
+def test_cs037_ignores_copies_that_are_needed_or_cheap(source):
+    assert lines(source, "a.cpp", "CS037") == []
+
+
+# CS038 endl-in-loop ----------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("void f(const std::vector<int>& v) {\n  for (int x : v)\n    std::cout << x << std::endl;\n}\n", [3]),
+    ("using namespace std;\nvoid f(int n) {\n  while (n--) {\n    cout << n << endl;\n    cerr << endl;\n  }\n}\n",
+     [4]),  # one finding per loop
+])
+def test_cs038_reports_endl_in_loops(source, expected):
+    assert lines(source, "a.cpp", "CS038") == expected
+
+
+@pytest.mark.parametrize("source", [
+    "void f() {\n  std::cout << \"done\" << std::endl;\n}\n",
+    "void f(const std::vector<int>& v) {\n  for (int x : v) std::cout << x << '\\n';\n  std::cout << std::endl;\n}\n",
+    "void f() {\n  for (;;) { auto g = [] { std::cout << std::endl; }; g(); }\n}\n",  # in a lambda, not the loop
+    "void f(int n) {\n  while (n--) cout << endl;\n}\n",  # `endl` without `using namespace std`
+])
+def test_cs038_ignores_endl_outside_loops(source):
+    assert lines(source, "a.cpp", "CS038") == []
