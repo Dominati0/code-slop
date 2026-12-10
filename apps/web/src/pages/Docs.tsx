@@ -1,15 +1,16 @@
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ErrorMessage, Loading } from "../components/StatusMessage";
-import { getHealth } from "../lib/api";
 import { capitalize } from "../lib/format";
 import { GITHUB_URL } from "../lib/links";
-import type { Health } from "../lib/types";
+import { useHealth } from "../lib/useHealth";
 import { useMethodology } from "../lib/useMethodology";
 
 const SECTIONS = [
   ["how-it-works", "How it works"],
   ["rules", "Analysis rules"],
   ["scoring", "Scoring"],
+  ["lab", "Optimization Lab"],
+  ["ai", "AI features"],
   ["cli", "CLI"],
   ["api", "API"],
   ["languages", "Languages"],
@@ -31,10 +32,8 @@ function Code({ children }: { children: string }) {
 
 export default function Docs() {
   const methodology = useMethodology();
-  const [health, setHealth] = useState<Health | null>(null);
-  useEffect(() => {
-    getHealth().then(setHealth).catch(() => setHealth(null));
-  }, []);
+  const healthState = useHealth();
+  const health = healthState.kind === "ok" ? healthState.data : null;
 
   return (
     <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 md:grid-cols-[11rem_1fr]">
@@ -158,6 +157,51 @@ export default function Docs() {
           </p>
         </Section>
 
+        <Section id="lab" title="Optimization Lab">
+          <p>
+            The Lab compares the current code with a proposed version, written by you or by the AI. The engine parses
+            the proposal, checks that public functions, classes and signatures are unchanged, re-analyses it, and
+            reports the score change, resolved and introduced findings, and the complexity of each function before and
+            after. It works without AI.
+          </p>
+          <p>
+            Static checks cannot prove the behaviour is the same, so every comparison says so. Nothing is executed and
+            no file is overwritten: accepting a proposal only replaces the code in your analyzer session.
+          </p>
+        </Section>
+
+        <Section id="ai" title="AI features">
+          <p>
+            AI is optional and off unless the server operator configures a provider: Claude through the Anthropic API,
+            or any OpenAI-compatible API (OpenAI, or a local server such as Ollama or LM Studio). Keys stay on the
+            server. {health && (health.ai.enabled ? (
+              <>This server uses <b>{health.ai.destination}</b> with model <span className="font-mono">{health.ai.model}</span>.</>
+            ) : (
+              <>AI features are <b>off</b> on this server.</>
+            ))}
+          </p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li><b>Explain</b> (report page): explanations of each finding, possible over-engineering, trade-offs, and an AI-style pattern assessment.</li>
+            <li><b>Propose</b> (Lab): a rewrite that the engine then compares and validates.</li>
+          </ul>
+          <p>
+            The model receives the code and the engine report and is told to stay within that evidence. Its answer is
+            checked: references to findings, lines or functions that do not exist are removed, and any Big-O claim the
+            engine did not report is marked as unverified. AI output never changes the quality score.
+          </p>
+          <p>
+            The AI-style assessment only lists stylistic signals. It cannot tell who or what wrote the code and never
+            claims to.
+          </p>
+          <Code>{`# on the API server
+CODESLOP_AI_PROVIDER=anthropic       # default model: claude-opus-5-5
+ant auth login                       # or set ANTHROPIC_API_KEY
+
+CODESLOP_AI_PROVIDER=openai          # any OpenAI-compatible API
+CODESLOP_AI_MODEL=llama3.1
+CODESLOP_AI_BASE_URL=http://localhost:11434/v1`}</Code>
+        </Section>
+
         <Section id="cli" title="CLI">
           <p>Install from the repository with uv (Python 3.11+). No AI key or network access is needed.</p>
           <Code>{`git clone ${GITHUB_URL}.git && cd code-slop
@@ -180,12 +224,24 @@ uv run codeslop analyze src/ --fail-under 80 # CI quality gate`}</Code>
                 <td className="py-1.5 font-sans text-sm">{"{source, filename?, language?}"} → analysis report</td>
               </tr>
               <tr className="border-b border-neutral-100">
+                <td className="py-1.5 pr-4">POST /api/v1/compare</td>
+                <td className="py-1.5 font-sans text-sm">{"{original, proposed, filename?}"} → diff, deltas, validation</td>
+              </tr>
+              <tr className="border-b border-neutral-100">
+                <td className="py-1.5 pr-4">POST /api/v1/explain</td>
+                <td className="py-1.5 font-sans text-sm">{"{source, third_party_consent: true}"} → AI explanation (if configured)</td>
+              </tr>
+              <tr className="border-b border-neutral-100">
+                <td className="py-1.5 pr-4">POST /api/v1/optimize</td>
+                <td className="py-1.5 font-sans text-sm">{"{source, third_party_consent: true}"} → AI proposal + comparison</td>
+              </tr>
+              <tr className="border-b border-neutral-100">
                 <td className="py-1.5 pr-4">GET /api/v1/methodology</td>
                 <td className="py-1.5 font-sans text-sm">Scoring formula, weights and rule catalogue</td>
               </tr>
               <tr className="border-b border-neutral-100">
                 <td className="py-1.5 pr-4">GET /api/v1/health</td>
-                <td className="py-1.5 font-sans text-sm">Service and engine versions</td>
+                <td className="py-1.5 font-sans text-sm">Versions, and whether AI is enabled and where it sends code</td>
               </tr>
             </tbody>
           </table>
@@ -194,7 +250,7 @@ uv run codeslop analyze src/ --fail-under 80 # CI quality gate`}</Code>
   -d '{"source": "def f(a=[]):\\n    return a\\n"}'`}</Code>
           <p>
             Interactive reference: <a className="underline underline-offset-4" href="/api/docs">/api/docs</a>. Requests are
-            rate limited per client (60 analyses per minute by default) and sources above 200 KB are rejected.
+            rate limited per client (60 requests per minute by default, 10 for AI endpoints) and sources above 200 KB are rejected.
           </p>
         </Section>
 
@@ -213,7 +269,9 @@ uv run codeslop analyze src/ --fail-under 80 # CI quality gate`}</Code>
           <p>
             Code you analyse in the web app is sent to the Code Slop API, analysed in memory, and discarded when the
             request ends. It is never executed and never stored on the server. The browser keeps your current session in
-            sessionStorage, which is cleared when you close the tab. Static analysis involves no third-party AI service.
+            sessionStorage, which is cleared when you close the tab. Static analysis and the Lab comparison involve no
+            third-party service. AI features, when the server enables them, send the code and its report to the
+            provider named above, and only after you agree to it for that provider.
           </p>
         </Section>
       </div>

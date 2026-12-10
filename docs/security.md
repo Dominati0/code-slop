@@ -7,9 +7,13 @@
 * Submitted code is **never executed**. Static analysis only parses it.
 * The web app keeps the current session (editor contents and the latest report)
   in the browser's `sessionStorage`, which is cleared when the tab closes.
-* Static analysis uses no third-party AI service. When AI features arrive
-  (Phase 5), they will be opt-in and the UI will say clearly when code is sent
-  to a third-party model provider.
+* Static analysis and the Lab comparison use no third-party service.
+* AI features are off unless the operator sets `CODESLOP_AI_PROVIDER`. When on,
+  `GET /api/v1/health` names the destination, the web app shows it and asks for
+  agreement before the first AI request in a session, and the API refuses AI
+  requests without `third_party_consent: true`. See [ai.md](ai.md).
+* AI-proposed code is parsed and analysed, never executed, and never written to
+  a file. "Accept" only replaces the editor contents in the browser.
 
 ## Controls in place
 
@@ -20,7 +24,9 @@
 | Input validation | Pydantic request schema (`language` is an enum, `filename` ≤ 255 chars) | – |
 | Rate limiting | API middleware, per client IP, POST requests only | 60 per minute (`CODESLOP_RATE_LIMIT_PER_MINUTE`, 0 disables) |
 | CORS | Explicit allow-list (`CODESLOP_CORS_ORIGINS`) | `http://localhost:5173` |
-| Secrets | Environment variables only; `.env` is git-ignored; the frontend talks to `/api` and holds no keys | – |
+| AI rate limiting | Separate, stricter limit on `/explain` and `/optimize` | 10 per minute (`CODESLOP_AI_RATE_LIMIT_PER_MINUTE`) |
+| AI output | Strict JSON schema, then checked against the engine report; unverifiable claims are marked | – |
+| Secrets | Environment variables only (AI keys included); `.env` is git-ignored; the frontend talks to `/api` and holds no keys | – |
 
 ## Deployment notes
 

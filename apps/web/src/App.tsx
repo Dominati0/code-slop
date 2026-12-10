@@ -3,6 +3,7 @@ import { AnalysisProvider } from "./lib/analysis";
 import { Link, usePathname } from "./lib/router";
 import Analyzer from "./pages/Analyzer";
 import Docs from "./pages/Docs";
+import Lab from "./pages/Lab";
 import Landing from "./pages/Landing";
 import Report from "./pages/Report";
 
@@ -10,6 +11,7 @@ const ROUTES: Record<string, () => React.JSX.Element> = {
   "/": Landing,
   "/analyze": Analyzer,
   "/report": Report,
+  "/lab": Lab,
   "/docs": Docs,
 };
 

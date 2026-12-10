@@ -1,0 +1,146 @@
+{
+ "schema_version": "1",
+ "engine_version": "0.1.0.dev0",
+ "language": "python",
+ "filename": "dedupe.py",
+ "parsed": true,
+ "syntax_error": null,
+ "findings": [
+  {
+   "rule_id": "CS008",
+   "name": "list-membership-in-loop",
+   "severity": "medium",
+   "dimension": "efficiency",
+   "message": "`x not in seen` scans the list `seen` on every iteration (O(n) per lookup).",
+   "location": {
+    "line": 4,
+    "column": 12,
+    "end_line": 4,
+    "end_column": 25
+   },
+   "evidence": "`seen` is assigned a list in this scope; lookup is inside the loop on line 3",
+   "confidence": 0.8,
+   "suggestion": "If the elements are hashable, build `seen` as a set (or keep a set alongside it) for O(1) average lookups.",
+   "symbol": "dedupe"
+  }
+ ],
+ "metrics": {
+  "total_lines": 6,
+  "code_lines": 6,
+  "comment_lines": 0,
+  "blank_lines": 0,
+  "function_count": 1,
+  "class_count": 0,
+  "max_nesting_depth": 2,
+  "average_cyclomatic_complexity": 3.0,
+  "max_cyclomatic_complexity": 3,
+  "halstead_volume": 18.0,
+  "maintainability_index": 73.83,
+  "average_function_maintainability": 73.83,
+  "functions": [
+   {
+    "name": "dedupe",
+    "qualified_name": "dedupe",
+    "location": {
+     "line": 1,
+     "column": 1,
+     "end_line": 6,
+     "end_column": 16
+    },
+    "lines": 6,
+    "cyclomatic_complexity": 3,
+    "max_nesting_depth": 2,
+    "parameters": 1,
+    "maintainability_index": 73.83,
+    "time_complexity": {
+     "kind": "estimated",
+     "notation": "O(n^2)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "line 3: loop over `items` (\u00d7n).",
+      "line 4: `in seen` scans a sequence (O(n))."
+     ]
+    },
+    "space_complexity": {
+     "kind": "estimated",
+     "notation": "O(n)",
+     "reasons": [
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted.",
+      "line 5: `.append()` inside a loop grows a collection."
+     ]
+    }
+   }
+  ]
+ },
+ "score": {
+  "overall": 97.28,
+  "dimensions": [
+   {
+    "dimension": "efficiency",
+    "score": 86.4,
+    "weight": 0.2,
+    "deductions": [
+     {
+      "dimension": "efficiency",
+      "points": 9.6,
+      "reason": "CS008 line 4: `x not in seen` scans the list `seen` on every iteration (O(n) per lookup).",
+      "source": "CS008",
+      "line": 4
+     },
+     {
+      "dimension": "efficiency",
+      "points": 4.0,
+      "reason": "`dedupe` is estimated at O(n^2) (static estimate, not measured)",
+      "source": "metric:time_complexity",
+      "line": null
+     }
+    ]
+   },
+   {
+    "dimension": "complexity",
+    "score": 100.0,
+    "weight": 0.15,
+    "deductions": []
+   },
+   {
+    "dimension": "redundancy",
+    "score": 100.0,
+    "weight": 0.15,
+    "deductions": []
+   },
+   {
+    "dimension": "readability",
+    "score": 100.0,
+    "weight": 0.15,
+    "deductions": []
+   },
+   {
+    "dimension": "maintainability",
+    "score": 100.0,
+    "weight": 0.15,
+    "deductions": []
+   },
+   {
+    "dimension": "simplicity",
+    "score": 100.0,
+    "weight": 0.1,
+    "deductions": []
+   },
+   {
+    "dimension": "reliability",
+    "score": 100.0,
+    "weight": 0.1,
+    "deductions": []
+   }
+  ],
+  "formula": "overall = \u03a3 weight[d] \u00d7 score[d]; score[d] = max(0, 100 \u2212 \u03a3 deductions[d]); finding deduction = severity_points \u00d7 confidence \u00f7 size_factor, size_factor = max(1, \u221a(code_lines \u00f7 100))",
+  "limitations": [
+   "Scores reflect only what the static rules and metrics can see; a high score is not proof of good design.",
+   "Rules are heuristics with stated confidence; some findings may be intentional in context.",
+   "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
+   "The maintainability index is an empirical formula calibrated on other codebases.",
+   "AI-style pattern assessment is never part of this score."
+  ]
+ }
+}

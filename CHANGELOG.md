@@ -7,6 +7,20 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `codeslop_ai`: optional AI layer with Claude (Anthropic SDK, structured
+  outputs, server-side refusal fallback) and OpenAI-compatible providers
+  (OpenAI, Ollama, LM Studio). Explanations and rewrite proposals are grounded
+  in the engine report and validated against it; unverified complexity claims
+  are flagged. AI-style pattern assessment with a fixed non-attribution disclaimer.
+- Engine: `compare()` for diff, score and dimension deltas, resolved and
+  introduced findings, per-function complexity changes and static validation
+  (syntax, public interface).
+- API: `POST /api/v1/compare`, `/explain`, `/optimize`; AI status in `/health`;
+  explicit third-party consent; separate AI rate limit.
+- Web: Optimization Lab (side-by-side editors and diff, validation, complexity
+  comparison, accept, copy, reject; works without AI) and an AI explanation
+  panel on the report page, both behind a disclosure and consent.
+- `docs/ai.md`.
 - Web app: landing page with a live example analysis, analyzer (Monaco editor,
   file upload, findings linked to editor lines, metrics), report page with
   score breakdown, rule rationale, complexity reasoning and JSON download, and

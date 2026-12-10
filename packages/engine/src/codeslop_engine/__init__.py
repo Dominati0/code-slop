@@ -8,6 +8,7 @@ with :meth:`AnalysisReport.to_dict`.
 __version__ = "0.1.0.dev0"
 
 from .analyzer import SourceTooLargeError, analyze
+from .compare import Comparison, ValidationStatus, compare
 from .config import EngineConfig
 from .models import AnalysisReport, Finding, Severity
 from .parser import SUPPORTED_LANGUAGES, UnsupportedLanguageError, detect_language
@@ -16,15 +17,18 @@ from .rules import RuleSpec, all_rules, get_rule
 __all__ = [
     "SUPPORTED_LANGUAGES",
     "AnalysisReport",
+    "Comparison",
     "EngineConfig",
     "Finding",
     "RuleSpec",
     "Severity",
     "SourceTooLargeError",
     "UnsupportedLanguageError",
+    "ValidationStatus",
     "__version__",
     "all_rules",
     "analyze",
+    "compare",
     "detect_language",
     "get_rule",
 ]

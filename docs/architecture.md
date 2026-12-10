@@ -2,7 +2,8 @@
 
 ```
 code-slop/
-├── packages/engine/        codeslop_engine: parsing, rules, metrics, scoring (no dependencies)
+├── packages/engine/        codeslop_engine: parsing, rules, metrics, scoring, compare (no dependencies)
+├── packages/ai/            codeslop_ai: optional AI providers, prompts, output validation
 ├── services/api/           codeslop_api: FastAPI service that calls the engine
 ├── apps/cli/               codeslop CLI (Typer + Rich) that imports the engine directly
 ├── apps/web/               React + TypeScript + Tailwind + Monaco, talks only to the API
@@ -17,7 +18,7 @@ code-slop/
            └────┬─────┘     └──────┬───────┘
                 │ import           │ HTTP /api/v1
                 │            ┌─────▼───────┐
-                │            │ API FastAPI │──▶ AI adapter [Phase 5], sandbox [Phase 6]
+                │            │ API FastAPI │──▶ codeslop_ai ──▶ Claude / OpenAI-compatible, sandbox [Phase 6]
                 │            └─────┬───────┘
                 ▼                  ▼ import
            ┌─────────────────────────────┐
@@ -81,3 +82,13 @@ real API responses regenerated with `npm run fixtures`.
 **ADR-6: Untrusted code is never executed by the engine or the API.** Static
 analysis only reads source. Benchmarking (Phase 6) will run in an isolated
 sandbox process with resource limits, never inside the API process.
+
+**ADR-9: AI explains and proposes; the engine decides.** `codeslop_ai` is a
+separate, optional package with a two-method provider protocol, so the engine,
+CLI and score never depend on it. The model gets the engine report as evidence
+and must answer in a strict JSON schema; the service then drops references to
+findings, lines or functions that do not exist, flags Big-O claims the engine
+did not make, and passes proposed code through `codeslop_engine.compare`. The
+comparison is the only thing the UI presents as checked. Provider SDK calls are
+the only code that differs between providers, and tests exercise them with fake
+clients so no test touches the network.

@@ -1,7 +1,7 @@
 // Typed client for the Code Slop API. The web app talks only to /api; the Vite
 // dev server (and the production reverse proxy) forwards it to FastAPI. No keys
 // or secrets ever live in frontend code.
-import type { AnalysisReport, Health, Methodology } from "./types";
+import type { AIExplanation, AIOptimization, AnalysisReport, Comparison, Health, Methodology } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -60,4 +60,40 @@ export function analyzeSource(
     },
     fetchImpl,
   );
+}
+
+function postJson<T>(path: string, body: unknown, fetchImpl: typeof fetch): Promise<T> {
+  return request<T>(
+    path,
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+    fetchImpl,
+  );
+}
+
+/** Static comparison of two versions. No AI involved. */
+export function compareSources(
+  original: string,
+  proposed: string,
+  filename: string | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Comparison> {
+  return postJson<Comparison>("/api/v1/compare", { original, proposed, filename }, fetchImpl);
+}
+
+// The AI calls send code to a third party. Callers must have shown the disclosure
+// and obtained consent; the API rejects requests without it.
+export function explainSource(
+  source: string,
+  filename: string | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<AIExplanation> {
+  return postJson<AIExplanation>("/api/v1/explain", { source, filename, third_party_consent: true }, fetchImpl);
+}
+
+export function optimizeSource(
+  source: string,
+  filename: string | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<AIOptimization> {
+  return postJson<AIOptimization>("/api/v1/optimize", { source, filename, third_party_consent: true }, fetchImpl);
 }
