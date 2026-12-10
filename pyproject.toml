@@ -1,0 +1,32 @@
+[project]
+name = "code-slop-workspace"
+version = "0.1.0.dev0"
+description = "Code Slop monorepo (Python workspace root; not published)."
+requires-python = ">=3.11"
+dependencies = ["codeslop-engine", "codeslop-api"]
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx2>=2", "ruff>=0.8"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/engine", "services/api"]
+
+[tool.uv.sources]
+codeslop-engine = { workspace = true }
+codeslop-api = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["tests/fixtures", "examples"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]

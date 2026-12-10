@@ -1,2 +1,91 @@
-# code-slop
-An open-source code intelligence tool that detects code bloat, analyzes algorithmic complexity, and helps developers write simpler, more efficient code.
+# Code Slop
+
+> Your code works. But is it good?
+
+An open-source code intelligence tool that detects code bloat, analyzes
+algorithmic complexity, and helps developers write simpler, more efficient code.
+
+Code Slop combines deterministic static analysis, AI reasoning grounded in
+those findings, and measured benchmarks. Static analysis always works on its
+own, without an AI API key.
+
+**Status: early development (Phase 2 of 7).** The Python analysis engine works
+and is tested. The CLI, web analyzer, AI explanations and benchmarking are not
+built yet; see the roadmap.
+
+## What it finds today (Python)
+
+17 rules across seven quality dimensions, including unused variables,
+unreachable code, duplicated expressions, excessive nesting, high cyclomatic
+complexity, loop-invariant work, list membership tests inside loops,
+single-method classes, trivial wrappers, bare `except:` and mutable default
+arguments. See [docs/rules.md](docs/rules.md).
+
+Every finding has a rule ID, severity, location, evidence, a confidence score
+and a suggested fix. Every point deducted from the 0–100 quality score is
+traced to a finding or a metric. See [docs/scoring.md](docs/scoring.md).
+
+Time and space complexity are estimated only when static evidence supports it,
+and reported as `unknown` with a reason otherwise.
+
+## Quick start
+
+Requirements: Python 3.11+ and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+uv run python -c "
+from codeslop_engine import analyze
+report = analyze(open('examples/sloppy.py').read(), filename='examples/sloppy.py')
+print(round(report.score.overall, 1))
+for f in report.findings:
+    print(f.rule_id, f.location.line, f.message)
+"
+```
+
+A full JSON report for that file is in
+[examples/sloppy.report.json](examples/sloppy.report.json).
+
+Run the API and the web shell:
+
+```bash
+uv run uvicorn codeslop_api.main:app --reload     # http://127.0.0.1:8000/api/v1/health
+cd apps/web && npm install && npm run dev         # http://localhost:5173
+```
+
+## Development
+
+```bash
+uv run pytest            # engine + API tests
+uv run ruff check .      # lint
+cd apps/web && npm test  # web tests
+```
+
+Architecture and design decisions: [docs/architecture.md](docs/architecture.md).
+Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Roadmap
+
+| Phase | Scope | Status |
+|-------|-------|--------|
+| 1 | Foundation: monorepo, engine package, API, web shell, tests, CI | done |
+| 2 | Python static analysis: parsing, complexity, redundancy, findings, scoring | done |
+| 3 | CLI: `codeslop analyze`, terminal reports, JSON output | planned |
+| 4 | Web app: landing page, Monaco analyzer, dashboard, reports | planned |
+| 5 | AI integration: provider adapter, explanations, optimization proposals | planned |
+| 6 | Benchmarking: sandboxed runtime and memory comparison | planned |
+| 7 | Release v0.1.0 | planned |
+
+## Principles
+
+* Never fake results. Every number in a report is computed from your code.
+* Heuristics are labelled as heuristics, with confidence.
+* AI-style pattern detection, when it arrives, will be a separate, uncertain
+  assessment and never part of the quality score.
+* Your code is never executed by the analyzer.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+*Less code. Less complexity. Better engineering.*
