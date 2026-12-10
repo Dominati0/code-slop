@@ -9,10 +9,11 @@ from .config import EngineConfig
 from .js import metrics as js_metrics
 from .js.parser import JS_LANGUAGES
 from .metrics import compute_metrics
-from .models import SCHEMA_VERSION, AnalysisReport, Finding
+from .models import SCHEMA_VERSION, AnalysisReport, Finding, Strength
 from .parser import detect_language, parse
 from .rules import SPECS, RuleContext, rules_for
 from .scoring import score
+from .strengths import find_strengths
 from .treesitter.context import TreeRuleContext
 
 _SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2, "info": 3}
@@ -59,6 +60,7 @@ def analyze(
         )
 
     limitations: list[str] = []
+    strengths: list[Strength] = []
     if language in JS_LANGUAGES:
         ctx = TreeRuleContext(tree=parsed.tree, source=source, config=config, language=language, filename=filename,
                               functions=list(js_metrics.DIALECT.iter_functions(parsed.tree.root_node)))
@@ -81,6 +83,7 @@ def analyze(
         unreadable = describe_unreadable(parsed.tree.root_node)
         if unreadable:
             limitations.append(unreadable)
+        strengths = find_strengths(ctx, language)  # informational only: never passed to score()
     else:
         ctx = RuleContext(tree=parsed.tree, source=source, config=config)
         metrics = compute_metrics(parsed.tree, source)
@@ -102,4 +105,5 @@ def analyze(
         findings=findings,
         metrics=metrics,
         score=score(findings, metrics, source, extra_limitations=limitations),
+        strengths=strengths,
     )

@@ -153,6 +153,12 @@ kept. `while` / `do` loops, `goto`, calls to macros, functions in other files
 and function pointers, methods on values of unknown type, recursion, and
 functions containing an unreadable spot are `unknown` with the reason.
 
+## Strengths are not scored
+
+Reports also list strengths, good practices verified from the file (see
+[strengths.md](strengths.md)). They are informational only: no strength adds
+points or cancels a deduction.
+
 ## Limitations
 
 * A high score means the rules found little to object to, not that the design is good.

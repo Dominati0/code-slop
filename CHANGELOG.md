@@ -17,6 +17,11 @@ All notable changes to this project are documented here. The format follows
   constructors). CS012 in C/C++ also reports `if (c) return 1; else return 0;`.
 
 ### Added
+- Strengths: reports list good practices verified from the file (`strengths` in the JSON report), never
+  scored. First checks for C and C++: GP001 bounded `scanf` width that fits the buffer, GP002 `fgets` /
+  `snprintf` sized to the buffer, GP003 checked `scanf` / `malloc` / `fopen` results, GP004 const pointer and
+  const reference parameters, GP005 loops bounded by the array size. The CLI marks them with `✓` in
+  `--show-code` / `--explain`, lists them under "Done right" and in `codeslop rules`. See `docs/strengths.md`.
 - Rules for code that does nothing or does it the long way:
   - CS018 `single-iteration-loop`, CS019 `self-comparison`, CS020 `collapsible-if` and CS021 `banner-comments`
     for Python, JavaScript, TypeScript, C and C++.
