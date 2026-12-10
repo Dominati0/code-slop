@@ -10,5 +10,17 @@
   "provider": null,
   "model": null,
   "destination": null
+ },
+ "benchmarks": {
+  "enabled": false,
+  "network_isolated": null,
+  "input_kinds": [
+   "list[int]",
+   "sorted list[int]",
+   "list[str]",
+   "str",
+   "int"
+  ],
+  "max_n": 100000
  }
 }

@@ -9,9 +9,9 @@ Code Slop combines deterministic static analysis, AI reasoning grounded in
 those findings, and measured benchmarks. Static analysis always works on its
 own, without an AI API key.
 
-**Status: early development (Phase 5 of 7).** The Python analysis engine, the
-CLI, the API, the web app and the optional AI features work and are tested.
-Benchmarking is not built yet; see the roadmap.
+**Status: early development (Phase 6 of 7).** The Python analysis engine, the
+CLI, the API, the web app, the optional AI features and sandboxed benchmarking
+work and are tested. The v0.1.0 release is next; see the roadmap.
 
 ## What it finds today (Python)
 
@@ -38,6 +38,7 @@ uv run codeslop analyze examples/sloppy.py             # terminal report
 uv run codeslop analyze examples/sloppy.py --explain   # with evidence, rationale and fixes
 uv run codeslop analyze src/ --format json             # JSON for tooling
 uv run codeslop analyze src/ --fail-under 80           # quality gate for CI
+uv run codeslop bench slow.py -F dedupe --against fast.py  # measure two versions in a sandbox
 ```
 
 Full CLI reference, exit codes and the JSON shape: [apps/cli/README.md](apps/cli/README.md).
@@ -77,6 +78,14 @@ through Ollama or LM Studio. The AI receives the engine's findings, its claims
 are checked against them, and proposals are validated by the engine. Code is
 sent to a provider only after the user agrees. See [docs/ai.md](docs/ai.md).
 
+### Benchmarks
+
+`codeslop bench` and the Lab's **Measure it** panel run a function on
+generated inputs in a separate, resource-limited, network-isolated process and
+report median time, peak memory, whether both versions return the same output,
+and the observed growth rate. The API ships with benchmarking off because it
+runs submitted code. See [docs/benchmarking.md](docs/benchmarking.md).
+
 ## Development
 
 ```bash
@@ -97,7 +106,7 @@ Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 | 3 | CLI: `codeslop analyze`, terminal reports, JSON output | done |
 | 4 | Web app: landing page, Monaco analyzer, dashboard, reports | done |
 | 5 | AI integration: provider adapter, explanations, optimization proposals | done |
-| 6 | Benchmarking: sandboxed runtime and memory comparison | planned |
+| 6 | Benchmarking: sandboxed runtime and memory comparison | done |
 | 7 | Release v0.1.0 | planned |
 
 ## Principles
@@ -107,7 +116,7 @@ Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 * AI-style pattern detection is a separate, uncertain assessment of stylistic
   signals, never a claim about authorship and never part of the quality score.
 * AI output is checked by the engine and labelled; static analysis never needs it.
-* Your code is never executed by the analyzer.
+* Your code is never executed by the analyzer. Benchmarks run it only on request, in a sandboxed process.
 
 ## License
 

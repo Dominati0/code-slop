@@ -45,7 +45,9 @@ class CannedProvider:
 
 
 client = TestClient(create_app(Settings(rate_limit_per_minute=0)))
+# "full" server: AI (canned model answer) and benchmarks enabled. Benchmark numbers are real measurements.
 ai_client = TestClient(create_app(Settings(rate_limit_per_minute=0, ai_rate_limit_per_minute=0,
+                                           bench_rate_limit_per_minute=0, benchmarks_enabled=True,
                                            ai=AIConfig(provider="anthropic")), provider=CannedProvider()))
 source = (ROOT / "examples/sloppy.py").read_text()
 ai_body = {"source": DEDUPE, "filename": "dedupe.py", "third_party_consent": True}
@@ -59,6 +61,8 @@ fixtures = {
     "compare.json": client.post("/api/v1/compare", json={"original": DEDUPE, "proposed": FASTER}),
     "explain.json": ai_client.post("/api/v1/explain", json=ai_body),
     "optimize.json": ai_client.post("/api/v1/optimize", json=ai_body),
+    "benchmark.json": ai_client.post("/api/v1/benchmark", json={
+        "original": DEDUPE, "proposed": FASTER, "function": "dedupe", "sizes": [100, 1000, 10000]}),
 }
 for name, response in fixtures.items():
     response.raise_for_status()

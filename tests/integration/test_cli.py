@@ -121,3 +121,60 @@ def test_rules_command_lists_catalogue(cli):
     result = cli("rules")
     assert result.exit_code == 0
     assert "CS001" in result.stdout and "CS017" in result.stdout
+
+
+# --- codeslop bench ----------------------------------------------------------------------------
+
+SLOW_SRC = (
+    "def dedupe(items):\n    seen = []\n    for x in items:\n        if x not in seen:\n"
+    "            seen.append(x)\n    return seen\n"
+)
+
+
+@pytest.fixture
+def versions(tmp_path):
+    slow = tmp_path / "slow.py"
+    slow.write_text(SLOW_SRC)
+    fast = tmp_path / "fast.py"
+    fast.write_text("def dedupe(items):\n    return list(dict.fromkeys(items))\n")
+    wrong = tmp_path / "wrong.py"
+    wrong.write_text("def dedupe(items):\n    return sorted(set(items))\n")
+    return slow, fast, wrong
+
+
+def test_bench_compares_versions(cli, versions):
+    slow, fast, _ = versions
+    result = cli("bench", slow, "-F", "dedupe", "--sizes", "10,100,1000", "--against", fast)
+    assert result.exit_code == 0, result.output
+    assert "speedup" in result.stdout and "observed growth" in result.stdout
+
+
+def test_bench_json(cli, versions):
+    slow, fast, _ = versions
+    result = cli("bench", slow, "-F", "dedupe", "--sizes", "10,100", "--against", fast, "--format", "json")
+    payload = json.loads(result.stdout)
+    assert payload["all_outputs_match"] is True
+    assert [row["n"] for row in payload["sizes"]] == [10, 100]
+
+
+def test_bench_different_outputs_exit_4(cli, versions):
+    slow, _, wrong = versions
+    result = cli("bench", slow, "-F", "dedupe", "--sizes", "50", "--against", wrong)
+    assert result.exit_code == 4
+    assert "NO" in result.stdout
+
+
+def test_bench_single_and_input_errors(cli, versions):
+    slow, _, _ = versions
+    assert cli("bench", slow, "-F", "dedupe", "--sizes", "10").exit_code == 0
+    assert cli("bench", slow, "-F", "missing").exit_code == 2
+    assert cli("bench", slow, "-F", "dedupe", "--sizes", "ten").exit_code == 2
+    assert cli("bench", slow, "-F", "dedupe", "--input", "graph").exit_code == 2
+
+
+def test_bench_sandbox_failure_exit_4(cli, tmp_path):
+    bad = tmp_path / "bad.py"
+    bad.write_text("import socket\ndef f(x):\n    return 1\n")
+    result = cli("bench", bad, "-F", "f", "--sizes", "10")
+    assert result.exit_code == 4
+    assert "Blocked" in result.stdout

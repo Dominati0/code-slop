@@ -3,7 +3,7 @@ name = "codeslop-api"
 version = "0.1.0.dev0"
 description = "Code Slop HTTP API (FastAPI). Calls the shared engine; contains no analysis or AI logic."
 requires-python = ">=3.11"
-dependencies = ["codeslop-engine", "codeslop-ai", "fastapi>=0.115", "uvicorn[standard]>=0.30"]
+dependencies = ["codeslop-engine", "codeslop-ai", "codeslop-bench", "fastapi>=0.115", "uvicorn[standard]>=0.30"]
 
 [build-system]
 requires = ["hatchling"]
@@ -15,3 +15,4 @@ packages = ["src/codeslop_api"]
 [tool.uv.sources]
 codeslop-engine = { workspace = true }
 codeslop-ai = { workspace = true }
+codeslop-bench = { workspace = true }

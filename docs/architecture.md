@@ -8,7 +8,7 @@ code-slop/
 ├── apps/cli/               codeslop CLI (Typer + Rich) that imports the engine directly
 ├── apps/web/               React + TypeScript + Tailwind + Monaco, talks only to the API
 ├── tests/{unit,integration,fixtures}
-├── benchmarks/             sandboxed benchmark runner                                   [Phase 6]
+├── packages/bench/          codeslop_bench: sandboxed benchmark runner (stdlib only)
 ├── docs/  examples/  .github/workflows/
 ```
 
@@ -18,7 +18,7 @@ code-slop/
            └────┬─────┘     └──────┬───────┘
                 │ import           │ HTTP /api/v1
                 │            ┌─────▼───────┐
-                │            │ API FastAPI │──▶ codeslop_ai ──▶ Claude / OpenAI-compatible, sandbox [Phase 6]
+                │            │ API FastAPI │──▶ codeslop_ai ──▶ Claude / OpenAI-compatible, codeslop_bench ──▶ sandbox process
                 │            └─────┬───────┘
                 ▼                  ▼ import
            ┌─────────────────────────────┐
@@ -92,3 +92,14 @@ did not make, and passes proposed code through `codeslop_engine.compare`. The
 comparison is the only thing the UI presents as checked. Provider SDK calls are
 the only code that differs between providers, and tests exercise them with fake
 clients so no test touches the network.
+
+**ADR-10: Benchmarks measure in a throwaway process, and the API keeps them off
+by default.** `codeslop_bench` sends a JSON job to `python -I -S` running
+`_child.py`. The child sets its own resource limits and installs an audit hook
+before compiling submitted code, then generates inputs itself from a seed, so
+large inputs never cross the pipe. Only timings, memory and an output digest
+come back. Setting the limits inside the child avoids `preexec_fn`, which is
+unsafe in a threaded server. Network isolation uses an unprivileged network
+namespace where Linux allows it. The result reports whether that worked, and
+never claims isolation it did not get. Measured growth is reported as an
+exponent with its sizes and is never turned into a Big-O claim.

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from codeslop_engine import AnalysisReport, Finding, RuleSpec, get_rule
 from codeslop_engine.complexity import BASE_ASSUMPTION, SPACE_ASSUMPTION
 from codeslop_engine.models import ComplexityEstimate, ValueKind
@@ -195,3 +197,62 @@ def render_rules(console: Console, rules: list[RuleSpec]) -> None:
     for r in rules:
         table.add_row(r.rule_id, r.name, r.dimension.value, r.description)
     console.print(table)
+
+
+def _duration(ns: float) -> str:
+    for unit, scale in (("s", 1e9), ("ms", 1e6), ("µs", 1e3)):
+        if ns >= scale:
+            return f"{ns / scale:.3g} {unit}"
+    return f"{ns:.3g} ns"
+
+
+def _bytes(n: int) -> str:
+    for unit, scale in (("MB", 1 << 20), ("KB", 1 << 10)):
+        if n >= scale:
+            return f"{n / scale:.3g} {unit}"
+    return f"{n} B"
+
+
+def render_benchmark(console: Console, payload: dict, *, original_name: str, proposed_name: str | None) -> None:
+    spec = payload["spec"]
+    console.print()
+    console.rule(Text(f" benchmark: {spec['function']}({spec['input_kind']}) ", style="bold"), align="left")
+    runs = [(original_name, payload["original"])]
+    if proposed_name:
+        runs.append((proposed_name, payload["proposed"]))
+    for name, run in runs:
+        if not run["ok"]:
+            e = run["error"]
+            where = f" on line {e['line']}" if e.get("line") else ""
+            size = f" at n={e['n']}" if e.get("n") is not None else ""
+            console.print(f"[bold red]{name}[/]: {e['error']}{where}{size}: {e['message']}", highlight=False)
+    table = Table(box=None, pad_edge=False, header_style="dim")
+    table.add_column("n", justify="right")
+    for name, _ in runs:
+        table.add_column(f"time · {Path(name).name}", justify="right")
+        table.add_column("peak mem", justify="right")
+    if proposed_name:
+        table.add_column("speedup", justify="right")
+        table.add_column("same output", justify="center")
+    rows_a = payload["original"]["results"]
+    rows_b = payload["proposed"]["results"] if proposed_name else []
+    compared = {row["n"]: row for row in payload.get("sizes", [])}
+    for i, a in enumerate(rows_a):
+        cells = [f"{a['n']:,}", _duration(a["median_ns"]), _bytes(a["peak_memory_bytes"])]
+        if proposed_name:
+            b = rows_b[i] if i < len(rows_b) else None
+            cells += [_duration(b["median_ns"]), _bytes(b["peak_memory_bytes"])] if b else ["–", "–"]
+            c = compared.get(a["n"])
+            cells += [f"{c['speedup']}×" if c and c["speedup"] else "–",
+                      ("yes" if c["outputs_match"] else "[bold red]NO[/]") if c else "–"]
+        table.add_row(*cells)
+    console.print(table)
+    for name, run in runs:
+        growth = run.get("growth")
+        if growth and growth["exponent"] is not None:
+            console.print(f"observed growth · {Path(name).name}: time ∝ n^{growth['exponent']} "
+                          f"over n={growth['sizes_used'][0]:,}–{growth['sizes_used'][-1]:,}", highlight=False)
+    isolation = "network isolated" if payload["network_isolated"] else "[yellow]network NOT isolated on this machine[/]"
+    console.print(f"[dim]sandboxed process · {isolation}[/]")
+    for note in payload["notes"]:
+        console.print(f"[dim]· {note}[/]", highlight=False)

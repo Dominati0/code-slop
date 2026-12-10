@@ -1,0 +1,160 @@
+{
+ "spec": {
+  "function": "dedupe",
+  "input_kind": "list[int]",
+  "sizes": [
+   100,
+   1000,
+   10000
+  ],
+  "seed": 1,
+  "budget_seconds_per_size": 1.0
+ },
+ "original": {
+  "ok": true,
+  "results": [
+   {
+    "n": 100,
+    "median_ns": 17088.1640625,
+    "min_ns": 16918.09765625,
+    "max_ns": 17170.2421875,
+    "samples": 7,
+    "loops": 256,
+    "peak_memory_bytes": 1512,
+    "output_digest": "b6ba6ee0693202eb",
+    "output": {
+     "type": "list",
+     "length": 65
+    }
+   },
+   {
+    "n": 1000,
+    "median_ns": 1458817.5,
+    "min_ns": 1426445.5,
+    "max_ns": 2334035.75,
+    "samples": 7,
+    "loops": 4,
+    "peak_memory_bytes": 13480,
+    "output_digest": "44b7e6b0ac153b17",
+    "output": {
+     "type": "list",
+     "length": 634
+    }
+   },
+   {
+    "n": 10000,
+    "median_ns": 144812447.0,
+    "min_ns": 142588499.0,
+    "max_ns": 153214371.0,
+    "samples": 7,
+    "loops": 1,
+    "peak_memory_bytes": 133128,
+    "output_digest": "0104bde4027d2998",
+    "output": {
+     "type": "list",
+     "length": 6317
+    }
+   }
+  ],
+  "growth": {
+   "exponent": 1.96,
+   "sizes_used": [
+    100,
+    1000,
+    10000
+   ],
+   "note": "Time grew roughly like n^k over these sizes on this machine. Small sizes are dominated by constant overhead, and a measured trend is evidence, not a complexity proof."
+  },
+  "error": null
+ },
+ "proposed": {
+  "ok": true,
+  "results": [
+   {
+    "n": 100,
+    "median_ns": 3016.669921875,
+    "min_ns": 2991.7607421875,
+    "max_ns": 3057.91796875,
+    "samples": 7,
+    "loops": 1024,
+    "peak_memory_bytes": 3872,
+    "output_digest": "b6ba6ee0693202eb",
+    "output": {
+     "type": "list",
+     "length": 65
+    }
+   },
+   {
+    "n": 1000,
+    "median_ns": 32007.125,
+    "min_ns": 31635.515625,
+    "max_ns": 32673.34375,
+    "samples": 7,
+    "loops": 64,
+    "peak_memory_bytes": 51744,
+    "output_digest": "44b7e6b0ac153b17",
+    "output": {
+     "type": "list",
+     "length": 634
+    }
+   },
+   {
+    "n": 10000,
+    "median_ns": 415988.0,
+    "min_ns": 405900.125,
+    "max_ns": 663512.25,
+    "samples": 7,
+    "loops": 16,
+    "peak_memory_bytes": 777504,
+    "output_digest": "0104bde4027d2998",
+    "output": {
+     "type": "list",
+     "length": 6317
+    }
+   }
+  ],
+  "growth": {
+   "exponent": 1.07,
+   "sizes_used": [
+    100,
+    1000,
+    10000
+   ],
+   "note": "Time grew roughly like n^k over these sizes on this machine. Small sizes are dominated by constant overhead, and a measured trend is evidence, not a complexity proof."
+  },
+  "error": null
+ },
+ "sizes": [
+  {
+   "n": 100,
+   "outputs_match": true,
+   "speedup": 5.66,
+   "memory_ratio": 2.56
+  },
+  {
+   "n": 1000,
+   "outputs_match": true,
+   "speedup": 45.58,
+   "memory_ratio": 3.84
+  },
+  {
+   "n": 10000,
+   "outputs_match": true,
+   "speedup": 348.12,
+   "memory_ratio": 5.84
+  }
+ ],
+ "all_outputs_match": true,
+ "network_isolated": true,
+ "limits": {
+  "memory_bytes": 536870912,
+  "cpu_seconds": 20,
+  "wall_seconds": 30.0,
+  "output_bytes": 1000000
+ },
+ "notes": [
+  "Times are medians of repeated calls in an isolated process on the machine that ran them; other load on that machine adds noise. Compare versions measured together, not numbers from different runs.",
+  "Matching outputs on generated inputs are evidence of equivalence, not proof. Edge cases outside these inputs are not covered.",
+  "Peak memory is what Python allocated during one call (tracemalloc), excluding the input itself."
+ ]
+}

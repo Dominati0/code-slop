@@ -36,6 +36,19 @@ codeslop analyze src/ --fail-under 80      # fail if any file scores below 80
 codeslop analyze src/ --fail-on high       # fail on any high-severity finding
 ```
 
+## Benchmarks
+
+```bash
+codeslop bench slow.py -F dedupe --sizes 100,1000,10000 --against fast.py
+codeslop bench slow.py -F dedupe --input "list[str]" --format json
+```
+
+Runs the function on generated inputs in a sandboxed process (memory, CPU and
+time limits, no file writes, no network where Linux allows it) and reports the
+median time, peak memory, output equality and observed growth. Input kinds:
+`list[int]`, `sorted list[int]`, `list[str]`, `str`, `int`. Details:
+[docs/benchmarking.md](../../docs/benchmarking.md).
+
 ## Exit codes
 
 | Code | Meaning |
@@ -44,6 +57,7 @@ codeslop analyze src/ --fail-on high       # fail on any high-severity finding
 | 1 | A quality gate failed (`--fail-under`, `--fail-on`) |
 | 2 | Usage or input error: missing file, unsupported language, file too large, unreadable file |
 | 3 | At least one file has a syntax error, so it could not be analysed |
+| 4 | `bench`: the code failed or was stopped inside the sandbox, or the two versions returned different outputs |
 
 ## JSON output
 

@@ -114,12 +114,20 @@ export interface AIStatus {
   destination: string | null; // where code goes when an AI feature is used
 }
 
+export interface BenchmarkStatus {
+  enabled: boolean;
+  network_isolated: boolean | null;
+  input_kinds: string[];
+  max_n: number;
+}
+
 export interface Health {
   status: string;
   api_version: string;
   engine_version: string;
   supported_languages: string[];
   ai: AIStatus;
+  benchmarks: BenchmarkStatus;
 }
 
 export interface RuleInfo {
@@ -219,4 +227,35 @@ export interface AIOptimization {
   expected_effects: string;
   unverified_claims: string[];
   comparison: Comparison;
+}
+
+// Mirrors codeslop_bench.runner.BenchmarkComparison.to_dict().
+export interface BenchSizeResult {
+  n: number;
+  median_ns: number;
+  min_ns: number;
+  max_ns: number;
+  samples: number;
+  loops: number;
+  peak_memory_bytes: number;
+  output_digest: string;
+  output: { type: string; length: number | null };
+}
+
+export interface BenchRun {
+  ok: boolean;
+  results: BenchSizeResult[];
+  growth: { exponent: number | null; sizes_used: number[]; note: string } | null;
+  error: { stage: string; error: string; message: string; line: number | null; n: number | null } | null;
+}
+
+export interface BenchmarkComparison {
+  spec: { function: string; input_kind: string; sizes: number[]; seed: number; budget_seconds_per_size: number };
+  original: BenchRun;
+  proposed: BenchRun;
+  sizes: { n: number; outputs_match: boolean; speedup: number | null; memory_ratio: number | null }[];
+  all_outputs_match: boolean | null;
+  network_isolated: boolean;
+  limits: { memory_bytes: number; cpu_seconds: number; wall_seconds: number; output_bytes: number };
+  notes: string[];
 }
