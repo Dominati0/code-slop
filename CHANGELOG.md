@@ -25,6 +25,9 @@ All notable changes to this project are documented here. The format follows
     CS028 `unbounded-string-write` (`gets`, `sprintf`, `strcpy`/`strcat` from a non-literal, `scanf("%s")`).
   - `tests/fixtures/c/enterprise.c`, the file that scored 97.4, now scores 42.1 with 26 findings.
 - Rules can be defined for some languages only (`rules.base.define`); `rules.SPECS` lists every rule.
+- CLI `--show-code` (`-c`): an annotated listing of the analysed file in the terminal, with flagged lines marked by
+  severity, rule ID, message and suggested fix, and functions with no findings ticked. Long files hide clean
+  stretches unless `--full-code` is given. `--explain` includes the same listing before its per-finding panels.
 - `Dockerfile` and Render Blueprint (`render.yaml`) to deploy the web app and API as one free web service, with AI and benchmarks off and rate limiting on. CI builds the image and checks it serves the app.
 
 ## [0.2.0] - 2026-12-10

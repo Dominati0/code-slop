@@ -32,7 +32,7 @@ from rich.console import Console
 
 from . import __version__
 from .files import InputError, collect_files, read_source
-from .render import render_benchmark, render_report, render_rules, render_summary
+from .render import FULL_LISTING_MAX_LINES, render_benchmark, render_report, render_rules, render_summary
 
 EXIT_OK, EXIT_GATE_FAILED, EXIT_INPUT_ERROR, EXIT_SYNTAX_ERROR, EXIT_BENCH_FAILED = 0, 1, 2, 3, 4
 SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3}
@@ -88,7 +88,16 @@ def analyze_command(
         OutputFormat.text
     ),
     explain: Annotated[
-        bool, typer.Option("--explain", help="Show evidence, rationale, suggestions and complexity reasoning.")
+        bool, typer.Option("--explain", help="Show your annotated code (as --show-code), plus evidence, rationale, "
+                           "suggestions and complexity reasoning.")
+    ] = False,
+    show_code: Annotated[
+        bool, typer.Option("--show-code", "-c", help="Show your code with the lines to fix marked, the fix under "
+                           "each one, and functions with no findings ticked.")
+    ] = False,
+    full_code: Annotated[
+        bool, typer.Option("--full-code", help="With --show-code, show every line even in long files (by "
+                           f"default files over {FULL_LISTING_MAX_LINES} lines hide clean stretches).")
     ] = False,
     output: Annotated[
         Path | None, typer.Option("--output", "-o", help="Also write the JSON report to this file.")
@@ -108,7 +117,8 @@ def analyze_command(
     """Analyse source files and report findings, metrics and a quality score."""
     err = Console(stderr=True)
     try:
-        reports = _run(paths, language.value if language else None)
+        sources: list[str] = []
+        reports = _run(paths, language.value if language else None, sources)
     except InputError as exc:
         err.print(f"[bold red]error:[/] {exc}", highlight=False)
         raise typer.Exit(EXIT_INPUT_ERROR) from None
@@ -125,8 +135,9 @@ def analyze_command(
         sys.stdout.write(json.dumps(payload, indent=2) + "\n")
     else:
         console = Console()
-        for report in reports:
-            render_report(console, report, explain=explain)
+        listing = show_code or full_code or explain
+        for report, source in zip(reports, sources, strict=True):
+            render_report(console, report, explain=explain, source=source if listing else None, full_code=full_code)
         if len(reports) > 1:
             render_summary(console, reports)
         if output is not None:
@@ -189,14 +200,21 @@ def bench_command(
     raise typer.Exit(EXIT_BENCH_FAILED if failed else EXIT_OK)
 
 
-def _run(paths: list[Path], language: str | None = None) -> list[AnalysisReport]:
+def _run(paths: list[Path], language: str | None = None, sources: list[str] | None = None) -> list[AnalysisReport]:
+    """Analyse every input; when ``sources`` is given, each file's text is appended to it in order."""
+    sources = [] if sources is None else sources
     if [str(p) for p in paths] == ["-"]:
-        return [_analyze_one(sys.stdin.read(), None, language or "python")]
+        sources.append(sys.stdin.read())
+        return [_analyze_one(sources[-1], None, language or "python")]
     if any(str(p) == "-" for p in paths):
         raise InputError("'-' (stdin) cannot be combined with other paths")
     if language is not None:
         raise InputError("--language applies to stdin ('-') only; files are detected by their extension")
-    return [_analyze_one(read_source(path), str(path)) for path in collect_files(paths)]
+    reports = []
+    for path in collect_files(paths):
+        sources.append(read_source(path))
+        reports.append(_analyze_one(sources[-1], str(path)))
+    return reports
 
 
 def _analyze_one(source: str, filename: str | None, language: str | None = None) -> AnalysisReport:
