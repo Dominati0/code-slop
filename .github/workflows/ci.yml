@@ -38,3 +38,15 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+  docker:
+    # The image Render deploys (render.yaml). Checks it builds and serves the app.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t codeslop .
+      - run: |
+          docker run -d --name codeslop -p 8000:8000 codeslop
+          for i in $(seq 1 30); do curl -fs localhost:8000/api/v1/health && break; sleep 1; done
+          curl -fs localhost:8000/api/v1/health | grep -q '"enabled":false'
+          curl -fs localhost:8000/ | grep -q '<div id="root">'
