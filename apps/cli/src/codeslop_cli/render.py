@@ -25,7 +25,9 @@ def score_bar(score: float) -> Text:
     return Text("█" * filled + "░" * (BAR_WIDTH - filled))
 
 
-def render_report(console: Console, report: AnalysisReport, *, explain: bool = False) -> None:
+def render_report(console: Console, report: AnalysisReport, *, explain: bool = False, source: str | None = None,
+                  full_code: bool = False) -> None:
+    """Print one file's report. Given ``source``, also print the annotated code (--show-code)."""
     name = report.filename or "<stdin>"
     console.print()
     console.rule(Text(f" {name} ", style="bold"), align="left")
@@ -37,12 +39,16 @@ def render_report(console: Console, report: AnalysisReport, *, explain: bool = F
         if err and err.text:
             console.print(Padding(Text(err.text), (0, 0, 0, 2)))
         console.print("No analysis was possible. Fix the syntax error and run again.")
+        if source is not None:
+            render_annotated_source(console, report, source, full=full_code)
         return
 
     assert report.score is not None and report.metrics is not None
     _render_score(console, report)
     _render_metrics(console, report, explain=explain)
-    _render_findings(console, report, explain=explain)
+    if source is not None:
+        render_annotated_source(console, report, source, full=full_code)
+    _render_findings(console, report, explain=explain, table=source is None)
 
 
 def _render_score(console: Console, report: AnalysisReport) -> None:
@@ -125,7 +131,7 @@ def _estimate_label(est: ComplexityEstimate) -> str:
     return f"{est.notation} (est.)"
 
 
-def _render_findings(console: Console, report: AnalysisReport, *, explain: bool) -> None:
+def _render_findings(console: Console, report: AnalysisReport, *, explain: bool, table: bool = True) -> None:
     findings = report.findings
     console.print()
     if not findings:
@@ -136,6 +142,9 @@ def _render_findings(console: Console, report: AnalysisReport, *, explain: bool)
     tally = ", ".join(f"{n} {sev}" for sev, n in counts.items() if n)
     console.print(Text(f"Findings ({len(findings)}: {tally})", style="bold"))
 
+    if not explain and not table:  # the annotated code already lists every finding
+        console.print(Text("Run with --explain for evidence, rationale and score impact.", style="dim italic"))
+        return
     if not explain:
         table = Table(show_edge=False, pad_edge=False, show_header=True)
         table.add_column("severity")
@@ -270,3 +279,180 @@ def render_benchmark(console: Console, payload: dict, *, original_name: str, pro
     console.print(f"[dim]sandboxed process · {isolation}[/]")
     for note in payload["notes"]:
         console.print(f"[dim]· {note}[/]", highlight=False)
+
+
+# ── Annotated source listing (--show-code) ────────────────────────────────────
+# Presentation only: which lines are flagged, which functions are clean and what to fix all come
+# from the engine's report (finding locations, function spans, suggestions). Nothing is re-analysed.
+
+FULL_LISTING_MAX_LINES = 60  # shorter files are always shown in full
+CODE_CONTEXT = 2  # clean lines kept around each flagged line in a collapsed listing
+MIN_COLLAPSE = 3  # never hide fewer lines than this
+TAB_SIZE = 4
+_SEVERITY_ORDER = ["info", "low", "medium", "high"]
+_LEXERS = {"python": "python", "javascript": "javascript", "typescript": "typescript", "c": "c", "cpp": "cpp"}
+
+
+def _worst(severities: list[str]) -> str:
+    return max(severities, key=_SEVERITY_ORDER.index)
+
+
+def _clean_functions(report: AnalysisReport) -> dict[int, list[str]]:
+    """Header line -> names of functions in which no finding starts."""
+    starts = [f.location.line for f in report.findings]
+    clean: dict[int, list[str]] = {}
+    for fn in report.metrics.functions if report.metrics else []:
+        first, last = fn.location.line, fn.location.end_line or fn.location.line
+        if not any(first <= line <= last for line in starts):
+            clean.setdefault(first, []).append(fn.qualified_name)
+    return clean
+
+
+def _visible_lines(total: int, anchors: set[int], keep: set[int], full: bool) -> list[int | tuple[int, int]]:
+    """Line numbers to print; a (first, last) tuple stands for a hidden stretch."""
+    if full or total <= FULL_LISTING_MAX_LINES:
+        return list(range(1, total + 1))
+    shown = set(keep)
+    for line in anchors:
+        shown.update(range(line - CODE_CONTEXT, line + CODE_CONTEXT + 1))
+    shown = {n for n in shown if 1 <= n <= total}
+    out: list[int | tuple[int, int]] = []
+    n = 1
+    while n <= total:
+        if n in shown:
+            out.append(n)
+            n += 1
+            continue
+        end = n
+        while end + 1 <= total and end + 1 not in shown:
+            end += 1
+        if end - n + 1 >= MIN_COLLAPSE:
+            out.append((n, end))
+        else:
+            out.extend(range(n, end + 1))
+        n = end + 1
+    return out
+
+
+def _highlighted_lines(source: str, language: str) -> list[Text]:
+    lines = source.splitlines()
+    expanded = "\n".join(line.expandtabs(TAB_SIZE) for line in lines)
+    syntax = Syntax(expanded, _LEXERS.get(language, "text"), theme="ansi_light", background_color="default")
+    text = syntax.highlight(expanded)
+    text.rstrip()
+    parts = list(text.split("\n", allow_blank=True))
+    parts += [Text()] * (len(lines) - len(parts))
+    return parts[: len(lines)]
+
+
+def _visual_col(raw: str, column: int) -> int:
+    """1-based character column -> 0-based display offset with tabs expanded."""
+    return len(raw[: max(column - 1, 0)].expandtabs(TAB_SIZE))
+
+
+def _carets(raw: str, f: Finding) -> Text | None:
+    loc = f.location
+    if loc.end_line not in (None, loc.line) or not loc.end_column or loc.end_column <= loc.column:
+        return None
+    start, end = _visual_col(raw, loc.column), _visual_col(raw, loc.end_column)
+    stripped = raw.expandtabs(TAB_SIZE)
+    if start <= len(stripped) - len(stripped.lstrip()) and end >= len(stripped.rstrip()):
+        return None  # the whole line: carets would add nothing
+    return Text(" " * start + "^" * max(end - start, 1), style=SEVERITY_STYLE[f.severity.value])
+
+
+def render_annotated_source(console: Console, report: AnalysisReport, source: str, *, full: bool = False) -> None:
+    """The file itself, with flagged lines marked and each fix written underneath."""
+    if not source.strip():
+        return
+    raw_lines = source.splitlines()
+    total = len(raw_lines)
+    code = _highlighted_lines(source, report.language)
+
+    starting: dict[int, list[Finding]] = {}
+    covering: dict[int, list[str]] = {}
+    for f in report.findings:
+        first = min(max(f.location.line, 1), total)
+        last = min(max(f.location.end_line or first, first), total)
+        starting.setdefault(first, []).append(f)
+        for n in range(first, last + 1):
+            covering.setdefault(n, []).append(f.severity.value)
+    clean = _clean_functions(report) if report.parsed else {}
+
+    error_line = None
+    if not report.parsed and report.syntax_error and report.syntax_error.line:
+        error_line = min(max(report.syntax_error.line, 1), total)
+
+    anchors = set(starting) | ({error_line} if error_line else set())
+    visible = _visible_lines(total, anchors, set(clean), full)
+
+    console.print()
+    title = "Your code" + (" (clean stretches hidden)" if any(isinstance(v, tuple) for v in visible) else "")
+    console.print(Text(title, style="bold"))
+    console.print(Text("  ▶ needs fixing   │ inside a flagged block   ✓ function with no findings",
+                       style="dim"))
+
+    width = len(str(total))
+    grid = Table.grid(padding=(0, 1))
+    grid.add_column(no_wrap=True, justify="right")  # line number
+    grid.add_column(no_wrap=True, width=1)  # marker
+    grid.add_column(overflow="fold")  # code and notes
+
+    def note(content: Text | Padding, marker: str = "", style: str = "") -> None:
+        grid.add_row("", Text(marker, style=style), content)
+
+    any_hidden = False
+    for item in visible:
+        if isinstance(item, tuple):
+            any_hidden = True
+            first, last = item
+            hidden = last - first + 1
+            grid.add_row(Text("⋮", style="dim"), "", Text(f"{hidden} line{'s' if hidden != 1 else ''} with no "
+                                                       f"findings ({first}–{last})", style="dim italic"))
+            continue
+        n = item
+        line_text = code[n - 1].copy()
+        raw = raw_lines[n - 1]
+        number = Text(str(n).rjust(width))
+        if n == error_line:
+            grid.add_row(Text(str(n).rjust(width), style="bold red"), Text("▶", style="bold red"), line_text)
+            col = report.syntax_error.column
+            pad = " " * (_visual_col(raw, col) if col else 0)
+            note(Text.assemble(pad, ("^ syntax error: ", "bold red"), report.syntax_error.message))
+            continue
+        here = starting.get(n, [])
+        if n in clean and not here:
+            line_text.append("   ← " + ", ".join(clean[n]) + ": no findings", style="green")
+        if here:
+            sev = _worst([f.severity.value for f in here])
+            number.stylize(f"bold {SEVERITY_STYLE[sev]}")
+            grid.add_row(number, Text("▶", style=SEVERITY_STYLE[sev]), line_text)
+        elif n in covering:
+            sev = _worst(covering[n])
+            number.stylize("dim")
+            grid.add_row(number, Text("│", style=SEVERITY_STYLE[sev]), line_text)
+        elif n in clean:
+            number.stylize("green")
+            grid.add_row(number, Text("✓", style="green"), line_text)
+        else:
+            number.stylize("dim")
+            grid.add_row(number, "", line_text)
+        if not here:
+            continue
+        expanded = raw.expandtabs(TAB_SIZE)
+        indent = len(expanded) - len(expanded.lstrip())
+        bar = SEVERITY_STYLE[_worst(covering[n])]
+        for f in sorted(here, key=lambda f: (-_SEVERITY_ORDER.index(f.severity.value), f.location.column)):
+            carets = _carets(raw, f)
+            if carets is not None:
+                note(carets, "│", bar)
+            style = SEVERITY_STYLE[f.severity.value]
+            span = ""
+            if f.location.end_line and f.location.end_line > f.location.line:
+                span = f" (lines {f.location.line}–{f.location.end_line})"
+            note(Padding(Text.assemble((f"└ {f.severity.value.upper()} {f.rule_id}", style), f" {f.message}",
+                                       (span, "dim")), (0, 0, 0, indent)), "│", bar)
+            note(Padding(Text.assemble(("fix: ", "bold green"), f.suggestion), (0, 0, 0, indent + 2)), "│", bar)
+    console.print(Padding(grid, (0, 0, 0, 1)))
+    if any_hidden:
+        console.print(Text("Some clean lines were hidden. Add --full-code to see every line.", style="dim italic"))

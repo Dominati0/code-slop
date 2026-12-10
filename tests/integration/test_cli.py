@@ -247,3 +247,86 @@ def test_bench_sandbox_failure_exit_4(cli, tmp_path):
     result = cli("bench", bad, "-F", "f", "--sizes", "10")
     assert result.exit_code == 4
     assert "Blocked" in result.stdout
+
+
+# --- --show-code: the file itself, annotated with the engine's findings ---------------------------------------
+
+
+def _listing(stdout: str) -> str:
+    return stdout.split("Your code", 1)[1]
+
+
+def test_show_code_marks_flagged_lines_with_rule_and_fix(cli):
+    result = cli("analyze", SLOPPY, "--show-code")
+    assert result.exit_code == 0
+    listing = _listing(result.stdout)
+    report = analyze(SLOPPY.read_text(), filename=str(SLOPPY))
+    source_lines = SLOPPY.read_text().splitlines()
+    for f in report.findings:
+        assert f"{f.severity.value.upper()} {f.rule_id} {f.message}"[:60] in " ".join(listing.split())
+        assert f"▶ {source_lines[f.location.line - 1]}" in listing  # the flagged line itself, marked
+    assert "fix: " in listing
+    assert "^^" in listing  # columns of a one-line finding are underlined
+    # A function with no finding inside it is ticked, not left ambiguous.
+    clean = [fn for fn in report.metrics.functions
+             if not any(fn.location.line <= f.location.line <= fn.location.end_line for f in report.findings)]
+    assert clean
+    for fn in clean:
+        assert f"{fn.qualified_name}: no findings" in listing
+    # The plain findings table is replaced by the listing (no duplicate list).
+    assert "Run with --explain" in result.stdout
+
+
+def test_show_code_works_for_every_language(cli):
+    for lang, name in (("javascript", "sloppy.js"), ("c", "sloppy.c"), ("cpp", "sloppy.cpp")):
+        path = FIXTURES.parent / lang / name
+        result = cli("analyze", path, "-c")
+        assert result.exit_code == 0, lang
+        report = analyze(path.read_text(), filename=str(path))
+        for f in report.findings:
+            assert f.rule_id in _listing(result.stdout)
+
+
+def test_show_code_collapses_clean_stretches_of_long_files(cli, tmp_path):
+    clean_fns = [f"def f{i}(x):\n    y = x + {i}\n    z = y * 2\n    return z\n\n" for i in range(14)]
+    path = tmp_path / "long.py"
+    path.write_text("".join(clean_fns[:7]) + "def bad(flag):\n    unused = 1\n    return flag\n\n"
+                    + "".join(clean_fns[7:]))
+    collapsed = _listing(cli("analyze", path, "--show-code").stdout)
+    assert "lines with no findings" in collapsed and "--full-code" in collapsed
+    assert "▶     unused = 1" in collapsed
+    assert "y = x + 3" not in collapsed  # body of a clean function is hidden ...
+    assert "f3: no findings" in collapsed  # ... but its header still says it is fine
+
+    full = _listing(cli("analyze", path, "--full-code").stdout)
+    assert "lines with no findings" not in full
+    assert all(f"y = x + {i}" in full for i in range(14))
+
+
+def test_short_files_are_never_collapsed(cli):
+    listing = _listing(cli("analyze", SLOPPY, "--show-code").stdout)
+    assert "lines with no findings" not in listing
+    assert len(SLOPPY.read_text().splitlines()) <= 60
+
+
+def test_show_code_points_at_syntax_error(cli):
+    result = cli("analyze", "-", "--show-code", input="x = 1\ndef f(:\n    pass\n")
+    assert result.exit_code == 3
+    listing = _listing(result.stdout)
+    assert "▶ def f(:" in listing and "^ syntax error" in listing
+
+
+def test_show_code_with_explain_keeps_the_panels_and_json_is_unchanged(cli):
+    both = cli("analyze", SLOPPY, "--show-code", "--explain")
+    assert "Your code" in both.stdout and "Why it matters" in both.stdout
+    plain = json.loads(cli("analyze", SLOPPY, "--format", "json").stdout)
+    with_flag = json.loads(cli("analyze", SLOPPY, "--format", "json", "--show-code").stdout)
+    assert plain == with_flag
+
+
+def test_show_code_handles_tabs_and_empty_input(cli):
+    result = cli("analyze", "-", "-c", input="def f(x):\n\tif x == True:\n\t\treturn 1\n")
+    listing = _listing(result.stdout)
+    assert "▶     if x == True:" in listing  # tab expanded, caret line aligned under the comparison
+    assert "\n   │        ^^^^^^^^^" in listing
+    assert "Your code" not in cli("analyze", "-", "-c", input="").stdout
