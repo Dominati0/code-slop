@@ -2,6 +2,12 @@
 
 Every point deducted from a dimension is recorded as a :class:`Deduction` that
 names the finding or metric that caused it. No LLM is involved.
+
+The overall score is the lower of two numbers. The weighted average of the dimension scores shows how
+balanced quality is, but each dimension can only cost its weight's share of the total, so findings that pile
+up in two or three dimensions are diluted: a file with a problem every ten lines could still average 85.
+The issue bound is 100 minus the findings' points per 100 lines of code, every finding counted in full, so
+the amount of slop always shows, and a long file is judged by the same rate as a short one.
 """
 
 from __future__ import annotations
@@ -31,8 +37,11 @@ MI_TARGET = 65.0
 LONG_LINE = 100
 
 FORMULA = (
-    "overall = Σ weight[d] × score[d]; "
+    "overall = min(dimension_average, issue_bound); "
+    "dimension_average = Σ weight[d] × score[d]; "
     "score[d] = max(0, 100 − Σ deductions[d]); "
+    "issue_bound = max(0, 100 − issue_density); "
+    "issue_density = Σ severity_points × confidence over all findings × 100 ÷ max(100, code_lines); "
     "finding deduction = severity_points × confidence ÷ size_factor, "
     "size_factor = max(1, √(code_lines ÷ 100))"
 )
@@ -82,9 +91,18 @@ def score(findings: list[Finding], metrics: FileMetrics, source: str, *,
         )
         for dim, weight in WEIGHTS.items()
     ]
-    overall = sum(d.score * d.weight for d in dimensions)
-    return QualityScore(overall=overall, dimensions=dimensions, formula=FORMULA,
-                        limitations=[*LIMITATIONS, *(extra_limitations or [])])
+    dimension_average = sum(d.score * d.weight for d in dimensions)
+    density = issue_density(findings, metrics.code_lines)
+    return QualityScore(overall=min(dimension_average, max(0.0, 100.0 - density)), dimensions=dimensions,
+                        formula=FORMULA, limitations=[*LIMITATIONS, *(extra_limitations or [])],
+                        dimension_average=dimension_average, issue_density=density)
+
+
+def issue_density(findings: list[Finding], code_lines: int) -> float:
+    """Finding points per 100 code lines (files under 100 lines count as 100): severity_points × confidence,
+    summed over every finding whatever its dimension."""
+    total = sum(SEVERITY_POINTS[f.severity] * f.confidence for f in findings)
+    return total * 100.0 / max(100, code_lines)
 
 
 def _metric_deductions(metrics: FileMetrics, source: str, factor: float) -> list[Deduction]:

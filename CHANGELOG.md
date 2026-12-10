@@ -6,7 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **The overall score is now the lower of the dimension average and an issue bound**, 100 minus the findings'
+  points (severity × confidence) per 100 lines of code. Under the weighted average alone a file full of findings
+  could still score well, because each dimension can only cost its weight's share: an AI-written "maximum slop"
+  C file scored 97.4. Reports carry `score.dimension_average` and `score.issue_density`; the CLI and web report
+  show which one set the score. Clean files still score 100; on 157 real-world C/C++ files the median is 93.9.
+  See `docs/scoring.md`.
+- CS001 in C also reports unused locals of struct, union, enum and typedef'd types (C types have no
+  constructors). CS012 in C/C++ also reports `if (c) return 1; else return 0;`.
+
 ### Added
+- Rules for code that does nothing or does it the long way:
+  - CS018 `single-iteration-loop`, CS019 `self-comparison`, CS020 `collapsible-if` and CS021 `banner-comments`
+    for Python, JavaScript, TypeScript, C and C++.
+  - C and C++ only: CS022 `redundant-assignment`, CS023 `redundant-temporary`, CS024 `loop-without-effect`,
+    CS025 `unused-include` (C), CS026 `unused-definition`, CS027 `intermediate-buffer` and
+    CS028 `unbounded-string-write` (`gets`, `sprintf`, `strcpy`/`strcat` from a non-literal, `scanf("%s")`).
+  - `tests/fixtures/c/enterprise.c`, the file that scored 97.4, now scores 42.1 with 26 findings.
+- Rules can be defined for some languages only (`rules.base.define`); `rules.SPECS` lists every rule.
 - CLI `--show-code` (`-c`): an annotated listing of the analysed file in the terminal, with flagged lines marked by
   severity, rule ID, message and suggested fix, and functions with no findings ticked. Long files hide clean
   stretches unless `--full-code` is given. `--explain` includes the same listing before its per-finding panels.

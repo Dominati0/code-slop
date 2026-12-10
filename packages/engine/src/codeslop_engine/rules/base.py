@@ -9,7 +9,7 @@ from typing import Any
 
 from ..astutil import FunctionInfo, iter_functions, location_of, snippet
 from ..config import EngineConfig
-from ..models import Dimension, Finding, Severity
+from ..models import Dimension, Finding, Location, Severity
 
 
 @dataclass(frozen=True)
@@ -58,6 +58,23 @@ class RuleContext:
     def snippet(self, node: ast.AST, max_lines: int = 3) -> str:
         return snippet(self.lines, node, max_lines)
 
+    def finding_at_line(self, spec: RuleSpec, line: int, *, severity: Severity, message: str, suggestion: str,
+                        confidence: float, symbol: str | None = None) -> Finding:
+        """A finding about a source line rather than a node (e.g. a comment)."""
+        evidence = self.lines[line - 1].strip() if 0 < line <= len(self.lines) else ""
+        return Finding(
+            rule_id=spec.rule_id,
+            name=spec.name,
+            severity=severity,
+            dimension=spec.dimension,
+            message=message,
+            location=Location(line=line, column=1),
+            evidence=evidence,
+            confidence=confidence,
+            suggestion=suggestion,
+            symbol=symbol,
+        )
+
     def finding(
         self,
         spec: RuleSpec,
@@ -85,6 +102,8 @@ class RuleContext:
 
 
 CheckFn = Callable[[Any], Iterable[Finding]]
+#: Every rule's spec, by id, whichever languages implement it.
+SPECS: dict[str, RuleSpec] = {}
 #: Python implementations, in registration order. Every rule is defined (and has its spec) here first.
 REGISTRY: list[tuple[RuleSpec, CheckFn]] = []
 #: Implementations per language. A rule may be implemented for several languages under the same id and spec;
@@ -97,7 +116,7 @@ def rule(
     rule_id: str, name: str, dimension: Dimension, description: str, *, rationale: str = ""
 ) -> Callable[[Callable], CheckFn]:
     """Register a rule. The decorated function receives ``(ctx, spec)``."""
-    spec = RuleSpec(rule_id, name, dimension, description, rationale)
+    spec = define(rule_id, name, dimension, description, rationale=rationale)
 
     def decorator(fn: Callable[[RuleContext, RuleSpec], Iterable[Finding]]) -> CheckFn:
         def check(ctx: RuleContext) -> Iterable[Finding]:
@@ -110,9 +129,18 @@ def rule(
     return decorator
 
 
+def define(rule_id: str, name: str, dimension: Dimension, description: str, *, rationale: str = "") -> RuleSpec:
+    """Define a rule without a Python implementation (languages register theirs with :func:`implements`)."""
+    if rule_id in SPECS:
+        raise ValueError(f"rule {rule_id} is already defined")
+    spec = RuleSpec(rule_id, name, dimension, description, rationale)
+    SPECS[rule_id] = spec
+    return spec
+
+
 def implements(rule_id: str, *languages: str) -> Callable[[Callable], CheckFn]:
     """Register another language's implementation of an already defined rule. Receives ``(ctx, spec)``."""
-    spec = next((s for s, _ in REGISTRY if s.rule_id == rule_id), None)
+    spec = SPECS.get(rule_id)
     if spec is None:
         raise ValueError(f"unknown rule {rule_id}")
 
