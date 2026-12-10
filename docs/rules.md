@@ -26,7 +26,7 @@ evidence, a confidence between 0 and 1, and a suggested improvement.
 | CS019 | `self-comparison` | readability | A value compared with itself (`x != x`, `x < x`): always true or false, or an obscure NaN test. Operands with calls are skipped. |
 | CS020 | `collapsible-if` | simplicity | An `if` without `else` whose only statement is another `if` without `else` (as ruff's SIM102 and Sonar's S1066). A chain is reported once. |
 | CS021 | `banner-comments` | readability | Decorative banners (a run of 8 or more `=`, `-`, `*`, `#`, …) above nearly every definition: at least three banners, at least half of them heading a single definition, and at least one banner for every two definitions. Reported once per file. |
-| CS022–CS030 | | | C and C++ only; see below. |
+| CS022–CS030 | | | C and C++ (CS023 also Python and JavaScript); see below. |
 | CS031– | | | Taught by the slop corpus; see [below](#rules-taught-by-the-slop-corpus). |
 
 ## JavaScript and TypeScript
@@ -50,8 +50,9 @@ semantics support, so some are adapted and five are not ported.
 | CS019 | `x !== x` and friends; suggests `Number.isNaN(x)`. |
 | CS020, CS021 | As for C. |
 
-CS022–CS030 are not ported: they rest on C's value semantics, headers and
-fixed-size buffers.
+CS022 and CS024–CS030 are not ported: they rest on C's value semantics, headers and
+fixed-size buffers. CS023 is, in its "assigned, then returned" form (see
+[below](#rules-taught-by-the-slop-corpus)), and so are CS031, CS032 and CS036.
 
 Not ported, because their premise does not hold in JavaScript:
 
@@ -78,7 +79,8 @@ reported as syntax errors rather than analysed from a partial tree.
 The same rule IDs apply to C (`.c`, `.h`) and C++ (`.cpp`, `.cc`, `.cxx`,
 `.c++`, `.hpp`, `.hh`, `.hxx`, `.h++`, `.ipp`), parsed with Tree-sitter. A
 `.h` header is read with the C grammar, or the C++ one when that reads it
-better. 20 rules are implemented for C and 22 for C++.
+better. 23 rules are implemented for C and 28 for C++ (including CS031–CS033 and
+CS037–CS039 [below](#rules-taught-by-the-slop-corpus)).
 
 | ID | In C / C++ |
 |----|------------|
