@@ -16,15 +16,18 @@ and C++. The analysis engine, CLI, API, web app, optional AI features
 
 ## What it finds today (Python)
 
-17 rules across seven quality dimensions, including unused variables,
-unreachable code, duplicated expressions, excessive nesting, high cyclomatic
-complexity, loop-invariant work, list membership tests inside loops,
-single-method classes, trivial wrappers, bare `except:` and mutable default
-arguments. See [docs/rules.md](docs/rules.md).
+28 rules across seven quality dimensions (21 of them apply to Python), including
+unused variables, unreachable code, duplicated expressions, excessive nesting,
+high cyclomatic complexity, loop-invariant work, list membership tests inside
+loops, single-method classes, trivial wrappers, bare `except:`, mutable default
+arguments, loops that run once, values compared with themselves and nested
+`if`s that are one condition. See [docs/rules.md](docs/rules.md).
 
 Every finding has a rule ID, severity, location, evidence, a confidence score
 and a suggested fix. Every point deducted from the 0–100 quality score is
-traced to a finding or a metric. See [docs/scoring.md](docs/scoring.md).
+traced to a finding or a metric, and the overall score can never hide a file
+full of findings behind dimensions that had none. See
+[docs/scoring.md](docs/scoring.md).
 
 Time and space complexity are estimated only when static evidence supports it,
 and reported as `unknown` with a reason otherwise.
@@ -32,8 +35,8 @@ and reported as `unknown` with a reason otherwise.
 ## JavaScript and TypeScript
 
 `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts` and `.cts` files are parsed
-with Tree-sitter. 12 of the 17 rules are implemented for them; the other five
-rest on Python semantics that JavaScript does not share and are skipped (see
+with Tree-sitter. 16 of the 28 rules are implemented for them; the others rest
+on Python or C semantics that JavaScript does not share and are skipped (see
 [docs/rules.md](docs/rules.md#javascript-and-typescript)). Metrics and scoring
 use the same definitions as for Python, and so do the conservative Big-O
 estimates: they model the usual costs of arrays, strings, `Set` and `Map`, and
@@ -50,8 +53,11 @@ cat snippet.ts | uv run codeslop analyze - --language typescript
 
 `.c`, `.h`, `.cpp`, `.cc`, `.cxx`, `.hpp` and the other usual C++ extensions
 are parsed with Tree-sitter, one file at a time and without the preprocessor.
-7 rules are implemented for C and 10 for C++ (see
-[docs/rules.md](docs/rules.md#c-and-c)). Big-O estimates use the specified
+18 rules are implemented for C and 20 for C++ (see
+[docs/rules.md](docs/rules.md#c-and-c)), including C-specific ones for
+assignments that change nothing, temporaries that only relay a value, loops
+without an effect, unused includes and definitions, and unbounded string
+writes (`gets`, `sprintf`, `strcpy`, `scanf("%s")`). Big-O estimates use the specified
 costs of the C library and the C++ standard library (`strlen` is O(n),
 `push_back` O(1), `std::set` lookups O(log n), `std::sort` O(n log n)), and say
 `unknown` for macros, calls into other files, `while` loops and recursion.

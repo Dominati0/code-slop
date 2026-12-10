@@ -49,6 +49,9 @@ def _render_score(console: Console, report: AnalysisReport) -> None:
     score = report.score
     header = Text.assemble(("Quality score  ", "bold"), (f"{score.overall:5.1f}", "bold"), " / 100")
     console.print(header)
+    bound = max(0.0, 100.0 - score.issue_density)
+    console.print(Text(f"the lower of dimension average {score.dimension_average:.1f} and issue bound {bound:.1f} "
+                       f"(100 − {score.issue_density:.1f} finding points per 100 code lines)", style="dim"))
 
     table = Table(box=None, show_header=False, pad_edge=False, padding=(0, 2, 0, 0))
     table.add_column("dimension")

@@ -18,6 +18,7 @@ docs/rules.md, "C and C++"):
 from __future__ import annotations
 
 from collections.abc import Iterator
+from pathlib import PurePath
 from typing import TYPE_CHECKING
 
 from ..models import Severity
@@ -38,10 +39,18 @@ _SEQUENCE_TYPES = {"vector", "deque", "list", "forward_list"}
 
 # --------------------------------------------------------------------------------------------- redundancy
 
-def _plain_type(declaration: Node) -> bool:
-    """Primitive types without attributes, `extern` or `[[maybe_unused]]`: unused means truly unused."""
+#: In C (not C++) a struct, union or enum variable has no constructor or destructor either.
+_C_VALUE_TYPES = frozenset({"type_identifier", "struct_specifier", "union_specifier", "enum_specifier"})
+
+
+def _plain_type(declaration: Node, c_values: bool = False) -> bool:
+    """Primitive types without attributes, `extern` or `[[maybe_unused]]`: unused means truly unused. With
+    ``c_values`` (C source files), struct, union, enum and typedef-named values count too."""
     type_node = declaration.child_by_field_name("type")
-    if type_node is None or type_node.type not in syntax.PRIMITIVE_TYPES:
+    if type_node is None:
+        return False
+    if type_node.type not in syntax.PRIMITIVE_TYPES and not (
+            c_values and type_node.type in _C_VALUE_TYPES and type_node.child_by_field_name("body") is None):
         return False
     for child in declaration.children:
         if child.type in {"attribute_declaration", "attribute_specifier", "ms_declspec_modifier"}:
@@ -72,6 +81,8 @@ def _is_write_only(node: Node) -> bool:
 
 @implements("CS001", *C_FAMILY)
 def unused_variable(ctx: TreeRuleContext, spec: RuleSpec):
+    header = bool(ctx.filename) and PurePath(ctx.filename).suffix.lower() == ".h"
+    c_values = ctx.language == "c" and not header  # a `.h` file may be C++, where types have constructors
     for info in ctx.functions:
         func = info.node
         if func.has_error:
@@ -82,7 +93,7 @@ def unused_variable(ctx: TreeRuleContext, spec: RuleSpec):
         declared: dict[str, Node] = {}
         bindings: set[int] = set()
         for node in syntax.walk_scope(func):
-            if node.type != "declaration" or not _plain_type(node):
+            if node.type != "declaration" or not _plain_type(node, c_values):
                 continue
             for name_node in _declared_names(node):
                 bindings.add(name_node.id)
@@ -241,6 +252,8 @@ def _returned_bool(stmt: Node | None) -> bool | None:
     value = next((c for c in stmt.named_children if c.type != "comment"), None)
     if value is not None and value.type in {"true", "false"}:
         return value.type == "true"
+    if value is not None and value.type == "number_literal" and text(value) in {"0", "1"}:
+        return text(value) == "1"  # C's boolean idiom: `return 1;` / `return 0;`
     return None
 
 
@@ -297,7 +310,7 @@ def redundant_boolean(ctx: TreeRuleContext, spec: RuleSpec):
             yield ctx.finding(
                 spec, node,
                 severity=Severity.LOW,
-                message="An if/else only returns true or false.",
+                message="An if/else only returns true or false (or 1 or 0).",
                 suggestion=f"Replace the whole statement with `return {_as_bool(cond, ctx.language, not then)};`.",
                 confidence=0.95,
                 evidence=ctx.snippet(node, 4),

@@ -160,6 +160,23 @@
    "symbol": "classify"
   },
   {
+   "rule_id": "CS020",
+   "name": "collapsible-if",
+   "severity": "low",
+   "dimension": "simplicity",
+   "message": "5 nested `if`s (lines 53, 54, 55, 56, 57), none with an `else`, guard the same block.",
+   "location": {
+    "line": 53,
+    "column": 3,
+    "end_line": 63,
+    "end_column": 4
+   },
+   "evidence": "if (a) {\n  if (b) {\n    if (c) {\n      if (d) {\n        if (e) {\n...",
+   "confidence": 0.85,
+   "suggestion": "Merge them: `if ((a) && (b) && (c) && (d) && (e))` (drop the parentheses that are not needed).",
+   "symbol": "classify"
+  },
+  {
    "rule_id": "CS004",
    "name": "excessive-nesting",
    "severity": "medium",
@@ -486,7 +503,7 @@
   ]
  },
  "score": {
-  "overall": 87.09,
+  "overall": 17.8,
   "dimensions": [
    {
     "dimension": "efficiency",
@@ -579,7 +596,7 @@
    },
    {
     "dimension": "simplicity",
-    "score": 80.5,
+    "score": 75.4,
     "weight": 0.1,
     "deductions": [
      {
@@ -609,6 +626,13 @@
       "reason": "CS016 line 52: `classify` takes 7 parameters (limit 6).",
       "source": "CS016",
       "line": 52
+     },
+     {
+      "dimension": "simplicity",
+      "points": 5.1,
+      "reason": "CS020 line 53: 5 nested `if`s (lines 53, 54, 55, 56, 57), none with an `else`, guard the same block.",
+      "source": "CS020",
+      "line": 53
      }
     ]
    },
@@ -627,14 +651,16 @@
     ]
    }
   ],
-  "formula": "overall = \u03a3 weight[d] \u00d7 score[d]; score[d] = max(0, 100 \u2212 \u03a3 deductions[d]); finding deduction = severity_points \u00d7 confidence \u00f7 size_factor, size_factor = max(1, \u221a(code_lines \u00f7 100))",
+  "formula": "overall = min(dimension_average, issue_bound); dimension_average = \u03a3 weight[d] \u00d7 score[d]; score[d] = max(0, 100 \u2212 \u03a3 deductions[d]); issue_bound = max(0, 100 \u2212 issue_density); issue_density = \u03a3 severity_points \u00d7 confidence over all findings \u00d7 100 \u00f7 max(100, code_lines); finding deduction = severity_points \u00d7 confidence \u00f7 size_factor, size_factor = max(1, \u221a(code_lines \u00f7 100))",
   "limitations": [
    "Scores reflect only what the static rules and metrics can see; a high score is not proof of good design.",
    "Rules are heuristics with stated confidence; some findings may be intentional in context.",
    "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
    "The maintainability index is an empirical formula calibrated on other codebases.",
    "AI-style pattern assessment is never part of this score.",
-   "12 of 17 rules are implemented for JavaScript/TypeScript; the others rest on Python-specific semantics (see docs/rules.md)."
-  ]
+   "16 of 28 rules are implemented for JavaScript/TypeScript; the others rest on Python-specific semantics (see docs/rules.md)."
+  ],
+  "dimension_average": 86.58,
+  "issue_density": 82.2
  }
 }

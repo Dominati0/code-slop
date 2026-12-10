@@ -108,7 +108,7 @@ def test_syntax_error_exits_3(cli, tmp_path):
 
 def test_fail_under_gate(cli):
     assert cli("analyze", SLOPPY, "--fail-under", "90").exit_code == 1
-    assert cli("analyze", SLOPPY, "--fail-under", "50").exit_code == 0
+    assert cli("analyze", CLEAN, "--fail-under", "90").exit_code == 0
 
 
 def test_fail_on_severity_gate(cli):

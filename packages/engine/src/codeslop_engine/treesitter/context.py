@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..config import EngineConfig
-from ..models import Finding, Severity
+from ..models import Finding, Location, Severity
 from ..rules.base import RuleSpec
 from .metrics import TsFunction
 from .nodes import Node, end_line_of, is_descendant, line_of, location_of, snippet, walk
@@ -19,6 +19,7 @@ class TreeRuleContext:
     config: EngineConfig
     language: str
     functions: list[TsFunction]
+    filename: str | None = None
     lines: list[str] = field(init=False)
 
     def __post_init__(self) -> None:
@@ -41,6 +42,23 @@ class TreeRuleContext:
 
     def snippet(self, node: Node, max_lines: int = 3) -> str:
         return snippet(self.lines, node, max_lines)
+
+    def finding_at_line(self, spec: RuleSpec, line: int, *, severity: Severity, message: str, suggestion: str,
+                        confidence: float, symbol: str | None = None) -> Finding:
+        """A finding about a source line rather than a node (e.g. a comment)."""
+        evidence = self.lines[line - 1].strip() if 0 < line <= len(self.lines) else ""
+        return Finding(
+            rule_id=spec.rule_id,
+            name=spec.name,
+            severity=severity,
+            dimension=spec.dimension,
+            message=message,
+            location=Location(line=line, column=1),
+            evidence=evidence,
+            confidence=confidence,
+            suggestion=suggestion,
+            symbol=symbol,
+        )
 
     def finding(
         self,

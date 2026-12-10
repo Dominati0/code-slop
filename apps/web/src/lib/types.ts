@@ -82,10 +82,14 @@ export interface DimensionScore {
 }
 
 export interface QualityScore {
+  /** The lower of `dimension_average` and `100 − issue_density`. */
   overall: number;
   dimensions: DimensionScore[];
   formula: string;
   limitations: string[];
+  dimension_average: number;
+  /** Finding points (severity × confidence) per 100 code lines, every dimension counted. */
+  issue_density: number;
 }
 
 export type Language = "python" | "javascript" | "typescript" | "c" | "cpp";

@@ -1,5 +1,5 @@
 {
- "formula": "overall = \u03a3 weight[d] \u00d7 score[d]; score[d] = max(0, 100 \u2212 \u03a3 deductions[d]); finding deduction = severity_points \u00d7 confidence \u00f7 size_factor, size_factor = max(1, \u221a(code_lines \u00f7 100))",
+ "formula": "overall = min(dimension_average, issue_bound); dimension_average = \u03a3 weight[d] \u00d7 score[d]; score[d] = max(0, 100 \u2212 \u03a3 deductions[d]); issue_bound = max(0, 100 \u2212 issue_density); issue_density = \u03a3 severity_points \u00d7 confidence over all findings \u00d7 100 \u00f7 max(100, code_lines); finding deduction = severity_points \u00d7 confidence \u00f7 size_factor, size_factor = max(1, \u221a(code_lines \u00f7 100))",
  "weights": {
   "efficiency": 0.2,
   "complexity": 0.15,
@@ -235,6 +235,138 @@
     "python",
     "javascript",
     "typescript",
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS018",
+   "name": "single-iteration-loop",
+   "dimension": "simplicity",
+   "description": "A loop whose bounds are constants that make it run exactly once (or never).",
+   "rationale": "A loop that runs once is straight-line code wearing a counter, a condition and an extra level of nesting; the reader has to work out the bounds to see that nothing repeats.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript",
+    "c",
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS019",
+   "name": "self-comparison",
+   "dimension": "readability",
+   "description": "A value is compared with itself (`x == x`, `x != x`, `x < x`).",
+   "rationale": "Comparing a value with itself is either always true or false, or an obscure NaN test; the language's NaN function says the same thing in words.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript",
+    "c",
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS020",
+   "name": "collapsible-if",
+   "dimension": "simplicity",
+   "description": "An `if` without `else` whose only statement is another `if` without `else`.",
+   "rationale": "Two nested conditions that guard the same block are one condition; nesting them adds a level of indentation and makes the reader look for an `else` that is not there.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript",
+    "c",
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS021",
+   "name": "banner-comments",
+   "dimension": "readability",
+   "description": "Decorative banner comments (`# ==== NAME ====`) that each head a single function or class.",
+   "rationale": "A banner above every definition repeats the name below it in capitals and fences; it adds lines to read without grouping anything.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript",
+    "c",
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS022",
+   "name": "redundant-assignment",
+   "dimension": "redundancy",
+   "description": "A variable is assigned the constant it already holds on every path to that assignment.",
+   "rationale": "An assignment that cannot change anything (`is_valid = 0;` in an `else` when `is_valid` was initialised to 0) makes the reader trace every branch to learn that it is a no-op.",
+   "languages": [
+    "c",
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS023",
+   "name": "redundant-temporary",
+   "dimension": "redundancy",
+   "description": "A local only relays a value: a copy of a variable that never changes, or a value assigned and returned on the next line.",
+   "rationale": "Every extra name is one more thing to track; a temporary that only relays a value adds a name and a line without adding meaning.",
+   "languages": [
+    "c",
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS024",
+   "name": "loop-without-effect",
+   "dimension": "redundancy",
+   "description": "A loop whose only writes are to variables nobody reads afterwards, and that calls nothing with side effects.",
+   "rationale": "A loop that computes a value nobody reads is dead code that still costs run time and reading time.",
+   "languages": [
+    "c",
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS025",
+   "name": "unused-include",
+   "dimension": "redundancy",
+   "description": "A standard C header is included but nothing it declares is used in the file.",
+   "rationale": "Unused includes slow compilation, suggest dependencies that do not exist and hide which headers a file really needs.",
+   "languages": [
+    "c"
+   ]
+  },
+  {
+   "rule_id": "CS026",
+   "name": "unused-definition",
+   "dimension": "redundancy",
+   "description": "A macro, type or function defined in a source file is never used in it.",
+   "rationale": "Definitions nobody uses are dead code: they cost reading time and suggest features or configuration that do not exist.",
+   "languages": [
+    "c",
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS027",
+   "name": "intermediate-buffer",
+   "dimension": "simplicity",
+   "description": "A local buffer is written once and then only copied into another buffer.",
+   "rationale": "Formatting into a temporary buffer and copying it out doubles the work and the overflow risk; writing to the destination directly says the same thing once.",
+   "languages": [
+    "c",
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS028",
+   "name": "unbounded-string-write",
+   "dimension": "reliability",
+   "description": "`gets`, `sprintf` / `vsprintf`, or `strcpy` / `strcat` from a non-literal source: none of them can limit the write to the destination's size.",
+   "rationale": "These functions write until the source ends, whatever the destination's size, so a long input overflows the buffer (CERT STR31-C). Bounded versions take the size.",
+   "languages": [
+    "c",
     "cpp"
    ]
   }
