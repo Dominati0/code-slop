@@ -74,8 +74,9 @@ it, JS/TS are simply not in `SUPPORTED_LANGUAGES`. A rule keeps one id, name
 and rationale across languages, and each language implements only the rules
 whose premise holds for it. Tree-sitter recovers from errors, but the engine
 treats any ERROR or MISSING node as a syntax error rather than analysing a
-guessed tree. Big-O estimation is not ported: JS/TS functions report
-`unknown` with that reason instead of a Python-calibrated guess.
+guessed tree. Big-O estimation (`js/complexity.py`) follows the Python
+estimator's contract and order representation, modelling JavaScript's
+built-in costs; anything it cannot read is `unknown` with a reason.
 
 **ADR-5: uv workspace for Python, npm for the web app.** The engine, API and
 CLI are workspace members with a single lockfile.

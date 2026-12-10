@@ -223,17 +223,21 @@
     "parameters": 1,
     "maintainability_index": 66.84,
     "time_complexity": {
-     "kind": "unknown",
-     "notation": null,
+     "kind": "estimated",
+     "notation": "O(n^2)",
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "line 7: loop `for (const message of messages)` (\u00d7n).",
+      "line 8: `BLOCKED.includes(message.tag)` scans an array (O(n))."
      ]
     },
     "space_complexity": {
-     "kind": "unknown",
-     "notation": null,
+     "kind": "estimated",
+     "notation": "O(n)",
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted.",
+      "line 9: `.push()` inside a loop grows a collection."
      ]
     }
    },
@@ -252,17 +256,18 @@
     "parameters": 1,
     "maintainability_index": 72.49,
     "time_complexity": {
-     "kind": "unknown",
-     "notation": null,
+     "kind": "estimated",
+     "notation": "O(1)",
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "n is the size of the largest input; every input collection is assumed to have size n."
      ]
     },
     "space_complexity": {
-     "kind": "unknown",
-     "notation": null,
+     "kind": "estimated",
+     "notation": "O(1)",
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted."
      ]
     }
    },
@@ -284,14 +289,14 @@
      "kind": "unknown",
      "notation": null,
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "line 24: calls `fetchUser`, whose cost is not visible to static analysis."
      ]
     },
     "space_complexity": {
      "kind": "unknown",
      "notation": null,
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "line 24: calls `fetchUser`, whose allocations are not visible."
      ]
     }
    },
@@ -310,17 +315,20 @@
     "parameters": 1,
     "maintainability_index": 67.59,
     "time_complexity": {
-     "kind": "unknown",
-     "notation": null,
+     "kind": "estimated",
+     "notation": "O(n)",
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "line 29: loop `for (let i = 0; i < prices.length; i++)` (\u00d7n).",
+      "Logging (`console.*`) is treated as O(1)."
      ]
     },
     "space_complexity": {
-     "kind": "unknown",
-     "notation": null,
+     "kind": "estimated",
+     "notation": "O(1)",
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted."
      ]
     }
    },
@@ -339,17 +347,18 @@
     "parameters": 1,
     "maintainability_index": 89.46,
     "time_complexity": {
-     "kind": "unknown",
-     "notation": null,
+     "kind": "estimated",
+     "notation": "O(1)",
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "n is the size of the largest input; every input collection is assumed to have size n."
      ]
     },
     "space_complexity": {
-     "kind": "unknown",
-     "notation": null,
+     "kind": "estimated",
+     "notation": "O(1)",
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted."
      ]
     }
    },
@@ -368,17 +377,18 @@
     "parameters": 0,
     "maintainability_index": 89.46,
     "time_complexity": {
-     "kind": "unknown",
-     "notation": null,
+     "kind": "estimated",
+     "notation": "O(1)",
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "n is the size of the largest input; every input collection is assumed to have size n."
      ]
     },
     "space_complexity": {
-     "kind": "unknown",
-     "notation": null,
+     "kind": "estimated",
+     "notation": "O(1)",
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted."
      ]
     }
    },
@@ -400,14 +410,14 @@
      "kind": "unknown",
      "notation": null,
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "line 48: calls `readFile`, whose cost is not visible to static analysis."
      ]
     },
     "space_complexity": {
      "kind": "unknown",
      "notation": null,
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "line 48: calls `readFile`, whose allocations are not visible."
      ]
     }
    },
@@ -426,17 +436,18 @@
     "parameters": 7,
     "maintainability_index": 61.09,
     "time_complexity": {
-     "kind": "unknown",
-     "notation": null,
+     "kind": "estimated",
+     "notation": "O(1)",
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "n is the size of the largest input; every input collection is assumed to have size n."
      ]
     },
     "space_complexity": {
-     "kind": "unknown",
-     "notation": null,
+     "kind": "estimated",
+     "notation": "O(1)",
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted."
      ]
     }
    },
@@ -455,28 +466,31 @@
     "parameters": 1,
     "maintainability_index": 90.65,
     "time_complexity": {
-     "kind": "unknown",
-     "notation": null,
+     "kind": "estimated",
+     "notation": "O(n^2)",
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "line 67: `BLOCKED.indexOf(item)` scans an array (O(n)).",
+      "line 67: `.filter()` visits every element of `items` (\u00d7n)."
      ]
     },
     "space_complexity": {
-     "kind": "unknown",
-     "notation": null,
+     "kind": "estimated",
+     "notation": "O(n)",
      "reasons": [
-      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+      "n is the size of the largest input; every input collection is assumed to have size n.",
+      "Auxiliary space only: the inputs themselves are not counted."
      ]
     }
    }
   ]
  },
  "score": {
-  "overall": 88.69,
+  "overall": 87.09,
   "dimensions": [
    {
     "dimension": "efficiency",
-    "score": 80.8,
+    "score": 72.8,
     "weight": 0.2,
     "deductions": [
      {
@@ -492,6 +506,20 @@
       "reason": "CS008 line 67: `BLOCKED.indexOf(item)` scans the array `BLOCKED` on every iteration (O(n) per lookup).",
       "source": "CS008",
       "line": 67
+     },
+     {
+      "dimension": "efficiency",
+      "points": 4.0,
+      "reason": "`filterMessages` is estimated at O(n^2) (static estimate, not measured)",
+      "source": "metric:time_complexity",
+      "line": null
+     },
+     {
+      "dimension": "efficiency",
+      "points": 4.0,
+      "reason": "`visible` is estimated at O(n^2) (static estimate, not measured)",
+      "source": "metric:time_complexity",
+      "line": null
      }
     ]
    },
@@ -606,8 +634,7 @@
    "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
    "The maintainability index is an empirical formula calibrated on other codebases.",
    "AI-style pattern assessment is never part of this score.",
-   "12 of 17 rules are implemented for JavaScript/TypeScript; the others rest on Python-specific semantics (see docs/rules.md).",
-   "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+   "12 of 17 rules are implemented for JavaScript/TypeScript; the others rest on Python-specific semantics (see docs/rules.md)."
   ]
  }
 }

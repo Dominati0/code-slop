@@ -12,8 +12,11 @@ All notable changes to this project are documented here. The format follows
     dependency-free. Any ERROR or MISSING node is reported as a syntax error, never analysed from a guessed tree.
   - 12 of the 17 rules: CS001, CS002, CS004, CS005, CS007, CS008, CS009, CS011, CS012, CS015, CS016, CS017.
     The other five rest on Python semantics and are skipped (documented in `docs/rules.md`).
-  - Same metrics and scoring as Python. Big-O estimation is not implemented for JavaScript yet: time and space
-    are reported as `unknown`, and the report's limitations say so.
+  - Same metrics and scoring as Python, and conservative Big-O estimates for time and space: counted
+    `for` loops, `for...of`/`for...in`, iterating array methods (`map`, `filter`, `reduce`, …), `sort`, spreads,
+    and same-file functions, methods and constructors. Array-versus-string methods (`includes`, `slice`, …)
+    need the receiver's type (from a literal or a TypeScript annotation); `while` loops, unreadable bounds,
+    recursion, invisible calls and nested data give `unknown` with the reason.
   - CLI: JS/TS files in `analyze` (directory walks skip `.min.js`, `.d.ts` and build folders), `--language` for
     stdin, and a languages column in `codeslop rules`.
   - API: `language` accepts `javascript` and `typescript`; `/methodology` lists the languages of every rule.

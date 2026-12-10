@@ -63,7 +63,6 @@ def analyze(
         limitations = [
             f"{len(rules_for(language))} of {len(IMPLEMENTATIONS['python'])} rules are implemented for "
             "JavaScript/TypeScript; the others rest on Python-specific semantics (see docs/rules.md).",
-            js_metrics.NO_BIG_O,
         ]
     else:
         ctx = RuleContext(tree=parsed.tree, source=source, config=config)

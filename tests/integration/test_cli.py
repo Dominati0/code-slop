@@ -141,10 +141,11 @@ def test_js_text_report_keeps_brackets_in_messages(cli):
     assert "`prices[i]`" in result.stdout  # Rich must not eat `[i]` as markup
 
 
-def test_js_explain_prints_the_big_o_limitation_once(cli):
+def test_js_explain_shows_complexity_reasoning(cli):
     result = cli("analyze", JS_SLOPPY, "--explain")
     assert result.exit_code == 0
-    assert result.stdout.count("Big-O estimation is implemented for Python only") == 1
+    assert "O(n^2) (est.)" in result.stdout
+    assert "scans an array (O(n))" in result.stdout
 
 
 def test_stdin_with_language(cli):

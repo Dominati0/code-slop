@@ -296,8 +296,10 @@ uv run codeslop analyze src/ --fail-under 80 # CI quality gate`}</Code>
             are parsed with Tree-sitter, and the analyzer reports a syntax error instead of guessing when the parser
             finds one. The rules whose premise holds in JavaScript are implemented for it (see the Languages column
             above); the others are skipped, for example mutable default arguments, which JavaScript re-evaluates on
-            every call. Big-O estimation covers Python only so far, so JavaScript and TypeScript functions show time
-            and space as unknown. The Optimization Lab, AI features and benchmarks are Python only for now.
+            every call. Big-O estimates follow the same rules as for Python, with the usual costs of arrays, strings,
+            Set and Map (for example, <code>includes</code> on an array is O(n), <code>has</code> on a Set is O(1)),
+            and say unknown when a loop bound, a call or a value&apos;s type cannot be read from the code. The
+            Optimization Lab, AI features and benchmarks are Python only for now.
           </p>
         </Section>
 

@@ -103,7 +103,7 @@ describe("analyzer", () => {
     fireEvent.change(screen.getByLabelText("Language"), { target: { value: "javascript" } });
     expect(screen.getByTestId("editor-language").textContent).toBe("javascript");
     expect(screen.getByText("untitled.js")).toBeTruthy();
-    expect(screen.getByText(/Big-O estimation covers Python only/)).toBeTruthy();
+    expect(screen.getByText(/rules that rest on Python semantics are skipped/)).toBeTruthy();
     fireEvent.change(await screen.findByLabelText("Source code"), { target: { value: "let x = 1;\n" } });
     fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
     expect(await screen.findByTestId("overall-score")).toBeTruthy();

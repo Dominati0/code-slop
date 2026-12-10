@@ -1,9 +1,8 @@
-"""Metrics for JavaScript / TypeScript use the Python definitions; Big-O is honestly unknown."""
+"""Metrics for JavaScript / TypeScript use the Python definitions."""
 
 import textwrap
 
 from codeslop_engine import analyze
-from codeslop_engine.models import ValueKind
 
 SOURCE = textwrap.dedent("""\
     // header comment
@@ -50,13 +49,8 @@ def test_functions_classes_and_names():
     assert anonymous.cyclomatic_complexity == 2 and anonymous.parameters == 1
 
 
-def test_big_o_is_unknown_with_a_reason_and_noted_in_limitations():
+def test_rule_coverage_is_noted_in_limitations():
     report = analyze(SOURCE, filename="a.js")
-    for fn in report.metrics.functions:
-        for est in (fn.time_complexity, fn.space_complexity):
-            assert est.kind is ValueKind.UNKNOWN and est.notation is None
-            assert "Python only" in est.reasons[0]
-    assert any("Big-O" in line for line in report.score.limitations)
     assert any("rules are implemented for JavaScript/TypeScript" in line for line in report.score.limitations)
 
 

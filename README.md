@@ -36,10 +36,11 @@ and reported as `unknown` with a reason otherwise.
 with Tree-sitter. 12 of the 17 rules are implemented for them; the other five
 rest on Python semantics that JavaScript does not share and are skipped (see
 [docs/rules.md](docs/rules.md#javascript-and-typescript)). Metrics and scoring
-use the same definitions as for Python. Big-O estimation is not implemented
-for JavaScript yet, so every function's time and space complexity is reported
-as `unknown`. The Optimization Lab, AI features and benchmarks remain Python
-only.
+use the same definitions as for Python, and so do the conservative Big-O
+estimates: they model the usual costs of arrays, strings, `Set` and `Map`, and
+report `unknown` when a loop bound, a call or a value's type cannot be read
+from the code (TypeScript annotations help). The Optimization Lab, AI features
+and benchmarks remain Python only.
 
 ```bash
 uv run codeslop analyze examples/sloppy.js
@@ -148,9 +149,8 @@ Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 | 6 | Benchmarking: sandboxed runtime and memory comparison | done |
 | 7 | Release v0.1.0 | done |
 
-Since v0.1.0: JavaScript and TypeScript static analysis through Tree-sitter
-(unreleased). Next: Big-O estimation for JavaScript, then C and C++ through
-Clang tooling. Publishing to PyPI is also planned.
+Since v0.1.0: JavaScript and TypeScript static analysis and Big-O estimates
+through Tree-sitter (unreleased). Next: C and C++ through Clang tooling. Publishing to PyPI is also planned.
 
 ## Principles
 

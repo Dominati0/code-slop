@@ -1,21 +1,15 @@
 """Metrics for JavaScript / TypeScript, using the same definitions and formulas as the Python metrics.
-
-Big-O estimation is not implemented for these languages yet, so every function's time and space
-complexity is reported as unknown with that reason, never guessed.
-"""
+Time and space complexity come from the conservative estimator in ``js.complexity``."""
 
 from __future__ import annotations
 
 import math
 
 from ..metrics import maintainability_index
-from ..models import ComplexityEstimate, FileMetrics, FunctionMetrics, ValueKind
+from ..models import FileMetrics, FunctionMetrics
 from . import syntax
+from .complexity import JsComplexityEstimator
 from .syntax import Node
-
-NO_BIG_O = ("Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are "
-            "reported as unknown rather than guessed.")
-_UNKNOWN = ComplexityEstimate(kind=ValueKind.UNKNOWN, notation=None, reasons=[NO_BIG_O])
 
 _HALSTEAD_OPERATOR_NODES = {"binary_expression", "unary_expression", "update_expression",
                             "augmented_assignment_expression"}
@@ -27,8 +21,10 @@ def compute_metrics(tree, source: str) -> FileMetrics:
     root = tree.root_node
     total, code_rows, comments, blank = line_counts(root, source)
 
+    estimator = JsComplexityEstimator(root)
     functions: list[FunctionMetrics] = []
     for info in syntax.iter_functions(root):
+        time_c, space_c = estimator.estimate(info)
         node = info.node
         body = syntax.body_of(node)
         cc = syntax.cyclomatic_complexity(node)
@@ -43,8 +39,8 @@ def compute_metrics(tree, source: str) -> FileMetrics:
             max_nesting_depth=syntax.max_nesting_depth(body) if body is not None else 0,
             parameters=len(syntax.parameters(node)),
             maintainability_index=maintainability_index(halstead_volume(node), cc, sloc),
-            time_complexity=_UNKNOWN,
-            space_complexity=_UNKNOWN,
+            time_complexity=time_c,
+            space_complexity=space_c,
         ))
 
     complexities = [f.cyclomatic_complexity for f in functions]

@@ -137,9 +137,8 @@ export default function Analyzer() {
             </p>
             {language !== "python" && (
               <p className="mt-2 text-neutral-500">
-                For {info.label}, {""}
-                time and space complexity are reported as unknown (Big-O estimation covers Python only so far), and
-                rules that rest on Python semantics are skipped.
+                For {info.label}, rules that rest on Python semantics are skipped, and Big-O estimates say unknown
+                whenever a call, loop bound or value type cannot be read from the code.
               </p>
             )}
             <p className="mt-2 text-neutral-500">
