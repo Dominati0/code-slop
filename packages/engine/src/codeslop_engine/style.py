@@ -262,7 +262,8 @@ def _python_signals(tree: ast.Module, source: str, lines: list[str]) -> list[Sty
                 defensive.append(stmt.lineno)
     if boiler:
         signals.append(StyleSignal("AIS002", "boilerplate-docstrings",
-                                   "Args docstrings whose parameter descriptions only repeat each name and type.", boiler[:20]))
+                                   "Args docstrings whose parameter descriptions only repeat each name and type.",
+                                   boiler[:20]))
     if defensive:
         signals.append(StyleSignal("AIS011", "redundant-type-checks",
                                    "isinstance checks that repeat the parameter's annotation and raise TypeError.",
