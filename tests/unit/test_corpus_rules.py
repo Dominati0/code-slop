@@ -104,3 +104,34 @@ def test_cs031_keeps_ordinary_source_files():
     assert not skips_file("src/testament.py")
     assert not skips_file("src/latest.py")
     assert not skips_file("app/contest_results.js")
+
+
+# CS023 redundant-temporary (Python and JavaScript ports) ---------------------------------------------------
+
+@pytest.mark.parametrize(("source", "filename", "expected"), [
+    ("def f(a):\n    result = a + 1\n    return result\n", "a.py", [2]),
+    ("def f(a):\n    if a:\n        x = g(a)\n        return x\n    return None\n", "a.py", [3]),
+    ("async def f(c):\n    data = await c.get()\n    return data\n", "a.py", [2]),
+    ("function f(a) {\n  const r = a + 1;\n  return r;\n}\n", "a.js", [2]),
+    ("const f = (a) => {\n  let r = a.trim();\n  return r;\n};\n", "a.ts", [2]),
+    ("class A { m() {\n  const v = this.x * 2;\n  return v;\n} }\n", "a.js", [2]),
+])
+def test_cs023_reports_value_assigned_then_returned(source, filename, expected):
+    assert lines(source, filename, "CS023") == expected
+
+
+@pytest.mark.parametrize(("source", "filename"), [
+    ("def f(x):\n    x = x + 1\n    return x\n", "a.py"),  # the old value is part of the expression
+    ("def f():\n    global n\n    n = 1\n    return n\n", "a.py"),
+    ("def f():\n    v = 1\n    def g():\n        return v\n    v = 2\n    return v\n", "a.py"),  # closure
+    ("def f(a):\n    r = a + 1\n    log(r)\n    return r\n", "a.py"),
+    ("def f(a):\n    x: int = a\n    return x\n", "a.py"),  # annotated: the type may be the point
+    ("def f(a):\n    a.b = 1\n    return a\n", "a.py"),
+    ("function f(a) {\n  const r: number = a;\n  return r;\n}\n", "a.ts"),  # typed declaration
+    ("function f() {\n  const self = { get: () => self };\n  return self;\n}\n", "a.js"),
+    ("function f() {\n  const [a] = g();\n  return a;\n}\n", "a.js"),
+    ("function f(a) {\n  r = a + 1;\n  return r;\n}\n", "a.js"),  # assignment to an outer variable
+    ("async function f() {\n  await using res = open();\n  return res;\n}\n", "a.ts"),
+])
+def test_cs023_ignores_look_alikes(source, filename):
+    assert lines(source, filename, "CS023") == []

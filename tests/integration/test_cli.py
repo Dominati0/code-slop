@@ -288,7 +288,7 @@ def test_show_code_works_for_every_language(cli):
 
 
 def test_show_code_collapses_clean_stretches_of_long_files(cli, tmp_path):
-    clean_fns = [f"def f{i}(x):\n    y = x + {i}\n    z = y * 2\n    return z\n\n" for i in range(14)]
+    clean_fns = [f"def f{i}(x):\n    y = x + {i}\n    print(y)\n    return y * 2\n\n" for i in range(14)]
     path = tmp_path / "long.py"
     path.write_text("".join(clean_fns[:7]) + "def bad(flag):\n    unused = 1\n    return flag\n\n"
                     + "".join(clean_fns[7:]))

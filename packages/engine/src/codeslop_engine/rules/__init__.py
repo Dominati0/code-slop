@@ -25,3 +25,5 @@ from ..cfamily import safety as _c_safety  # noqa: E402, F401
 from ..cfamily import slop as _c_slop  # noqa: E402, F401
 from ..js import patterns as _js_patterns  # noqa: E402, F401  (registers the JavaScript / TypeScript implementations)
 from ..js import rules as _js_rules  # noqa: E402, F401
+from ..js import slop as _js_slop  # noqa: E402, F401
+from . import ports as _python_ports  # noqa: E402, F401  (Python implementations of rules defined above)

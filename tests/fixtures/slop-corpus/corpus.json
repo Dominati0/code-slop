@@ -30,7 +30,9 @@
    "clean": "clean.py",
    "why": "Every comment repeats the statement under it ('# Increment the count' above 'count += 1') and the docstring repeats the signature. The comments add reading time and no information, and the loop re-implements sum() and len().",
    "fix": "Delete comments that say what the code says; keep the ones that say why (here: why an empty list gives 0). Use the built-ins.",
-   "rules": [],
+   "rules": [
+    "CS023"
+   ],
    "detection": "heuristic",
    "signals": [
     "restating-comment",
@@ -47,8 +49,10 @@
    "clean": "clean.py",
    "why": "'result = expr' immediately followed by 'return result' adds a name that carries nothing.",
    "fix": "Return the expression directly.",
-   "rules": [],
-   "detection": "planned",
+   "rules": [
+    "CS023"
+   ],
+   "detection": "rule",
    "signals": []
   },
   {
@@ -248,8 +252,10 @@
    "clean": "clean.js",
    "why": "A variable declared only to be returned on the next line.",
    "fix": "Return the expression; an arrow function can then use an expression body.",
-   "rules": [],
-   "detection": "planned",
+   "rules": [
+    "CS023"
+   ],
+   "detection": "rule",
    "signals": []
   },
   {
