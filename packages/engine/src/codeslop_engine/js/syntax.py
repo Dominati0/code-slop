@@ -5,14 +5,24 @@ Node type names are the ones used by tree-sitter-javascript and tree-sitter-type
 
 from __future__ import annotations
 
-import textwrap
 from collections.abc import Iterator
-from dataclasses import dataclass
-from typing import Any
 
-from ..models import Location
+from ..treesitter import nodes
+from ..treesitter.metrics import TsFunction
+from ..treesitter.nodes import (  # noqa: F401  (re-exported for the JS modules)
+    Node,
+    enclosing,
+    end_line_of,
+    is_descendant,
+    line_of,
+    location_of,
+    operator,
+    snippet,
+    text,
+    walk,
+)
 
-Node = Any  # tree_sitter.Node; typed loosely so this module imports without the optional dependency
+JsFunction = TsFunction
 
 FUNCTION_TYPES = frozenset({
     "function_declaration", "generator_function_declaration", "function_expression", "function",
@@ -35,52 +45,6 @@ ITERATING_METHODS = frozenset({
     "map", "filter", "forEach", "some", "every", "find", "findIndex", "findLast", "findLastIndex", "reduce",
     "reduceRight", "flatMap", "sort",
 })
-
-
-def text(node: Node) -> str:
-    return node.text.decode("utf-8", "replace")
-
-
-def location_of(node: Node) -> Location:
-    """1-based lines; columns count UTF-8 bytes from 1, like the Python side (``ast`` col_offset is bytes)."""
-    (row, col), (end_row, end_col) = node.start_point, node.end_point
-    return Location(line=row + 1, column=col + 1, end_line=end_row + 1, end_column=end_col + 1)
-
-
-def line_of(node: Node) -> int:
-    return node.start_point[0] + 1
-
-
-def end_line_of(node: Node) -> int:
-    return node.end_point[0] + 1
-
-
-def snippet(lines: list[str], node: Node, max_lines: int = 3) -> str:
-    start, end = node.start_point[0], node.end_point[0] + 1
-    chosen = lines[start:min(end, start + max_lines)]
-    out = textwrap.dedent("\n".join(line.rstrip() for line in chosen))
-    if end - start > max_lines:
-        out += "\n..."
-    return out
-
-
-def walk(node: Node) -> Iterator[Node]:
-    """Every named descendant of ``node`` (pre-order), excluding ``node`` itself."""
-    stack = list(reversed(node.named_children))
-    while stack:
-        current = stack.pop()
-        yield current
-        stack.extend(reversed(current.named_children))
-
-
-def walk_scope(node: Node) -> Iterator[Node]:
-    """Like :func:`walk` but does not descend into nested functions or classes (it still yields them)."""
-    stack = list(reversed(node.named_children))
-    while stack:
-        current = stack.pop()
-        yield current
-        if current.type not in SCOPE_TYPES:
-            stack.extend(reversed(current.named_children))
 
 
 def statements(block: Node) -> list[Node]:
@@ -142,18 +106,6 @@ def plain_parameter_name(param: Node) -> str | None:
 
 def has_type_annotation(param: Node) -> bool:
     return param.child_by_field_name("type") is not None
-
-
-@dataclass(frozen=True)
-class JsFunction:
-    node: Node
-    name: str
-    qualified_name: str
-    class_name: str | None
-
-    @property
-    def is_method(self) -> bool:
-        return self.node.type == "method_definition"
 
 
 def function_name(func: Node) -> str | None:
@@ -222,19 +174,10 @@ def _is_decision(node: Node) -> bool:
     if node.type in _DECISION_TYPES:
         return True
     if node.type == "binary_expression":
-        return _operator(node) in LOGICAL_OPERATORS
+        return operator(node) in LOGICAL_OPERATORS
     if node.type == "augmented_assignment_expression":
-        return _operator(node) in LOGICAL_ASSIGNMENTS
+        return operator(node) in LOGICAL_ASSIGNMENTS
     return False
-
-
-def _operator(node: Node) -> str | None:
-    op = node.child_by_field_name("operator")
-    return text(op) if op is not None else None
-
-
-def operator(node: Node) -> str | None:
-    return _operator(node)
 
 
 def child_blocks(stmt: Node) -> list[Node]:
@@ -270,47 +213,15 @@ def child_blocks(stmt: Node) -> list[Node]:
     return []
 
 
-def deepest_block(node: Node, depth: int = 0) -> tuple[int, Node | None]:
+def deepest_block(node: Node) -> tuple[int, Node | None]:
     """(depth, the innermost block statement at that depth) within the scope of ``node``."""
-    return _scan(node.named_children, depth)
-
-
-def _scan(nodes: list[Node], depth: int) -> tuple[int, Node | None]:
-    best: tuple[int, Node | None] = (depth, None)
-    for child in nodes:
-        if child.type in SCOPE_TYPES:
-            continue
-        if child.type in BLOCK_TYPES:
-            if depth + 1 > best[0]:
-                best = (depth + 1, child)
-            for block in child_blocks(child):
-                inner = _scan([block], depth + 1)
-                if inner[0] > best[0]:
-                    best = inner
-        else:
-            inner = _scan(child.named_children, depth)
-            if inner[0] > best[0]:
-                best = inner
-    return best
+    return nodes.deepest_block(node, block_types=BLOCK_TYPES, scope_types=SCOPE_TYPES, child_blocks=child_blocks)
 
 
 def max_nesting_depth(node: Node) -> int:
     return deepest_block(node)[0]
 
 
-def enclosing(node: Node, types: frozenset[str] | set[str]) -> Node | None:
-    current = node.parent
-    while current is not None:
-        if current.type in types:
-            return current
-        current = current.parent
-    return None
-
-
-def is_descendant(node: Node, ancestor: Node) -> bool:
-    current = node
-    while current is not None:
-        if current == ancestor:
-            return True
-        current = current.parent
-    return False
+def walk_scope(node: Node) -> Iterator[Node]:
+    """Like :func:`walk` but does not descend into nested functions or classes (it still yields them)."""
+    return nodes.walk_scope(node, SCOPE_TYPES)

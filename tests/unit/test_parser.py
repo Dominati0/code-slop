@@ -29,4 +29,4 @@ def test_parse_syntax_error_is_structured():
 
 def test_parse_unsupported_language_raises():
     with pytest.raises(UnsupportedLanguageError):
-        parse("int main() {}", "c")
+        parse("class Main {}", "java")

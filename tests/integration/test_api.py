@@ -17,7 +17,7 @@ def test_health_reports_engine_version(client):
     body = client.get("/api/v1/health").json()
     assert body["status"] == "ok"
     assert body["engine_version"] == codeslop_engine.__version__
-    assert body["supported_languages"] == ["python", "javascript", "typescript"]
+    assert body["supported_languages"] == ["python", "javascript", "typescript", "c", "cpp"]
 
 
 def test_analyze_returns_exactly_the_engine_report(client, fixture_source):
@@ -38,7 +38,7 @@ def test_syntax_error_is_a_normal_response(client):
 
 
 def test_unsupported_language_is_400(client):
-    response = client.post("/api/v1/analyze", json={"source": "int x;", "filename": "a.c"})
+    response = client.post("/api/v1/analyze", json={"source": "class A {}", "filename": "A.java"})
     assert response.status_code == 400
     assert "not supported" in response.json()["detail"]
 
