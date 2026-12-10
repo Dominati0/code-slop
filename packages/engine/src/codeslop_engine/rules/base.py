@@ -17,6 +17,7 @@ class RuleSpec:
     name: str
     dimension: Dimension
     description: str
+    rationale: str = ""  # why it matters; shown by `--explain` and the web report
 
 
 @dataclass
@@ -86,9 +87,11 @@ CheckFn = Callable[[RuleContext], Iterable[Finding]]
 REGISTRY: list[tuple[RuleSpec, CheckFn]] = []
 
 
-def rule(rule_id: str, name: str, dimension: Dimension, description: str) -> Callable[[Callable], CheckFn]:
+def rule(
+    rule_id: str, name: str, dimension: Dimension, description: str, *, rationale: str = ""
+) -> Callable[[Callable], CheckFn]:
     """Register a rule. The decorated function receives ``(ctx, spec)``."""
-    spec = RuleSpec(rule_id, name, dimension, description)
+    spec = RuleSpec(rule_id, name, dimension, description, rationale)
 
     def decorator(fn: Callable[[RuleContext, RuleSpec], Iterable[Finding]]) -> CheckFn:
         def check(ctx: RuleContext) -> Iterable[Finding]:

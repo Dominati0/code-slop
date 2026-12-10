@@ -59,7 +59,9 @@ def _container_kinds(scope: ast.AST) -> dict[str, str]:
 
 
 @rule("CS006", "loop-invariant-computation", Dimension.EFFICIENCY,
-      "A linear-time call whose inputs do not change inside the loop is recomputed on every iteration.")
+      "A linear-time call whose inputs do not change inside the loop is recomputed on every iteration.",
+      rationale=("Recomputing a linear-time result on every iteration turns an O(n) loop into O(n²) work for no "
+                 "benefit."))
 def loop_invariant_computation(ctx: RuleContext, spec: RuleSpec):
     seen: set[tuple[int, str]] = set()
     for node in ast.walk(ctx.tree):
@@ -93,7 +95,9 @@ def loop_invariant_computation(ctx: RuleContext, spec: RuleSpec):
 
 
 @rule("CS008", "list-membership-in-loop", Dimension.EFFICIENCY,
-      "A membership test against a list runs inside a loop, making the loop quadratic.")
+      "A membership test against a list runs inside a loop, making the loop quadratic.",
+      rationale=("Each `in` on a list scans it from the start, so a loop doing lookups becomes quadratic; sets "
+                 "answer in O(1) on average."))
 def list_membership_in_loop(ctx: RuleContext, spec: RuleSpec):
     kinds_cache: dict[int, dict[str, str]] = {}
     for node in ast.walk(ctx.tree):
@@ -123,7 +127,9 @@ def list_membership_in_loop(ctx: RuleContext, spec: RuleSpec):
 
 
 @rule("CS009", "range-len-indexing", Dimension.READABILITY,
-      "`for i in range(len(x))` followed by `x[i]` is a manual version of `enumerate`.")
+      "`for i in range(len(x))` followed by `x[i]` is a manual version of `enumerate`.",
+      rationale=("Indexing by position hides the intent and invites off-by-one errors; `enumerate` says exactly "
+                 "what is meant."))
 def range_len_indexing(ctx: RuleContext, spec: RuleSpec):
     for node in ast.walk(ctx.tree):
         if not isinstance(node, (ast.For, ast.AsyncFor)) or not isinstance(node.target, ast.Name):
@@ -155,7 +161,8 @@ def range_len_indexing(ctx: RuleContext, spec: RuleSpec):
 
 
 @rule("CS010", "string-concatenation-in-loop", Dimension.EFFICIENCY,
-      "A string is built with `+=` inside a loop.")
+      "A string is built with `+=` inside a loop.",
+      rationale="Strings are immutable, so `+=` may copy the whole string each time; `''.join` builds it once.")
 def string_concat_in_loop(ctx: RuleContext, spec: RuleSpec):
     kinds_cache: dict[int, dict[str, str]] = {}
     for node in ast.walk(ctx.tree):

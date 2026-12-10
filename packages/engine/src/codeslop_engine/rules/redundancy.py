@@ -15,7 +15,9 @@ _TERMINATORS = (ast.Return, ast.Raise, ast.Continue, ast.Break)
 
 
 @rule("CS001", "unused-variable", Dimension.REDUNDANCY,
-      "A local variable is assigned but its value is never read.")
+      "A local variable is assigned but its value is never read.",
+      rationale=("Dead assignments make readers wonder what the value was for, and often point to a forgotten "
+                 "step or a leftover from refactoring."))
 def unused_variable(ctx: RuleContext, spec: RuleSpec):
     for info in ctx.functions:
         func = info.node
@@ -62,7 +64,8 @@ def _statement_lists(tree: ast.AST):
 
 
 @rule("CS002", "unreachable-code", Dimension.REDUNDANCY,
-      "Statements that follow a return, raise, break or continue in the same block can never run.")
+      "Statements that follow a return, raise, break or continue in the same block can never run.",
+      rationale="Code that can never run still has to be read and maintained, and it usually signals a logic mistake.")
 def unreachable_code(ctx: RuleContext, spec: RuleSpec):
     for stmts in _statement_lists(ctx.tree):
         for index, stmt in enumerate(stmts[:-1]):
@@ -106,7 +109,9 @@ def _is_candidate(expr: ast.AST) -> bool:
 
 
 @rule("CS003", "duplicate-expression", Dimension.REDUNDANCY,
-      "The same non-trivial expression is computed more than once on values that do not change in between.")
+      "The same non-trivial expression is computed more than once on values that do not change in between.",
+      rationale=("Recomputing the same value wastes work and creates two places that must be kept in sync when "
+                 "the formula changes."))
 def duplicate_expression(ctx: RuleContext, spec: RuleSpec):
     for symbol, scope in _scopes(ctx):
         body = scope.body

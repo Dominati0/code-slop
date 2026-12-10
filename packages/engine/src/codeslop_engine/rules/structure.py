@@ -24,7 +24,9 @@ def _deepest_block(stmts: list[ast.stmt], depth: int = 0) -> tuple[int, ast.stmt
 
 
 @rule("CS004", "excessive-nesting", Dimension.READABILITY,
-      "Blocks are nested deeper than the configured limit, which makes control flow hard to follow.")
+      "Blocks are nested deeper than the configured limit, which makes control flow hard to follow.",
+      rationale=("Each nesting level adds a condition the reader must hold in mind; deep nesting is strongly "
+                 "linked to defects."))
 def excessive_nesting(ctx: RuleContext, spec: RuleSpec):
     limit = ctx.config.max_nesting_depth
     for info in ctx.functions:
@@ -43,7 +45,9 @@ def excessive_nesting(ctx: RuleContext, spec: RuleSpec):
 
 
 @rule("CS005", "high-cyclomatic-complexity", Dimension.COMPLEXITY,
-      "A function has more independent paths than the configured limit.")
+      "A function has more independent paths than the configured limit.",
+      rationale=("Every independent path needs its own test; high complexity makes a function hard to test, "
+                 "review and change safely."))
 def high_complexity(ctx: RuleContext, spec: RuleSpec):
     limit = ctx.config.max_cyclomatic_complexity
     for info in ctx.functions:
@@ -62,7 +66,8 @@ def high_complexity(ctx: RuleContext, spec: RuleSpec):
 
 
 @rule("CS015", "long-function", Dimension.READABILITY,
-      "A function is longer than the configured number of lines.")
+      "A function is longer than the configured number of lines.",
+      rationale="Long functions usually do several jobs; they are harder to name, test and reuse.")
 def long_function(ctx: RuleContext, spec: RuleSpec):
     limit = ctx.config.long_function_lines
     for info in ctx.functions:
@@ -81,7 +86,8 @@ def long_function(ctx: RuleContext, spec: RuleSpec):
 
 
 @rule("CS016", "too-many-parameters", Dimension.SIMPLICITY,
-      "A function takes more parameters than the configured limit.")
+      "A function takes more parameters than the configured limit.",
+      rationale="Many parameters make calls error-prone and often mean the function has more than one responsibility.")
 def too_many_parameters(ctx: RuleContext, spec: RuleSpec):
     limit = ctx.config.max_parameters
     for info in ctx.functions:

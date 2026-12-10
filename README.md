@@ -9,9 +9,9 @@ Code Slop combines deterministic static analysis, AI reasoning grounded in
 those findings, and measured benchmarks. Static analysis always works on its
 own, without an AI API key.
 
-**Status: early development (Phase 2 of 7).** The Python analysis engine works
-and is tested. The CLI, web analyzer, AI explanations and benchmarking are not
-built yet; see the roadmap.
+**Status: early development (Phase 3 of 7).** The Python analysis engine and
+the CLI work and are tested. The web analyzer, AI explanations and benchmarking
+are not built yet; see the roadmap.
 
 ## What it finds today (Python)
 
@@ -34,13 +34,21 @@ Requirements: Python 3.11+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
-uv run python -c "
+uv run codeslop analyze examples/sloppy.py             # terminal report
+uv run codeslop analyze examples/sloppy.py --explain   # with evidence, rationale and fixes
+uv run codeslop analyze src/ --format json             # JSON for tooling
+uv run codeslop analyze src/ --fail-under 80           # quality gate for CI
+```
+
+Full CLI reference, exit codes and the JSON shape: [apps/cli/README.md](apps/cli/README.md).
+
+The engine can also be used as a library:
+
+```python
 from codeslop_engine import analyze
-report = analyze(open('examples/sloppy.py').read(), filename='examples/sloppy.py')
-print(round(report.score.overall, 1))
-for f in report.findings:
-    print(f.rule_id, f.location.line, f.message)
-"
+
+report = analyze(open("main.py").read(), filename="main.py")
+print(report.score.overall, [f.rule_id for f in report.findings])
 ```
 
 A full JSON report for that file is in
@@ -70,7 +78,7 @@ Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 |-------|-------|--------|
 | 1 | Foundation: monorepo, engine package, API, web shell, tests, CI | done |
 | 2 | Python static analysis: parsing, complexity, redundancy, findings, scoring | done |
-| 3 | CLI: `codeslop analyze`, terminal reports, JSON output | planned |
+| 3 | CLI: `codeslop analyze`, terminal reports, JSON output | done |
 | 4 | Web app: landing page, Monaco analyzer, dashboard, reports | planned |
 | 5 | AI integration: provider adapter, explanations, optimization proposals | planned |
 | 6 | Benchmarking: sandboxed runtime and memory comparison | planned |

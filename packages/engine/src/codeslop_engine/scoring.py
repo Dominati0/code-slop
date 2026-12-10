@@ -53,14 +53,20 @@ def size_factor(code_lines: int) -> float:
     return max(1.0, math.sqrt(code_lines / 100))
 
 
+def finding_points(finding: Finding, code_lines: int) -> float:
+    """Points one finding deducts from its dimension."""
+    return SEVERITY_POINTS[finding.severity] * finding.confidence / size_factor(code_lines)
+
+
 def score(findings: list[Finding], metrics: FileMetrics, source: str) -> QualityScore:
     factor = size_factor(metrics.code_lines)
     deductions: dict[Dimension, list[Deduction]] = {d: [] for d in WEIGHTS}
 
     for f in findings:
-        points = SEVERITY_POINTS[f.severity] * f.confidence / factor
+        points = finding_points(f, metrics.code_lines)
         deductions[f.dimension].append(
-            Deduction(f.dimension, points, f"{f.rule_id} line {f.location.line}: {f.message}", f.rule_id)
+            Deduction(f.dimension, points, f"{f.rule_id} line {f.location.line}: {f.message}", f.rule_id,
+                      line=f.location.line)
         )
 
     for d in _metric_deductions(metrics, source, factor):

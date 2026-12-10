@@ -23,6 +23,7 @@ LINEAR: Order = (1, 0)
 NLOGN: Order = (1, 1)
 
 BASE_ASSUMPTION = "n is the size of the largest input; every input collection is assumed to have size n."
+SPACE_ASSUMPTION = "Auxiliary space only: the inputs themselves are not counted."
 
 _CONSTANT_CALLS = {
     "len", "abs", "isinstance", "issubclass", "int", "float", "bool", "str", "id", "type", "hash",
@@ -352,7 +353,7 @@ class ComplexityEstimator:
             order = self._space_walk(func.body, CONST, ctx)
             result: tuple[Order | None, list[str]] = (
                 order,
-                [BASE_ASSUMPTION, "Auxiliary space only: the inputs themselves are not counted.", *ctx.notes],
+                [BASE_ASSUMPTION, SPACE_ASSUMPTION, *ctx.notes],
             )
         except _Unknown as exc:
             result = (None, [exc.reason])
