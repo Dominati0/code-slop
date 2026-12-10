@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Web app: landing page with a live example analysis, analyzer (Monaco editor,
+  file upload, findings linked to editor lines, metrics), report page with
+  score breakdown, rule rationale, complexity reasoning and JSON download, and
+  documentation rendered from the API.
+- API: `POST /api/v1/analyze`, `GET /api/v1/methodology`, per-client rate
+  limiting, request size limits, OpenAPI reference at `/api/docs`.
+- `docs/security.md`.
 - `codeslop` CLI (Typer + Rich): `analyze` for files, directories and stdin;
   `--format json`, `--output`, `--explain`; `--fail-under` and `--fail-on`
   quality gates; documented exit codes; `rules`; `--version`.

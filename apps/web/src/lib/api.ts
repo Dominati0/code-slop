@@ -1,12 +1,7 @@
 // Typed client for the Code Slop API. The web app talks only to /api; the Vite
-// dev server (and the production reverse proxy) forwards it to FastAPI.
-
-export interface Health {
-  status: string;
-  api_version: string;
-  engine_version: string;
-  supported_languages: string[];
-}
+// dev server (and the production reverse proxy) forwards it to FastAPI. No keys
+// or secrets ever live in frontend code.
+import type { AnalysisReport, Health, Methodology } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -18,15 +13,51 @@ export class ApiError extends Error {
   }
 }
 
-export async function getHealth(fetchImpl: typeof fetch = fetch): Promise<Health> {
+async function request<T>(path: string, init: RequestInit | undefined, fetchImpl: typeof fetch): Promise<T> {
   let response: Response;
   try {
-    response = await fetchImpl("/api/v1/health");
+    response = await fetchImpl(path, init);
   } catch {
-    throw new ApiError("The Code Slop API is unreachable.");
+    throw new ApiError("The Code Slop API is unreachable. Is it running?");
   }
   if (!response.ok) {
-    throw new ApiError(`The API answered with HTTP ${response.status}.`, response.status);
+    throw new ApiError(await errorMessage(response), response.status);
   }
-  return (await response.json()) as Health;
+  return (await response.json()) as T;
+}
+
+async function errorMessage(response: Response): Promise<string> {
+  if (response.status === 429) return "Too many requests. Wait a moment and try again.";
+  try {
+    const body = (await response.json()) as { detail?: unknown };
+    if (typeof body.detail === "string") return body.detail;
+    if (Array.isArray(body.detail)) return "The request was invalid.";
+  } catch {
+    // fall through to the generic message
+  }
+  return `The API answered with HTTP ${response.status}.`;
+}
+
+export function getHealth(fetchImpl: typeof fetch = fetch): Promise<Health> {
+  return request<Health>("/api/v1/health", undefined, fetchImpl);
+}
+
+export function getMethodology(fetchImpl: typeof fetch = fetch): Promise<Methodology> {
+  return request<Methodology>("/api/v1/methodology", undefined, fetchImpl);
+}
+
+export function analyzeSource(
+  source: string,
+  filename: string | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<AnalysisReport> {
+  return request<AnalysisReport>(
+    "/api/v1/analyze",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source, filename, language: "python" }),
+    },
+    fetchImpl,
+  );
 }

@@ -1,0 +1,16 @@
+{
+ "schema_version": "1",
+ "engine_version": "0.1.0.dev0",
+ "language": "python",
+ "filename": "bad.py",
+ "parsed": false,
+ "syntax_error": {
+  "message": "invalid syntax",
+  "line": 1,
+  "column": 7,
+  "text": "def f(:"
+ },
+ "findings": [],
+ "metrics": null,
+ "score": null
+}

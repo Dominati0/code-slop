@@ -9,9 +9,9 @@ Code Slop combines deterministic static analysis, AI reasoning grounded in
 those findings, and measured benchmarks. Static analysis always works on its
 own, without an AI API key.
 
-**Status: early development (Phase 3 of 7).** The Python analysis engine and
-the CLI work and are tested. The web analyzer, AI explanations and benchmarking
-are not built yet; see the roadmap.
+**Status: early development (Phase 4 of 7).** The Python analysis engine, the
+CLI, the API and the web app work and are tested. AI explanations, optimization
+proposals and benchmarking are not built yet; see the roadmap.
 
 ## What it finds today (Python)
 
@@ -54,12 +54,17 @@ print(report.score.overall, [f.rule_id for f in report.findings])
 A full JSON report for that file is in
 [examples/sloppy.report.json](examples/sloppy.report.json).
 
-Run the API and the web shell:
+Run the web app (two terminals):
 
 ```bash
-uv run uvicorn codeslop_api.main:app --reload     # http://127.0.0.1:8000/api/v1/health
-cd apps/web && npm install && npm run dev         # http://localhost:5173
+uv run uvicorn codeslop_api.main:app --reload     # API on :8000, reference at /api/docs
+cd apps/web && npm install && npm run dev         # web app on http://localhost:5173
 ```
+
+The web app has a landing page with a live example analysis, an analyzer with a
+Monaco editor and results dashboard, a full report page with JSON export, and
+documentation rendered from the engine's own rule catalogue and scoring weights.
+Security and privacy details: [docs/security.md](docs/security.md).
 
 ## Development
 
@@ -79,7 +84,7 @@ Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 | 1 | Foundation: monorepo, engine package, API, web shell, tests, CI | done |
 | 2 | Python static analysis: parsing, complexity, redundancy, findings, scoring | done |
 | 3 | CLI: `codeslop analyze`, terminal reports, JSON output | done |
-| 4 | Web app: landing page, Monaco analyzer, dashboard, reports | planned |
+| 4 | Web app: landing page, Monaco analyzer, dashboard, reports | done |
 | 5 | AI integration: provider adapter, explanations, optimization proposals | planned |
 | 6 | Benchmarking: sandboxed runtime and memory comparison | planned |
 | 7 | Release v0.1.0 | planned |
