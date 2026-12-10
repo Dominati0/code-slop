@@ -174,3 +174,171 @@ def sort_for_min_max(ctx: RuleContext, spec: RuleSpec):
             message=f"`{ast.unparse(node)}` sorts the whole sequence (O(n log n), plus a copy) to read one element.",
             suggestion=f"Use `{replacement}`: one O(n) pass, no copy. Note that {' and '.join(caveats)}.",
             confidence=0.85)
+
+
+# --------------------------------------------------------------------------------------------- CS040
+
+def _annotation_names(tree: ast.Module) -> set[str]:
+    """Names used inside string annotations (`x: "Optional[int]"`)."""
+    names: set[str] = set()
+    annotations: list[ast.expr] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.arg | ast.AnnAssign) and node.annotation is not None:
+            annotations.append(node.annotation)
+        elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.returns is not None:
+            annotations.append(node.returns)
+    for annotation in annotations:
+        for n in ast.walk(annotation):
+            if isinstance(n, ast.Constant) and isinstance(n.value, str):
+                try:
+                    names |= {m.id for m in ast.walk(ast.parse(n.value, mode="eval")) if isinstance(m, ast.Name)}
+                except SyntaxError:
+                    continue
+    return names
+
+
+def _dunder_all(tree: ast.Module) -> set[str] | None:
+    """The names listed in `__all__`, or None when `__all__` is built in a way that cannot be read."""
+    found: set[str] = set()
+    for node in tree.body:
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target] \
+            if isinstance(node, ast.AugAssign | ast.AnnAssign) else []
+        if not any(isinstance(t, ast.Name) and t.id == "__all__" for t in targets):
+            continue
+        value = node.value
+        if not isinstance(value, ast.List | ast.Tuple):
+            return None
+        found |= {e.value for e in value.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)}
+    return found
+
+
+_DYNAMIC = {"eval", "exec", "globals", "locals", "vars", "__import__"}
+
+
+@rule("CS040", "unused-import", Dimension.REDUNDANCY,
+      "A module-level import whose name is never used in the file (as pyflakes' F401).",
+      rationale=("Imports nobody uses slow start-up, suggest dependencies that are not there and hide the ones "
+                 "that matter; generated code often imports a standard set of modules 'just in case'."))
+def unused_import(ctx: RuleContext, spec: RuleSpec):
+    filename = (ctx.filename or "").replace("\\", "/").rsplit("/", 1)[-1]
+    if filename in {"__init__.py", "compat.py", "_compat.py", "compatibility.py"}:
+        return  # package re-exports and compatibility shims, which exist to be imported from
+    used: set[str] = set()
+    for node in ast.walk(ctx.tree):
+        if isinstance(node, ast.Name):
+            used.add(node.id)
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _DYNAMIC:
+            return  # names may be used through strings
+    used |= _annotation_names(ctx.tree)
+    exported = _dunder_all(ctx.tree)
+    if exported is None:
+        return
+    used |= exported
+    guarded = {id(n) for stmt in ast.walk(ctx.tree) if isinstance(stmt, ast.Try)
+               for block in (stmt.body, stmt.orelse) for n in block}  # availability checks
+    for stmt in ctx.tree.body:
+        if not isinstance(stmt, ast.Import | ast.ImportFrom) or id(stmt) in guarded:
+            continue
+        if isinstance(stmt, ast.ImportFrom) and stmt.module == "__future__":
+            continue
+        if isinstance(stmt, ast.ImportFrom) and ((stmt.level > 0 and stmt.module is None)
+                                                 or (stmt.module or "").split(".")[-1].startswith("_")):
+            continue  # `from _accel import *names*` / `from . import _sub`: re-exports or side-effect imports
+        text = "\n".join(ctx.lines[stmt.lineno - 1:stmt.end_lineno or stmt.lineno]).lower()
+        if "noqa" in text or "side effect" in text or "side-effect" in text:
+            continue
+        unused = []
+        for alias in stmt.names:
+            if alias.name == "*" or (alias.asname is not None and alias.asname == alias.name.split(".")[-1]
+                                     and alias.asname == alias.name):
+                continue  # `import x as x`: an explicit re-export
+            bound = alias.asname or alias.name.split(".")[0]
+            if bound not in used:
+                unused.append(alias.asname or alias.name)
+        if not unused:
+            continue
+        shown = ", ".join(f"`{n}`" for n in unused)
+        every = len(unused) == len(stmt.names)
+        yield ctx.finding(
+            spec, stmt, severity=Severity.LOW,
+            message=f"{shown} {'is' if len(unused) == 1 else 'are'} imported but never used in this file.",
+            suggestion=("Delete the import." if every else f"Remove {shown} from the import.")
+            + " If it is imported for its side effects or to re-export it, say so (`import x as x`, `__all__`, "
+              "or a `# noqa: F401` comment).",
+            confidence=0.85, evidence=ctx.snippet(stmt, 1))
+
+
+# --------------------------------------------------------------------------------------------- CS041
+
+#: Builtin calls whose result always has the given type.
+_RETURNS = {"len": "int", "sorted": "list", "str": "str", "repr": "str", "int": "int", "float": "float",
+            "list": "list", "isinstance": "bool", "issubclass": "bool", "callable": "bool", "bool": "bool",
+            "hasattr": "bool", "tuple": "tuple", "set": "set", "dict": "dict", "ascii": "str", "format": "str",
+            "chr": "str", "ord": "int", "hash": "int", "id": "int"}
+#: Wrappers that only copy an iterable into a new container, so an inner copy is wasted.
+_COPIES_ANYWAY = {"sorted", "set", "list", "tuple", "frozenset"}
+
+
+def _result_type(node: ast.expr) -> str | None:
+    """The builtin type ``node`` always evaluates to, when the syntax alone guarantees it."""
+    if isinstance(node, ast.JoinedStr):
+        return "str"
+    if isinstance(node, ast.Constant) and type(node.value) in {str, int, float, bool}:
+        return type(node.value).__name__
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        return "bool"
+    if isinstance(node, ast.Compare) and all(isinstance(op, ast.In | ast.NotIn | ast.Is | ast.IsNot)
+                                             for op in node.ops):
+        return "bool"  # `in` and `is` always give a bool; `==` / `<` may not (NumPy, SQLAlchemy)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _RETURNS:
+        return _RETURNS[node.func.id]
+    if isinstance(node, ast.ListComp | ast.List):
+        return "list"
+    return None
+
+
+@rule("CS041", "redundant-conversion", Dimension.SIMPLICITY,
+      "A builtin conversion applied to a value that already has that type (`int(len(x))`, `str(f\"…\")`, "
+      "`list(sorted(x))`, `bool(x in y)`), or an inner copy the outer call makes anyway (`sorted(list(x))`).",
+      rationale=("A conversion to the type a value already has does nothing but cost a call, and `list` / `tuple` "
+                 "around a fresh list copies it again. It also suggests the author was not sure what the inner "
+                 "expression returns."))
+def redundant_conversion(ctx: RuleContext, spec: RuleSpec):
+    shadowed: dict[str, bool] = {}
+
+    def builtin(name: str) -> bool:
+        if name not in shadowed:
+            shadowed[name] = _builtin_shadowed(ctx.tree, name)
+        return not shadowed[name]
+
+    for node in ast.walk(ctx.tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and len(node.args) == 1
+                and not node.keywords and not isinstance(node.args[0], ast.Starred)):
+            continue
+        outer, inner = node.func.id, node.args[0]
+        if outer not in {"int", "str", "float", "bool", "list", "tuple", "sorted", "set"}:
+            continue
+        inner_type = _result_type(inner)
+        inner_name = inner.func.id if isinstance(inner, ast.Call) and isinstance(inner.func, ast.Name) else None
+        if inner_name is not None and not builtin(inner_name):
+            continue
+        if outer in {"int", "str", "float", "bool"} and inner_type == outer and not isinstance(inner, ast.Constant):
+            # (`str('x')` / `float(1e309)` around a literal is left alone: tests use it to defeat constant folding)
+            replacement = ast.unparse(inner)
+            what = f"`{ast.unparse(inner)}` is already a{'n' if outer == 'int' else ''} `{outer}`"
+        elif outer == "list" and inner_type == "list" and inner_name == "sorted":
+            replacement = ast.unparse(inner)
+            what = "`sorted()` already returns a new list"
+        elif outer in _COPIES_ANYWAY and inner_name in {"list", "tuple"} and isinstance(inner, ast.Call) \
+                and len(inner.args) == 1 and not inner.keywords:
+            replacement = f"{outer}({ast.unparse(inner.args[0])})"
+            what = f"`{outer}()` accepts any iterable, so the inner `{inner_name}()` copy is thrown away"
+        else:
+            continue
+        if not builtin(outer):
+            continue
+        yield ctx.finding(
+            spec, node, severity=Severity.LOW,
+            message=f"`{ast.unparse(node)}`: {what}.",
+            suggestion=f"Write `{replacement}`.",
+            confidence=0.9)

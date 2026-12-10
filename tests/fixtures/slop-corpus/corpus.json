@@ -81,8 +81,10 @@
    "clean": "clean.py",
    "why": "os, sys, json, logging and half of typing are imported 'just in case'. Unused imports slow start-up, mislead readers about dependencies and hide the ones that matter.",
    "fix": "Import only what the module uses.",
-   "rules": [],
-   "detection": "planned",
+   "rules": [
+    "CS040"
+   ],
+   "detection": "rule",
    "signals": []
   },
   {
@@ -93,10 +95,12 @@
    "path": "python/redundant-conversion",
    "slop": "slop.py",
    "clean": "clean.py",
-   "why": "int(len(x)), list(sorted(x)), str(f'...') and bool(a > b): the inner expression already returns that type, so the call only costs a copy or a function call.",
+   "why": "int(len(x)), list(sorted(x)) and str(f'...'): the inner expression already returns that type, so the call only costs a function call or a copy. bool(count > 0) is just as redundant here, but it is left to review: for NumPy arrays or SQLAlchemy columns `>` does not return a bool.",
    "fix": "Drop the outer conversion.",
-   "rules": [],
-   "detection": "planned",
+   "rules": [
+    "CS041"
+   ],
+   "detection": "rule",
    "signals": []
   },
   {

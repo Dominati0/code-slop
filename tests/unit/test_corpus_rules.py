@@ -420,3 +420,72 @@ def test_cs039_reports_null_checks_before_free_and_delete(source, filename):
 ])
 def test_cs039_ignores_other_guards(source, filename):
     assert lines(source, filename, "CS039") == []
+
+
+# CS040 unused-import ---------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("import os\nimport sys\n\nprint(sys.argv)\n", [1]),
+    ("from typing import Any, Dict, List\n\ndef f(x: Dict[str, int]) -> int:\n    return len(x)\n", [1]),
+    ("import os.path\n\nx = 1\n", [1]),
+    ("from json import loads as parse\n\nx = 1\n", [1]),
+])
+def test_cs040_reports_unused_imports(source, expected):
+    assert lines(source, "mod.py", "CS040") == expected
+
+
+def test_cs040_names_only_the_unused_part_of_an_import():
+    (finding,) = [f for f in code("from typing import Any, Dict\n\nx: Dict = {}\n", "m.py").findings
+                  if f.rule_id == "CS040"]
+    assert "`Any`" in finding.message and "Dict" not in finding.message
+    assert finding.suggestion.startswith("Remove `Any`")
+
+
+@pytest.mark.parametrize(("source", "filename"), [
+    ("import os\n\nprint(os.sep)\n", "m.py"),
+    ("import os.path\n\nprint(os.path.sep)\n", "m.py"),
+    ("from typing import Optional\n\ndef f(x: 'Optional[int]'):\n    return x\n", "m.py"),  # string annotation
+    ("from .core import thing\n\n__all__ = ['thing']\n", "m.py"),
+    ("from .core import thing as thing\n", "m.py"),  # explicit re-export
+    ("import readline  # noqa: F401\n", "m.py"),
+    ("import readline  # imported for its side effects\n", "m.py"),
+    ("from __future__ import annotations\n", "m.py"),
+    ("try:\n    import ujson as json\nexcept ImportError:\n    import json\n", "m.py"),  # availability check
+    ("from _speedups import fast\n", "m.py"),  # accelerator re-export
+    ("from .core import thing\n", "__init__.py"),
+    ("from collections import OrderedDict\n", "pkg/compat.py"),
+    ("import os\n\ndef f():\n    return eval('os.sep')\n", "m.py"),
+    ("from typing import (\n    Any,  # noqa: F401\n)\n", "m.py"),
+])
+def test_cs040_ignores_used_or_deliberate_imports(source, filename):
+    assert lines(source, filename, "CS040") == []
+
+
+# CS041 redundant-conversion --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize(("source", "replacement"), [
+    ("def f(xs):\n    return int(len(xs))\n", "len(xs)"),
+    ("def f(n):\n    return str(f'{n} items')\n", "f'{n} items'"),
+    ("def f(xs):\n    return list(sorted(xs))\n", "sorted(xs)"),
+    ("def f(x, xs):\n    return bool(x in xs)\n", "x in xs"),
+    ("def f(x):\n    return bool(not x)\n", "not x"),
+    ("def f(xs):\n    return sorted(list(xs))\n", "sorted(xs)"),
+    ("def f(xs):\n    return set(tuple(xs))\n", "set(xs)"),
+    ("def f(x):\n    return bool(isinstance(x, int))\n", "isinstance(x, int)"),
+])
+def test_cs041_reports_conversions_to_the_same_type(source, replacement):
+    (finding,) = [f for f in code(source, "a.py").findings if f.rule_id == "CS041"]
+    assert finding.suggestion == f"Write `{replacement}`."
+
+
+@pytest.mark.parametrize("source", [
+    "def f(a, b):\n    return bool(a > b)\n",  # `>` may return a non-bool (NumPy arrays, SQLAlchemy columns)
+    "def f(x):\n    return str(x)\n",
+    "def f(xs):\n    return list(xs)\n",  # a copy may be the point
+    "def f(xs):\n    return len(list(xs))\n",  # a generator has no len()
+    "def f():\n    return str('literal'), float(1e309)\n",  # literals: defeat constant folding in tests
+    "def len(x):\n    return 3.5\n\ndef f(xs):\n    return int(len(xs))\n",  # shadowed builtin
+    "def f(xs):\n    return int(xs.count(1))\n",
+])
+def test_cs041_ignores_conversions_that_may_matter(source):
+    assert lines(source, "a.py", "CS041") == []
