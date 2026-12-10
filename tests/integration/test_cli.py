@@ -316,9 +316,13 @@ def test_show_code_points_at_syntax_error(cli):
     assert "▶ def f(:" in listing and "^ syntax error" in listing
 
 
-def test_show_code_with_explain_keeps_the_panels_and_json_is_unchanged(cli):
-    both = cli("analyze", SLOPPY, "--show-code", "--explain")
-    assert "Your code" in both.stdout and "Why it matters" in both.stdout
+def test_explain_includes_annotated_code_and_json_is_unchanged(cli):
+    for args in (("--explain",), ("--show-code", "--explain")):
+        both = cli("analyze", SLOPPY, *args)
+        assert "Your code" in both.stdout and "Why it matters" in both.stdout
+        listing = _listing(both.stdout)
+        assert "▶ " in listing and "fix: " in listing and "add: no findings" in listing
+    assert "Your code" not in cli("analyze", SLOPPY).stdout  # the plain report stays short
     plain = json.loads(cli("analyze", SLOPPY, "--format", "json").stdout)
     with_flag = json.loads(cli("analyze", SLOPPY, "--format", "json", "--show-code").stdout)
     assert plain == with_flag
