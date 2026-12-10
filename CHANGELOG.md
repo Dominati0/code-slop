@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- CLI `--show-code` (`-c`): an annotated listing of the analysed file in the terminal, with flagged lines marked by
+  severity, rule ID, message and suggested fix, and functions with no findings ticked. Long files hide clean
+  stretches unless `--full-code` is given.
 - `Dockerfile` and Render Blueprint (`render.yaml`) to deploy the web app and API as one free web service, with AI and benchmarks off and rate limiting on. CI builds the image and checks it serves the app.
 
 ## [0.2.0] - 2026-12-10
