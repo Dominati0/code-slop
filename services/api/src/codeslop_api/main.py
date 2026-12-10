@@ -6,14 +6,21 @@ lives only for the duration of that request.
 
 from __future__ import annotations
 
+import logging
+from typing import Any
+
+import codeslop_ai
 import codeslop_engine
+from codeslop_ai import AINotConfiguredError, Provider, ProviderError, RefusalError, create_provider
 from codeslop_engine import (
     AnalysisReport,
+    Comparison,
     EngineConfig,
     SourceTooLargeError,
     UnsupportedLanguageError,
     all_rules,
     analyze,
+    compare,
 )
 from codeslop_engine.complexity import BASE_ASSUMPTION, SPACE_ASSUMPTION
 from codeslop_engine.scoring import FORMULA, LIMITATIONS, SEVERITY_POINTS, WEIGHTS
@@ -23,14 +30,32 @@ from fastapi.responses import JSONResponse
 
 from . import __version__
 from .ratelimit import RateLimiter
-from .schemas import AnalyzeRequest, ErrorResponse, HealthResponse, MethodologyResponse, RuleInfo
+from .schemas import (
+    AIRequest,
+    AIStatus,
+    AnalyzeRequest,
+    CompareRequest,
+    ErrorResponse,
+    HealthResponse,
+    MethodologyResponse,
+    RuleInfo,
+)
 from .settings import Settings
 
+log = logging.getLogger("codeslop.api")
+AI_PATHS = {"/api/v1/explain", "/api/v1/optimize"}
+_ERRORS = {code: {"model": ErrorResponse} for code in (400, 413, 422, 429)}
+_AI_ERRORS = {**_ERRORS, **{code: {"model": ErrorResponse} for code in (502, 503)}}
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+
+def create_app(settings: Settings | None = None, provider: Provider | None = None) -> FastAPI:
+    """``provider`` overrides the one built from ``settings.ai`` (used by tests)."""
     settings = settings or Settings.from_env()
     limiter = RateLimiter(settings.rate_limit_per_minute)
+    ai_limiter = RateLimiter(settings.ai_rate_limit_per_minute)
     engine_config = EngineConfig(max_source_bytes=settings.max_source_bytes)
+    if provider is None and settings.ai.enabled:
+        provider = create_provider(settings.ai)  # misconfiguration fails at startup, not on first request
 
     app = FastAPI(
         title="Code Slop API",
@@ -52,6 +77,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if request.method == "POST":
             client = _client_ip(request, settings.trust_proxy_headers)
             retry_after = limiter.check(client)
+            if retry_after is None and request.url.path in AI_PATHS:
+                retry_after = ai_limiter.check(client)
             if retry_after is not None:
                 return JSONResponse(
                     {"detail": "Rate limit exceeded. Try again shortly."},
@@ -73,24 +100,75 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             api_version=__version__,
             engine_version=codeslop_engine.__version__,
             supported_languages=list(codeslop_engine.SUPPORTED_LANGUAGES),
+            ai=AIStatus(
+                enabled=provider is not None,
+                provider=provider.name if provider else None,
+                model=provider.model if provider else None,
+                destination=settings.ai.destination if provider else None,
+            ),
         )
 
     @v1.post(
         "/analyze",
         response_model=AnalysisReport,
-        responses={400: {"model": ErrorResponse}, 413: {"model": ErrorResponse}, 429: {"model": ErrorResponse}},
+        responses=_ERRORS,
         summary="Run static analysis on source code",
     )
     def analyze_source(body: AnalyzeRequest) -> JSONResponse:
         """Returns the engine report. A syntax error is a normal response with `parsed: false`."""
         language = body.language or ("python" if not body.filename else None)
+        return JSONResponse(_analyze(body.source, body.filename, language).to_dict())
+
+    def _analyze(source: str, filename: str | None, language: str | None = None) -> AnalysisReport:
         try:
-            report = analyze(body.source, filename=body.filename, language=language, config=engine_config)
+            return analyze(source, filename=filename, language=language, config=engine_config)
         except SourceTooLargeError as exc:
             raise HTTPException(status_code=413, detail=str(exc)) from None
         except UnsupportedLanguageError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
-        return JSONResponse(report.to_dict())
+
+    @v1.post("/compare", response_model=Comparison, responses=_ERRORS,
+             summary="Diff, re-analyse and statically validate a proposed replacement")
+    def compare_sources(body: CompareRequest) -> JSONResponse:
+        """No AI involved. The proposal is parsed and analysed, never executed."""
+        try:
+            result = compare(body.original, body.proposed, filename=body.filename, config=engine_config)
+        except SourceTooLargeError as exc:
+            raise HTTPException(status_code=413, detail=str(exc)) from None
+        return JSONResponse(result.to_dict())
+
+    def _ai_ready(body: AIRequest) -> tuple[Provider, AnalysisReport]:
+        if provider is None:
+            raise HTTPException(status_code=503, detail="AI features are not configured on this server. "
+                                "Static analysis and /compare work without them.")
+        if not body.third_party_consent:
+            raise HTTPException(status_code=400, detail="Set third_party_consent to true to confirm the code may "
+                                f"be sent to {settings.ai.destination or 'the AI provider'}.")
+        report = _analyze(body.source, body.filename, None if body.filename else "python")
+        if not report.parsed:
+            raise HTTPException(status_code=422, detail="The code has a syntax error. Fix it before asking the AI.")
+        return provider, report
+
+    def _run_ai(fn, *args: Any, **kwargs: Any) -> JSONResponse:
+        try:
+            return JSONResponse(fn(*args, **kwargs))
+        except RefusalError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except (ProviderError, AINotConfiguredError) as exc:
+            log.warning("AI provider error: %s", exc)
+            raise HTTPException(status_code=502, detail=str(exc)) from None
+
+    @v1.post("/explain", responses=_AI_ERRORS, summary="AI explanation grounded in the engine's findings")
+    def explain_source(body: AIRequest) -> JSONResponse:
+        """Sends the code and the engine report to the configured provider. Never changes the score."""
+        ai, report = _ai_ready(body)
+        return _run_ai(codeslop_ai.explain, body.source, report, ai)
+
+    @v1.post("/optimize", responses=_AI_ERRORS, summary="AI-proposed rewrite, checked by the engine")
+    def optimize_source(body: AIRequest) -> JSONResponse:
+        """Returns the proposal with an engine comparison. The code is never executed or saved."""
+        ai, report = _ai_ready(body)
+        return _run_ai(codeslop_ai.optimize, body.source, report, ai, filename=body.filename)
 
     @v1.get("/methodology", response_model=MethodologyResponse, summary="Scoring formula, weights and rules")
     def methodology() -> MethodologyResponse:

@@ -5,6 +5,7 @@ import { Link, usePathname } from "../lib/router";
 const NAV = [
   { href: "/analyze", label: "Analyzer" },
   { href: "/report", label: "Report" },
+  { href: "/lab", label: "Lab" },
   { href: "/docs", label: "Docs" },
 ];
 

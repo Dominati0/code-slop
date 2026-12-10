@@ -1,3 +1,4 @@
+import { AIExplanationPanel } from "../components/AIExplanation";
 import { MetricsPanel } from "../components/MetricsPanel";
 import { ScoreSummary } from "../components/ScoreSummary";
 import { useAnalysis } from "../lib/analysis";
@@ -8,7 +9,7 @@ import type { AnalysisReport, Finding, RuleInfo } from "../lib/types";
 import { useMethodology } from "../lib/useMethodology";
 
 export default function Report() {
-  const { report } = useAnalysis();
+  const { report, analyzedSource } = useAnalysis();
   const methodology = useMethodology();
   const rules = new Map<string, RuleInfo>(
     methodology.kind === "ok" ? methodology.data.rules.map((r) => [r.rule_id, r]) : [],
@@ -39,6 +40,9 @@ export default function Report() {
         <div className="flex gap-2 text-sm">
           <Link href="/analyze" className="border border-neutral-300 px-3 py-1.5 hover:border-black">
             ← Analyzer
+          </Link>
+          <Link href="/lab" className="border border-neutral-300 px-3 py-1.5 hover:border-black">
+            Optimization Lab
           </Link>
           <button type="button" onClick={() => downloadJson(report)} className="border border-black bg-black px-3 py-1.5 text-white hover:bg-neutral-800">
             Download JSON
@@ -81,6 +85,8 @@ export default function Report() {
             </div>
             <ComplexityReasoning report={report} />
           </section>
+
+          {analyzedSource !== null && <AIExplanationPanel report={report} source={analyzedSource} />}
 
           <section aria-labelledby="limits-heading" className="border-t border-neutral-200 pt-6">
             <h2 id="limits-heading" className="text-sm font-semibold">

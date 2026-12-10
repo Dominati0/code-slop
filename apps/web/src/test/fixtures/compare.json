@@ -1,0 +1,366 @@
+{
+ "original": {
+  "schema_version": "1",
+  "engine_version": "0.1.0.dev0",
+  "language": "python",
+  "filename": null,
+  "parsed": true,
+  "syntax_error": null,
+  "findings": [
+   {
+    "rule_id": "CS008",
+    "name": "list-membership-in-loop",
+    "severity": "medium",
+    "dimension": "efficiency",
+    "message": "`x not in seen` scans the list `seen` on every iteration (O(n) per lookup).",
+    "location": {
+     "line": 4,
+     "column": 12,
+     "end_line": 4,
+     "end_column": 25
+    },
+    "evidence": "`seen` is assigned a list in this scope; lookup is inside the loop on line 3",
+    "confidence": 0.8,
+    "suggestion": "If the elements are hashable, build `seen` as a set (or keep a set alongside it) for O(1) average lookups.",
+    "symbol": "dedupe"
+   }
+  ],
+  "metrics": {
+   "total_lines": 6,
+   "code_lines": 6,
+   "comment_lines": 0,
+   "blank_lines": 0,
+   "function_count": 1,
+   "class_count": 0,
+   "max_nesting_depth": 2,
+   "average_cyclomatic_complexity": 3.0,
+   "max_cyclomatic_complexity": 3,
+   "halstead_volume": 18.0,
+   "maintainability_index": 73.83,
+   "average_function_maintainability": 73.83,
+   "functions": [
+    {
+     "name": "dedupe",
+     "qualified_name": "dedupe",
+     "location": {
+      "line": 1,
+      "column": 1,
+      "end_line": 6,
+      "end_column": 16
+     },
+     "lines": 6,
+     "cyclomatic_complexity": 3,
+     "max_nesting_depth": 2,
+     "parameters": 1,
+     "maintainability_index": 73.83,
+     "time_complexity": {
+      "kind": "estimated",
+      "notation": "O(n^2)",
+      "reasons": [
+       "n is the size of the largest input; every input collection is assumed to have size n.",
+       "line 3: loop over `items` (\u00d7n).",
+       "line 4: `in seen` scans a sequence (O(n))."
+      ]
+     },
+     "space_complexity": {
+      "kind": "estimated",
+      "notation": "O(n)",
+      "reasons": [
+       "n is the size of the largest input; every input collection is assumed to have size n.",
+       "Auxiliary space only: the inputs themselves are not counted.",
+       "line 5: `.append()` inside a loop grows a collection."
+      ]
+     }
+    }
+   ]
+  },
+  "score": {
+   "overall": 97.28,
+   "dimensions": [
+    {
+     "dimension": "efficiency",
+     "score": 86.4,
+     "weight": 0.2,
+     "deductions": [
+      {
+       "dimension": "efficiency",
+       "points": 9.6,
+       "reason": "CS008 line 4: `x not in seen` scans the list `seen` on every iteration (O(n) per lookup).",
+       "source": "CS008",
+       "line": 4
+      },
+      {
+       "dimension": "efficiency",
+       "points": 4.0,
+       "reason": "`dedupe` is estimated at O(n^2) (static estimate, not measured)",
+       "source": "metric:time_complexity",
+       "line": null
+      }
+     ]
+    },
+    {
+     "dimension": "complexity",
+     "score": 100.0,
+     "weight": 0.15,
+     "deductions": []
+    },
+    {
+     "dimension": "redundancy",
+     "score": 100.0,
+     "weight": 0.15,
+     "deductions": []
+    },
+    {
+     "dimension": "readability",
+     "score": 100.0,
+     "weight": 0.15,
+     "deductions": []
+    },
+    {
+     "dimension": "maintainability",
+     "score": 100.0,
+     "weight": 0.15,
+     "deductions": []
+    },
+    {
+     "dimension": "simplicity",
+     "score": 100.0,
+     "weight": 0.1,
+     "deductions": []
+    },
+    {
+     "dimension": "reliability",
+     "score": 100.0,
+     "weight": 0.1,
+     "deductions": []
+    }
+   ],
+   "formula": "overall = \u03a3 weight[d] \u00d7 score[d]; score[d] = max(0, 100 \u2212 \u03a3 deductions[d]); finding deduction = severity_points \u00d7 confidence \u00f7 size_factor, size_factor = max(1, \u221a(code_lines \u00f7 100))",
+   "limitations": [
+    "Scores reflect only what the static rules and metrics can see; a high score is not proof of good design.",
+    "Rules are heuristics with stated confidence; some findings may be intentional in context.",
+    "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
+    "The maintainability index is an empirical formula calibrated on other codebases.",
+    "AI-style pattern assessment is never part of this score."
+   ]
+  }
+ },
+ "proposed": {
+  "schema_version": "1",
+  "engine_version": "0.1.0.dev0",
+  "language": "python",
+  "filename": null,
+  "parsed": true,
+  "syntax_error": null,
+  "findings": [],
+  "metrics": {
+   "total_lines": 8,
+   "code_lines": 8,
+   "comment_lines": 0,
+   "blank_lines": 0,
+   "function_count": 1,
+   "class_count": 0,
+   "max_nesting_depth": 2,
+   "average_cyclomatic_complexity": 3.0,
+   "max_cyclomatic_complexity": 3,
+   "halstead_volume": 33.6,
+   "maintainability_index": 69.21,
+   "average_function_maintainability": 69.21,
+   "functions": [
+    {
+     "name": "dedupe",
+     "qualified_name": "dedupe",
+     "location": {
+      "line": 1,
+      "column": 1,
+      "end_line": 8,
+      "end_column": 15
+     },
+     "lines": 8,
+     "cyclomatic_complexity": 3,
+     "max_nesting_depth": 2,
+     "parameters": 1,
+     "maintainability_index": 69.21,
+     "time_complexity": {
+      "kind": "estimated",
+      "notation": "O(n)",
+      "reasons": [
+       "n is the size of the largest input; every input collection is assumed to have size n.",
+       "line 4: loop over `items` (\u00d7n)."
+      ]
+     },
+     "space_complexity": {
+      "kind": "estimated",
+      "notation": "O(n)",
+      "reasons": [
+       "n is the size of the largest input; every input collection is assumed to have size n.",
+       "Auxiliary space only: the inputs themselves are not counted.",
+       "line 6: `.add()` inside a loop grows a collection.",
+       "line 7: `.append()` inside a loop grows a collection."
+      ]
+     }
+    }
+   ]
+  },
+  "score": {
+   "overall": 100.0,
+   "dimensions": [
+    {
+     "dimension": "efficiency",
+     "score": 100.0,
+     "weight": 0.2,
+     "deductions": []
+    },
+    {
+     "dimension": "complexity",
+     "score": 100.0,
+     "weight": 0.15,
+     "deductions": []
+    },
+    {
+     "dimension": "redundancy",
+     "score": 100.0,
+     "weight": 0.15,
+     "deductions": []
+    },
+    {
+     "dimension": "readability",
+     "score": 100.0,
+     "weight": 0.15,
+     "deductions": []
+    },
+    {
+     "dimension": "maintainability",
+     "score": 100.0,
+     "weight": 0.15,
+     "deductions": []
+    },
+    {
+     "dimension": "simplicity",
+     "score": 100.0,
+     "weight": 0.1,
+     "deductions": []
+    },
+    {
+     "dimension": "reliability",
+     "score": 100.0,
+     "weight": 0.1,
+     "deductions": []
+    }
+   ],
+   "formula": "overall = \u03a3 weight[d] \u00d7 score[d]; score[d] = max(0, 100 \u2212 \u03a3 deductions[d]); finding deduction = severity_points \u00d7 confidence \u00f7 size_factor, size_factor = max(1, \u221a(code_lines \u00f7 100))",
+   "limitations": [
+    "Scores reflect only what the static rules and metrics can see; a high score is not proof of good design.",
+    "Rules are heuristics with stated confidence; some findings may be intentional in context.",
+    "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
+    "The maintainability index is an empirical formula calibrated on other codebases.",
+    "AI-style pattern assessment is never part of this score."
+   ]
+  }
+ },
+ "validation": {
+  "status": "static_checks_passed",
+  "parses": true,
+  "interface_preserved": true,
+  "interface_changes": [],
+  "behavior_verified": false,
+  "notes": [
+   "Behaviour is not verified by static analysis. Review the change, run your tests, or benchmark it before relying on it."
+  ]
+ },
+ "diff": [
+  {
+   "kind": "equal",
+   "text": "def dedupe(items):",
+   "original_line": 1,
+   "proposed_line": 1
+  },
+  {
+   "kind": "removed",
+   "text": "    seen = []",
+   "original_line": 2,
+   "proposed_line": null
+  },
+  {
+   "kind": "added",
+   "text": "    seen = set()",
+   "original_line": null,
+   "proposed_line": 2
+  },
+  {
+   "kind": "added",
+   "text": "    out = []",
+   "original_line": null,
+   "proposed_line": 3
+  },
+  {
+   "kind": "equal",
+   "text": "    for x in items:",
+   "original_line": 3,
+   "proposed_line": 4
+  },
+  {
+   "kind": "equal",
+   "text": "        if x not in seen:",
+   "original_line": 4,
+   "proposed_line": 5
+  },
+  {
+   "kind": "removed",
+   "text": "            seen.append(x)",
+   "original_line": 5,
+   "proposed_line": null
+  },
+  {
+   "kind": "removed",
+   "text": "    return seen",
+   "original_line": 6,
+   "proposed_line": null
+  },
+  {
+   "kind": "added",
+   "text": "            seen.add(x)",
+   "original_line": null,
+   "proposed_line": 6
+  },
+  {
+   "kind": "added",
+   "text": "            out.append(x)",
+   "original_line": null,
+   "proposed_line": 7
+  },
+  {
+   "kind": "added",
+   "text": "    return out",
+   "original_line": null,
+   "proposed_line": 8
+  }
+ ],
+ "lines_added": 5,
+ "lines_removed": 3,
+ "score_delta": 2.72,
+ "dimension_deltas": {
+  "efficiency": 13.6,
+  "complexity": 0.0,
+  "redundancy": 0.0,
+  "readability": 0.0,
+  "maintainability": 0.0,
+  "simplicity": 0.0,
+  "reliability": 0.0
+ },
+ "findings_resolved": {
+  "CS008": 1
+ },
+ "findings_introduced": {},
+ "functions": [
+  {
+   "qualified_name": "dedupe",
+   "cyclomatic_before": 3,
+   "cyclomatic_after": 3,
+   "time_before": "O(n^2)",
+   "time_after": "O(n)",
+   "space_before": "O(n)",
+   "space_after": "O(n)"
+  }
+ ]
+}

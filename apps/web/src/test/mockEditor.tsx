@@ -6,15 +6,17 @@ export default function MockEditor({
   onChange,
   markedLines = [],
   reveal,
+  ariaLabel = "Source code",
 }: {
   value: string;
   onChange: (v: string) => void;
   markedLines?: number[];
   reveal?: Reveal | null;
+  ariaLabel?: string;
 }) {
   return (
     <div>
-      <textarea aria-label="Source code" value={value} onChange={(e) => onChange(e.target.value)} />
+      <textarea aria-label={ariaLabel} value={value} onChange={(e) => onChange(e.target.value)} />
       <output data-testid="marked-lines">{markedLines.join(",")}</output>
       <output data-testid="revealed-line">{reveal?.line ?? ""}</output>
     </div>

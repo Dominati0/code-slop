@@ -9,9 +9,9 @@ Code Slop combines deterministic static analysis, AI reasoning grounded in
 those findings, and measured benchmarks. Static analysis always works on its
 own, without an AI API key.
 
-**Status: early development (Phase 4 of 7).** The Python analysis engine, the
-CLI, the API and the web app work and are tested. AI explanations, optimization
-proposals and benchmarking are not built yet; see the roadmap.
+**Status: early development (Phase 5 of 7).** The Python analysis engine, the
+CLI, the API, the web app and the optional AI features work and are tested.
+Benchmarking is not built yet; see the roadmap.
 
 ## What it finds today (Python)
 
@@ -64,7 +64,18 @@ cd apps/web && npm install && npm run dev         # web app on http://localhost:
 The web app has a landing page with a live example analysis, an analyzer with a
 Monaco editor and results dashboard, a full report page with JSON export, and
 documentation rendered from the engine's own rule catalogue and scoring weights.
-Security and privacy details: [docs/security.md](docs/security.md).
+The Optimization Lab compares the current code with a proposed version
+(written by you or by the AI) and reports syntax, interface, score, finding and
+complexity changes. Security and privacy details: [docs/security.md](docs/security.md).
+
+### Optional AI
+
+Set a provider on the API to enable AI explanations and rewrite proposals:
+Claude (`CODESLOP_AI_PROVIDER=anthropic`, then `ant auth login` or set
+`ANTHROPIC_API_KEY`) or any OpenAI-compatible API, including local models
+through Ollama or LM Studio. The AI receives the engine's findings, its claims
+are checked against them, and proposals are validated by the engine. Code is
+sent to a provider only after the user agrees. See [docs/ai.md](docs/ai.md).
 
 ## Development
 
@@ -85,7 +96,7 @@ Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 | 2 | Python static analysis: parsing, complexity, redundancy, findings, scoring | done |
 | 3 | CLI: `codeslop analyze`, terminal reports, JSON output | done |
 | 4 | Web app: landing page, Monaco analyzer, dashboard, reports | done |
-| 5 | AI integration: provider adapter, explanations, optimization proposals | planned |
+| 5 | AI integration: provider adapter, explanations, optimization proposals | done |
 | 6 | Benchmarking: sandboxed runtime and memory comparison | planned |
 | 7 | Release v0.1.0 | planned |
 
@@ -93,8 +104,9 @@ Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 * Never fake results. Every number in a report is computed from your code.
 * Heuristics are labelled as heuristics, with confidence.
-* AI-style pattern detection, when it arrives, will be a separate, uncertain
-  assessment and never part of the quality score.
+* AI-style pattern detection is a separate, uncertain assessment of stylistic
+  signals, never a claim about authorship and never part of the quality score.
+* AI output is checked by the engine and labelled; static analysis never needs it.
 * Your code is never executed by the analyzer.
 
 ## License

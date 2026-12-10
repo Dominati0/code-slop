@@ -140,9 +140,14 @@ export default function Analyzer() {
               <>
                 <div className="flex items-start justify-between gap-4">
                   <ScoreSummary score={report.score} />
-                  <Link href="/report" className="shrink-0 border border-neutral-300 px-3 py-1.5 text-sm hover:border-black">
-                    Full report →
-                  </Link>
+                  <div className="flex shrink-0 flex-col items-end gap-2 text-sm">
+                    <Link href="/report" className="border border-neutral-300 px-3 py-1.5 hover:border-black">
+                      Full report →
+                    </Link>
+                    <Link href="/lab" className="text-neutral-600 underline underline-offset-4 hover:text-black">
+                      Optimize in Lab
+                    </Link>
+                  </div>
                 </div>
                 <section aria-labelledby="findings-heading">
                   <h2 id="findings-heading" className="mb-3 text-sm font-semibold">

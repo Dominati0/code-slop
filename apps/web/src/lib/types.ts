@@ -107,11 +107,19 @@ export interface AnalysisReport {
   score: QualityScore | null;
 }
 
+export interface AIStatus {
+  enabled: boolean;
+  provider: string | null;
+  model: string | null;
+  destination: string | null; // where code goes when an AI feature is used
+}
+
 export interface Health {
   status: string;
   api_version: string;
   engine_version: string;
   supported_languages: string[];
+  ai: AIStatus;
 }
 
 export interface RuleInfo {
@@ -129,4 +137,86 @@ export interface Methodology {
   limitations: string[];
   complexity_assumptions: string[];
   rules: RuleInfo[];
+}
+
+// Mirrors codeslop_engine.compare.Comparison.to_dict().
+export type ValidationStatus = "invalid_syntax" | "interface_changed" | "static_checks_passed";
+
+export interface Validation {
+  status: ValidationStatus;
+  parses: boolean;
+  interface_preserved: boolean;
+  interface_changes: string[];
+  behavior_verified: false;
+  notes: string[];
+}
+
+export interface DiffLine {
+  kind: "equal" | "removed" | "added";
+  text: string;
+  original_line: number | null;
+  proposed_line: number | null;
+}
+
+export interface FunctionDelta {
+  qualified_name: string;
+  cyclomatic_before: number | null;
+  cyclomatic_after: number | null;
+  time_before: string | null;
+  time_after: string | null;
+  space_before: string | null;
+  space_after: string | null;
+}
+
+export interface Comparison {
+  original: AnalysisReport;
+  proposed: AnalysisReport;
+  validation: Validation;
+  diff: DiffLine[];
+  lines_added: number;
+  lines_removed: number;
+  score_delta: number | null;
+  dimension_deltas: Partial<Record<Dimension, number>>;
+  findings_resolved: Record<string, number>;
+  findings_introduced: Record<string, number>;
+  functions: FunctionDelta[];
+}
+
+// Mirrors codeslop_ai.service.explain() / optimize().
+export interface AIExplanation {
+  provider: string;
+  model: string;
+  generated_by_ai: true;
+  summary: string;
+  summary_unverified_claims: string[];
+  findings: {
+    finding_id: number;
+    rule_id: string;
+    line: number;
+    explanation: string;
+    improved_snippet: string | null;
+    snippet_parses: boolean | null;
+    unverified_claims: string[];
+  }[];
+  overengineering: { line: number; observation: string; simpler_alternative: string; unverified_claims: string[] }[];
+  tradeoffs: { function: string; discussion: string; unverified_claims: string[] }[];
+  ai_style: {
+    assessment: "insufficient_evidence" | "few_signals" | "some_signals" | "many_signals";
+    signals: { line: number; signal: string }[];
+    reasoning: string;
+    disclaimer: string;
+  };
+  dropped_items: number;
+}
+
+export interface AIOptimization {
+  provider: string;
+  model: string;
+  generated_by_ai: true;
+  proposed_code: string;
+  summary: string;
+  changes: { description: string; finding_ids: number[] }[];
+  expected_effects: string;
+  unverified_claims: string[];
+  comparison: Comparison;
 }

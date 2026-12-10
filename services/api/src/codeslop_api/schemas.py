@@ -12,11 +12,19 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
+class AIStatus(BaseModel):
+    enabled: bool
+    provider: str | None = Field(description="anthropic, openai, or null when AI is off.")
+    model: str | None
+    destination: str | None = Field(description="Where code is sent when an AI feature is used.")
+
+
 class HealthResponse(BaseModel):
     status: str
     api_version: str
     engine_version: str
     supported_languages: list[str]
+    ai: AIStatus
 
 
 class AnalyzeRequest(BaseModel):
@@ -25,6 +33,22 @@ class AnalyzeRequest(BaseModel):
                                  "language detection.")
     language: Literal["python"] | None = Field(default=None, description="Defaults to detection from the filename, "
                                                "then Python.")
+
+
+class CompareRequest(BaseModel):
+    original: str = Field(description="The current code.")
+    proposed: str = Field(description="The candidate replacement, written by hand or by the AI.")
+    filename: str | None = Field(default=None, max_length=255)
+
+
+class AIRequest(BaseModel):
+    source: str = Field(description="Python source to send to the configured AI provider.")
+    filename: str | None = Field(default=None, max_length=255)
+    third_party_consent: bool = Field(
+        default=False,
+        description="Must be true: confirms the user agreed to send this code to the provider named in "
+        "/health's ai.destination.",
+    )
 
 
 class RuleInfo(BaseModel):
