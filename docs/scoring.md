@@ -1,0 +1,87 @@
+# Scoring methodology
+
+The quality score is deterministic. It is computed only from static findings
+and measured metrics, and every point deducted is recorded with the finding or
+metric that caused it (`score.dimensions[].deductions` in the JSON report).
+No LLM is involved, and the AI-style pattern assessment (a later phase) is
+never part of this score.
+
+## Formula
+
+```
+overall      = Σ weight[d] × score[d]
+score[d]     = max(0, 100 − Σ deductions[d])
+finding      = severity_points × confidence ÷ size_factor
+size_factor  = max(1, √(code_lines ÷ 100))
+```
+
+`size_factor` makes the score reflect issue *density*: a file with 400 lines of
+code needs about twice as many findings as a 100-line file to lose the same
+points. Files under 100 lines are not dampened.
+
+## Weights
+
+| Dimension | Weight | Fed by |
+|-----------|-------:|--------|
+| Efficiency | 0.20 | CS006, CS008, CS010; estimated time complexity ≥ O(n²) |
+| Complexity | 0.15 | CS005; average cyclomatic complexity |
+| Redundancy | 0.15 | CS001, CS002, CS003 |
+| Readability | 0.15 | CS004, CS009, CS015; lines over 100 characters |
+| Maintainability | 0.15 | average function maintainability index |
+| Simplicity | 0.10 | CS007, CS011, CS012, CS016 |
+| Reliability | 0.10 | CS013, CS014, CS017 |
+
+## Severity points
+
+| Severity | Points |
+|----------|-------:|
+| info | 2 |
+| low | 6 |
+| medium | 12 |
+| high | 20 |
+
+## Metric deductions
+
+| Metric | Deduction |
+|--------|-----------|
+| Average cyclomatic complexity above 5 | `(avg − 5) × 4`, at most 40, on complexity |
+| Average function maintainability index below 65 | `(65 − MI) × 1.5`, at most 60, on maintainability (file-level MI is used when there are no functions) |
+| Lines longer than 100 characters | `count ÷ size_factor`, at most 15, on readability |
+| Function estimated at O(n^k), k ≥ 2 | `4 × (k − 1) ÷ size_factor` per function, on efficiency |
+
+## Metrics: measured, estimated, unknown
+
+| Metric | Kind | How |
+|--------|------|-----|
+| Lines (total, code, comment, blank) | measured | Python tokenizer |
+| Function and class counts | measured | AST |
+| Cyclomatic complexity | measured | McCabe: 1 + `if`/`elif`, loops, `except`, boolean operators, comprehension clauses, ternaries, `match` cases |
+| Nesting depth | measured | Block statements; `elif` is a sibling, not a level |
+| Halstead volume | measured | AST operators and operands |
+| Maintainability index | estimated | `max(0, (171 − 5.2·ln V − 0.23·CC − 16.2·ln SLOC) × 100 ÷ 171)`, the Visual Studio / Radon variant without the comment term |
+| Time and space complexity | estimated **or** unknown | See below |
+
+### Complexity estimates
+
+The estimator returns `unknown` rather than guess. It gives up on:
+
+* `while` loops (no static bound on iterations);
+* recursion, including mutual recursion;
+* calls to functions it cannot see (imports, methods on unknown objects);
+* membership tests on values whose type (set/dict vs. list) is unknown;
+* loops over data derived from an outer loop variable (`for cell in row`),
+  where total work depends on the shape of the nested data.
+
+When it does estimate, it states its assumptions, always including:
+*n is the size of the largest input; every input collection is assumed to have
+size n*. Calls to functions in the same file are resolved. Space estimates
+count auxiliary allocations only, not the inputs.
+
+## Limitations
+
+* A high score means the rules found little to object to, not that the design is good.
+* Rules are heuristics; some findings are intentional in context.
+* Complexity deductions use estimates, and some quadratic algorithms are unavoidable.
+* The maintainability index is an empirical formula calibrated on other codebases.
+* Weights and severity points are a starting calibration and will be revised
+  against real-world code. Changes will be recorded in the changelog.

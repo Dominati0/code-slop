@@ -1,0 +1,18 @@
+[project]
+name = "codeslop-engine"
+dynamic = ["version"]
+description = "Code Slop shared analysis engine: parsing, static rules, metrics and quality scoring."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = []
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/codeslop_engine/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/codeslop_engine"]

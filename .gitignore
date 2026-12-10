@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Code Slop additions
+.venv/
+*.pyc
+node_modules/
+*.tsbuildinfo
+.env.*
+!.env.example
+.DS_Store
+!apps/web/src/lib/
