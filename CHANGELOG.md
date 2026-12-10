@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
+JavaScript, TypeScript, C and C++ join Python.
+
 ### Added
 - **JavaScript and TypeScript** static analysis (`.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts`, `.cts`):
   - Parsed with Tree-sitter through the optional extra `codeslop-engine[javascript]`; the core engine stays
@@ -85,5 +89,6 @@ First release. Python is the only supported language.
 - CS003 no longer reports an expression as duplicated when a name in it is changed in place between the two occurrences, for example by `hits.popleft()`.
 - CS008 no longer flags membership tests on a list that is rebuilt on every loop iteration, since such a list does not grow with the loop.
 
-[Unreleased]: https://github.com/Dominati0/code-slop/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Dominati0/code-slop/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Dominati0/code-slop/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Dominati0/code-slop/releases/tag/v0.1.0

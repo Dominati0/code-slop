@@ -1,6 +1,6 @@
 [project]
 name = "codeslop-api"
-version = "0.1.0"
+version = "0.2.0"
 description = "Code Slop HTTP API (FastAPI). Calls the shared engine; contains no analysis or AI logic."
 readme = "README.md"
 license = "MIT"
@@ -15,7 +15,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Quality Assurance",
 ]
-dependencies = ["codeslop-engine[javascript,cpp]>=0.1.0,<0.2", "codeslop-ai>=0.1.0,<0.2", "codeslop-bench>=0.1.0,<0.2", "fastapi>=0.115", "uvicorn[standard]>=0.30"]
+dependencies = ["codeslop-engine[javascript,cpp]>=0.2.0,<0.3", "codeslop-ai>=0.2.0,<0.3", "codeslop-bench>=0.2.0,<0.3", "fastapi>=0.115", "uvicorn[standard]>=0.30"]
 
 [project.urls]
 Homepage = "https://github.com/Dominati0/code-slop"

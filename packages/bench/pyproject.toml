@@ -1,6 +1,6 @@
 [project]
 name = "codeslop-bench"
-version = "0.1.0"
+version = "0.2.0"
 description = "Code Slop benchmarking: runs a function in a resource-limited, network-isolated subprocess and measures time, memory and output."
 readme = "README.md"
 license = "MIT"
