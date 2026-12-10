@@ -1,0 +1,23 @@
+# Render Blueprint: one free web service that serves the web app and the API.
+# Connect this repo at https://dashboard.render.com/blueprints and Render reads this file.
+services:
+  - type: web
+    name: code-slop
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      # Public deployment: no AI (no keys, no third-party processing) and no
+      # benchmarks (they run submitted code). Rate limiting stays on.
+      - key: CODESLOP_ENV
+        value: production
+      - key: CODESLOP_AI_PROVIDER
+        value: none
+      - key: CODESLOP_BENCHMARKS_ENABLED
+        value: "false"
+      - key: CODESLOP_RATE_LIMIT_PER_MINUTE
+        value: "120"  # shared by all visitors behind Render's proxy (see README)
+      - key: CODESLOP_MAX_SOURCE_BYTES
+        value: "200000"

@@ -126,6 +126,30 @@ runs submitted code. See [docs/benchmarking.md](docs/benchmarking.md).
 
 ## Deploy
 
+### One click, on Render (free plan)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Dominati0/code-slop)
+
+[render.yaml](render.yaml) describes one free web service built from the
+[Dockerfile](Dockerfile): the API serves the web app and `/api` from one HTTPS
+URL. The public setup keeps AI off (no keys, no code sent to a third party),
+keeps benchmarks off (they run submitted code), and keeps rate limiting on.
+Free services sleep after 15 minutes without traffic, so the first visit after
+that takes about a minute.
+
+The same image runs anywhere Docker does:
+
+```bash
+docker build -t codeslop .
+docker run -p 8000:8000 codeslop   # then open http://localhost:8000
+```
+
+Rate limits are per client IP as the app sees it. Behind Render's proxy that is
+the proxy's address, so the limit is shared by all visitors; that is the safe
+default, because `X-Forwarded-For` can be forged by clients.
+
+### Manual
+
 Build the web app once. The API then serves it and the `/api` routes from a
 single origin:
 

@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `Dockerfile` and Render Blueprint (`render.yaml`) to deploy the web app and API as one free web service, with AI and benchmarks off and rate limiting on. CI builds the image and checks it serves the app.
+
 ## [0.2.0] - 2026-12-10
 
 JavaScript, TypeScript, C and C++ join Python.
