@@ -20,6 +20,7 @@ codeslop analyze src/ -o report.json     # analyse a directory, also write JSON 
 cat main.py | codeslop analyze -         # read from stdin (Python by default)
 cat app.ts | codeslop analyze - -l typescript   # stdin in another language
 codeslop analyze web/src/                # JavaScript and TypeScript files too
+codeslop analyze native/                 # C and C++ files too
 codeslop rules                           # list every rule and the languages it covers
 codeslop --version
 ```
@@ -28,9 +29,10 @@ codeslop --version
 the rule matters, the suggested fix, the confidence, and exactly how many points
 it cost. AI-generated explanations are a separate, later feature.
 
-Directories are searched recursively for Python, JavaScript and TypeScript
-files (`.py`, `.pyi`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts`,
-`.cts`). `.venv`, `node_modules`, `__pycache__`, `build`, `dist`, `coverage`,
+Directories are searched recursively for Python, JavaScript, TypeScript, C and
+C++ files (`.py`, `.pyi`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts`,
+`.cts`, `.c`, `.h`, `.cpp`, `.cc`, `.cxx`, `.c++`, `.hpp`, `.hh`, `.hxx`, `.h++`,
+`.ipp`). `.venv`, `node_modules`, `__pycache__`, `build`, `dist`, `coverage`,
 `out`, `.next`, `.nuxt` and hidden directories are skipped, as are generated
 `*.min.js`, `*.bundle.js` and `*.d.ts` files (name a file explicitly to analyse
 it anyway). Files are detected by extension; `--language` applies to stdin only.
