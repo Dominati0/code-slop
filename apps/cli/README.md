@@ -38,6 +38,12 @@ finding also gets `^^^` under the exact columns, and the rest of a multi-line
 finding carries a `│` bar. Functions with no finding inside them get a green
 `✓ … no findings`. Files longer than 60 lines hide clean stretches (keeping two
 lines of context and every function header); `--full-code` shows every line.
+In C and C++ files, lines that follow a verified good practice (a `scanf`
+width that fits the buffer, `fgets(buf, sizeof buf, …)`, a checked `malloc` or
+`fopen`, const pointer parameters, a loop bounded by the array size) get a green
+`✓ GOOD GPxxx` note; the plain report lists them under "Done right" and
+`codeslop rules` lists the checks. They never change the score
+([docs/strengths.md](../../docs/strengths.md)).
 Everything comes from the engine's report, so the listing always agrees with
 `--format json`. A file with a syntax error shows the failing line instead.
 

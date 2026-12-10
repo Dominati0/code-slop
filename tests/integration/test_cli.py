@@ -334,3 +334,31 @@ def test_show_code_handles_tabs_and_empty_input(cli):
     assert "▶     if x == True:" in listing  # tab expanded, caret line aligned under the comparison
     assert "\n   │        ^^^^^^^^^" in listing
     assert "Your code" not in cli("analyze", "-", "-c", input="").stdout
+
+
+GOOD_C = """#include <stdio.h>
+int main(void) {
+    char name[50];
+    if (scanf("%49s", name) != 1) {
+        return 1;
+    }
+    return 0;
+}
+"""
+
+
+def test_show_code_marks_good_practices_with_a_tick(cli):
+    result = cli("analyze", "-", "-l", "c", "--show-code", input=GOOD_C)
+    assert result.exit_code == 0
+    listing = _listing(result.stdout)
+    assert '✓     if (scanf("%49s", name) != 1) {' in listing
+    assert "✓ GOOD GP001" in listing and "`name[50]`" in listing and "✓ GOOD GP003" in listing
+    explain = _listing(cli("analyze", "-", "-l", "c", "--explain", input=GOOD_C).stdout)
+    assert "✓ GOOD GP001" in explain
+
+
+def test_plain_report_lists_strengths_and_rules_lists_checks(cli):
+    plain = cli("analyze", "-", "-l", "c", input=GOOD_C).stdout
+    assert "Done right (2, not part of the score)" in plain and "GP001" in plain
+    rules = cli("rules").stdout
+    assert "Good practices recognised" in rules and "bounded-scanf" in rules

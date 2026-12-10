@@ -28,6 +28,7 @@ from codeslop_bench import (
 )
 from codeslop_bench.runner import NOTES as BENCH_NOTES
 from codeslop_engine import AnalysisReport, SourceTooLargeError, UnsupportedLanguageError, all_rules, analyze
+from codeslop_engine.strengths import all_checks
 from rich.console import Console
 
 from . import __version__
@@ -149,7 +150,7 @@ def analyze_command(
 @app.command("rules")
 def rules_command() -> None:
     """List every static analysis rule."""
-    render_rules(Console(), all_rules())
+    render_rules(Console(), all_rules(), all_checks())
 
 
 @app.command("bench")

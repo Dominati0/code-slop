@@ -136,6 +136,23 @@ class QualityScore:
 
 
 @dataclass(frozen=True)
+class Strength:
+    """A good practice the code verifiably follows, at a specific place (see docs/strengths.md).
+
+    Strengths are reported next to findings so a reader sees what is already right, but they never change
+    the quality score: the score only measures what is wrong, and a strength is not allowed to cancel a
+    finding out.
+    """
+
+    check_id: str  # GPxxx
+    name: str
+    message: str
+    location: Location
+    evidence: str
+    symbol: str | None = None  # enclosing function, if any
+
+
+@dataclass(frozen=True)
 class AnalysisReport:
     schema_version: str
     engine_version: str
@@ -146,6 +163,7 @@ class AnalysisReport:
     findings: list[Finding]
     metrics: FileMetrics | None
     score: QualityScore | None
+    strengths: list[Strength] = field(default_factory=list)  # never part of the score
 
     def to_dict(self) -> dict[str, Any]:
         return _jsonable(asdict(self))

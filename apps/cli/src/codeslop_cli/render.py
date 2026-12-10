@@ -6,7 +6,7 @@ from pathlib import Path
 
 from codeslop_engine import AnalysisReport, Finding, RuleSpec, get_rule, rule_languages
 from codeslop_engine.complexity import BASE_ASSUMPTION, SPACE_ASSUMPTION
-from codeslop_engine.models import ComplexityEstimate, ValueKind
+from codeslop_engine.models import ComplexityEstimate, Strength, ValueKind
 from codeslop_engine.scoring import finding_points
 from rich.console import Console, Group
 from rich.padding import Padding
@@ -49,6 +49,8 @@ def render_report(console: Console, report: AnalysisReport, *, explain: bool = F
     if source is not None:
         render_annotated_source(console, report, source, full=full_code)
     _render_findings(console, report, explain=explain, table=source is None)
+    if source is None:
+        _render_strengths(console, report)
 
 
 def _render_score(console: Console, report: AnalysisReport) -> None:
@@ -163,6 +165,22 @@ def _render_findings(console: Console, report: AnalysisReport, *, explain: bool,
         console.print(_explain_finding(f, get_rule(f.rule_id), points, report.language))
 
 
+def _render_strengths(console: Console, report: AnalysisReport) -> None:
+    """Good practices the engine verified. They are listed for the reader and never change the score."""
+    if not report.strengths:
+        return
+    console.print()
+    console.print(Text(f"Done right ({len(report.strengths)}, not part of the score)", style="bold green"))
+    table = Table(show_edge=False, pad_edge=False, show_header=True)
+    table.add_column("line", justify="right")
+    table.add_column("check")
+    table.add_column("what is good", overflow="fold")
+    for s in report.strengths:
+        table.add_row(str(s.location.line), Text(s.check_id, style="green"), Text(s.message))
+    console.print(table)
+    console.print(Text("Run with --show-code or --explain to see them in your code.", style="dim italic"))
+
+
 def _explain_finding(f: Finding, spec: RuleSpec | None, points: float, language: str = "python") -> Panel:
     title = Text.assemble((f" {f.severity.value.upper()} ", SEVERITY_STYLE[f.severity.value]),
                           f" {f.rule_id} {f.name} · line {f.location.line}")
@@ -209,7 +227,7 @@ def _short(language: str) -> str:
     return {"python": "py", "javascript": "js", "typescript": "ts", "cpp": "c++"}.get(language, language)
 
 
-def render_rules(console: Console, rules: list[RuleSpec]) -> None:
+def render_rules(console: Console, rules: list[RuleSpec], strengths: list | None = None) -> None:
     table = Table(show_edge=False, pad_edge=False)
     table.add_column("id")
     table.add_column("name")
@@ -220,6 +238,17 @@ def render_rules(console: Console, rules: list[RuleSpec]) -> None:
         languages = ", ".join(_short(lang) for lang in rule_languages(r.rule_id))
         table.add_row(r.rule_id, r.name, r.dimension.value, languages, Text(r.description))
     console.print(table)
+    if strengths:
+        console.print()
+        console.print(Text("Good practices recognised (shown with ✓, never part of the score)", style="bold"))
+        good = Table(show_edge=False, pad_edge=False)
+        good.add_column("id")
+        good.add_column("name")
+        good.add_column("languages")
+        good.add_column("description", overflow="fold")
+        for g in strengths:
+            good.add_row(g.check_id, g.name, ", ".join(_short(lang) for lang in g.languages), Text(g.description))
+        console.print(good)
 
 
 def _duration(ns: float) -> str:
@@ -378,19 +407,22 @@ def render_annotated_source(console: Console, report: AnalysisReport, source: st
         for n in range(first, last + 1):
             covering.setdefault(n, []).append(f.severity.value)
     clean = _clean_functions(report) if report.parsed else {}
+    good: dict[int, list[Strength]] = {}
+    for strength in report.strengths:
+        good.setdefault(min(max(strength.location.line, 1), total), []).append(strength)
 
     error_line = None
     if not report.parsed and report.syntax_error and report.syntax_error.line:
         error_line = min(max(report.syntax_error.line, 1), total)
 
-    anchors = set(starting) | ({error_line} if error_line else set())
+    anchors = set(starting) | set(good) | ({error_line} if error_line else set())
     visible = _visible_lines(total, anchors, set(clean), full)
 
     console.print()
     title = "Your code" + (" (clean stretches hidden)" if any(isinstance(v, tuple) for v in visible) else "")
     console.print(Text(title, style="bold"))
-    console.print(Text("  ▶ needs fixing   │ inside a flagged block   ✓ function with no findings",
-                       style="dim"))
+    console.print(Text("  ▶ needs fixing   │ inside a flagged block   ✓ done right (good practice, or a function "
+                       "with no findings)", style="dim"))
 
     width = len(str(total))
     grid = Table.grid(padding=(0, 1))
@@ -427,21 +459,21 @@ def render_annotated_source(console: Console, report: AnalysisReport, source: st
             sev = _worst([f.severity.value for f in here])
             number.stylize(f"bold {SEVERITY_STYLE[sev]}")
             grid.add_row(number, Text("▶", style=SEVERITY_STYLE[sev]), line_text)
+        elif n in good or (n in clean and n not in covering):
+            number.stylize("green")
+            grid.add_row(number, Text("✓", style="green"), line_text)
         elif n in covering:
             sev = _worst(covering[n])
             number.stylize("dim")
             grid.add_row(number, Text("│", style=SEVERITY_STYLE[sev]), line_text)
-        elif n in clean:
-            number.stylize("green")
-            grid.add_row(number, Text("✓", style="green"), line_text)
         else:
             number.stylize("dim")
             grid.add_row(number, "", line_text)
-        if not here:
+        if not here and n not in good:
             continue
         expanded = raw.expandtabs(TAB_SIZE)
         indent = len(expanded) - len(expanded.lstrip())
-        bar = SEVERITY_STYLE[_worst(covering[n])]
+        bar = SEVERITY_STYLE[_worst(covering[n])] if n in covering else ""
         for f in sorted(here, key=lambda f: (-_SEVERITY_ORDER.index(f.severity.value), f.location.column)):
             carets = _carets(raw, f)
             if carets is not None:
@@ -453,6 +485,9 @@ def render_annotated_source(console: Console, report: AnalysisReport, source: st
             note(Padding(Text.assemble((f"└ {f.severity.value.upper()} {f.rule_id}", style), f" {f.message}",
                                        (span, "dim")), (0, 0, 0, indent)), "│", bar)
             note(Padding(Text.assemble(("fix: ", "bold green"), f.suggestion), (0, 0, 0, indent + 2)), "│", bar)
+        for strength in good.get(n, []):
+            note(Padding(Text.assemble((f"✓ GOOD {strength.check_id}", "bold green"), f" {strength.message}"),
+                         (0, 0, 0, indent)), "│" if bar else "", bar)
     console.print(Padding(grid, (0, 0, 0, 1)))
     if any_hidden:
         console.print(Text("Some clean lines were hidden. Add --full-code to see every line.", style="dim italic"))

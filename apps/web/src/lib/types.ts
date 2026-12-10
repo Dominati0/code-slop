@@ -107,6 +107,17 @@ export interface AnalysisReport {
   findings: Finding[];
   metrics: FileMetrics | null;
   score: QualityScore | null;
+  /** Good practices the engine verified (C and C++ so far). Never part of the score. */
+  strengths?: Strength[];
+}
+
+export interface Strength {
+  check_id: string;
+  name: string;
+  message: string;
+  location: Location;
+  evidence: string;
+  symbol: string | null;
 }
 
 export interface AIStatus {

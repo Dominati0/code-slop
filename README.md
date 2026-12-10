@@ -25,6 +25,9 @@ arguments. See [docs/rules.md](docs/rules.md).
 Every finding has a rule ID, severity, location, evidence, a confidence score
 and a suggested fix. Every point deducted from the 0–100 quality score is
 traced to a finding or a metric. See [docs/scoring.md](docs/scoring.md).
+For C and C++ the report also lists what is already done right (a `scanf`
+width that fits its buffer, a checked `malloc`, …); these strengths are never
+scored. See [docs/strengths.md](docs/strengths.md).
 
 Time and space complexity are estimated only when static evidence supports it,
 and reported as `unknown` with a reason otherwise.

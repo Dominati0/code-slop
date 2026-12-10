@@ -7,6 +7,11 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Strengths: reports list good practices verified from the file (`strengths` in the JSON report), never
+  scored. First checks for C and C++: GP001 bounded `scanf` width that fits the buffer, GP002 `fgets` /
+  `snprintf` sized to the buffer, GP003 checked `scanf` / `malloc` / `fopen` results, GP004 const pointer and
+  const reference parameters, GP005 loops bounded by the array size. The CLI marks them with `✓` in
+  `--show-code` / `--explain`, lists them under "Done right" and in `codeslop rules`. See `docs/strengths.md`.
 - CLI `--show-code` (`-c`): an annotated listing of the analysed file in the terminal, with flagged lines marked by
   severity, rule ID, message and suggested fix, and functions with no findings ticked. Long files hide clean
   stretches unless `--full-code` is given. `--explain` includes the same listing before its per-finding panels.

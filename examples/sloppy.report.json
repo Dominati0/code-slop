@@ -714,5 +714,6 @@
       "The maintainability index is an empirical formula calibrated on other codebases.",
       "AI-style pattern assessment is never part of this score."
     ]
-  }
+  },
+  "strengths": []
 }
