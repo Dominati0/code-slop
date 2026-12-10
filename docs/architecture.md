@@ -2,7 +2,8 @@
 
 ```
 code-slop/
-├── packages/engine/        codeslop_engine: parsing, rules, metrics, scoring, compare (no dependencies)
+├── packages/engine/        codeslop_engine: parsing, rules, metrics, scoring, compare (no core dependencies;
+│                            js/ holds the JavaScript/TypeScript support, behind the optional Tree-sitter extra)
 ├── packages/ai/            codeslop_ai: optional AI providers, prompts, output validation
 ├── services/api/           codeslop_api: FastAPI service that calls the engine
 ├── apps/cli/               codeslop CLI (Typer + Rich) that imports the engine directly
@@ -31,11 +32,14 @@ code-slop/
 ## Engine pipeline
 
 1. **`parser`**: detects the language (extension, then shebang) and parses
-   Python with the standard-library `ast`. Syntax errors become a structured
+   Python with the standard-library `ast`, JavaScript and TypeScript with
+   Tree-sitter (`js/parser.py`). Syntax errors become a structured
    `SyntaxErrorInfo` in the report, not an exception.
-2. **`rules`**: each rule is a function registered with `@rule(...)` that
-   receives a `RuleContext` (tree, source lines, parent map, functions, config)
-   and yields `Finding`s.
+2. **`rules`**: each rule is defined once with `@rule(...)` (id, name,
+   dimension, rationale and its Python check, which receives a `RuleContext`).
+   Other languages register their own check for the same rule with
+   `@implements(rule_id, *languages)`; the JS/TS checks in `js/rules.py`
+   receive a `JsRuleContext`. `rules_for(language)` is what the analyzer runs.
 3. **`metrics`** and **`complexity`**: size, McCabe complexity, nesting,
    Halstead volume, maintainability index and conservative Big-O estimates.
 4. **`scoring`**: turns findings and metrics into seven dimension scores and a
@@ -59,10 +63,20 @@ reason whenever static evidence is insufficient, and every metric is labelled
 measured, estimated or unknown.
 
 **ADR-4: Python first, via `ast`.** Python's own parser is exact and free.
-Tree-sitter will be added behind the same `parse()` interface when a second
-language lands, so rules can be written per language without touching
-interfaces. Unsupported languages raise `UnsupportedLanguageError` instead of
-returning a partial analysis.
+Unsupported languages raise `UnsupportedLanguageError` instead of returning a
+partial analysis.
+
+**ADR-9: JavaScript and TypeScript via Tree-sitter, as an optional extra.**
+Tree-sitter sits behind the same `parse()` interface, so the CLI, API and web
+app only pass a language name. To keep ADR-1 for the core, the grammars are
+the `codeslop-engine[javascript]` extra (the CLI and API depend on it); without
+it, JS/TS are simply not in `SUPPORTED_LANGUAGES`. A rule keeps one id, name
+and rationale across languages, and each language implements only the rules
+whose premise holds for it. Tree-sitter recovers from errors, but the engine
+treats any ERROR or MISSING node as a syntax error rather than analysing a
+guessed tree. Big-O estimation (`js/complexity.py`) follows the Python
+estimator's contract and order representation, modelling JavaScript's
+built-in costs; anything it cannot read is `unknown` with a reason.
 
 **ADR-5: uv workspace for Python, npm for the web app.** The engine, API and
 CLI are workspace members with a single lockfile.
@@ -76,7 +90,8 @@ engine. Its JSON output for one file is exactly `AnalysisReport.to_dict()`.
 renders the API's report JSON and the `/methodology` endpoint (rules, weights,
 limitations), so the docs page cannot drift from the engine. Routing is a
 40-line history-API router; Monaco is bundled locally and lazy-loaded only on
-the analyzer page, with only the Python grammar registered. Web test fixtures are
+the analyzer page, with only the Python, JavaScript and TypeScript grammars
+registered (syntax colouring only, no TypeScript language service). Web test fixtures are
 real API responses regenerated with `npm run fixtures`.
 
 **ADR-6: Untrusted code is never executed by the engine or the API.** Static

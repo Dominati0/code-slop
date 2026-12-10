@@ -1,7 +1,8 @@
 """Code Slop analysis engine.
 
-The engine has no runtime dependencies and knows nothing about the CLI, the API
-or the web app. Every interface calls :func:`analyze` and serialises the result
+The core engine has no runtime dependencies (JavaScript / TypeScript support needs
+the optional ``javascript`` extra) and knows nothing about the CLI, the API or the
+web app. Every interface calls :func:`analyze` and serialises the result
 with :meth:`AnalysisReport.to_dict`.
 """
 
@@ -12,7 +13,7 @@ from .compare import Comparison, ValidationStatus, compare
 from .config import EngineConfig
 from .models import AnalysisReport, Finding, Severity
 from .parser import SUPPORTED_LANGUAGES, UnsupportedLanguageError, detect_language
-from .rules import RuleSpec, all_rules, get_rule
+from .rules import RuleSpec, all_rules, get_rule, rule_languages
 
 __all__ = [
     "SUPPORTED_LANGUAGES",
@@ -31,4 +32,5 @@ __all__ = [
     "compare",
     "detect_language",
     "get_rule",
+    "rule_languages",
 ]

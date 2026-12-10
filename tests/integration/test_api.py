@@ -17,7 +17,7 @@ def test_health_reports_engine_version(client):
     body = client.get("/api/v1/health").json()
     assert body["status"] == "ok"
     assert body["engine_version"] == codeslop_engine.__version__
-    assert body["supported_languages"] == ["python"]
+    assert body["supported_languages"] == ["python", "javascript", "typescript"]
 
 
 def test_analyze_returns_exactly_the_engine_report(client, fixture_source):

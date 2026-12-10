@@ -121,6 +121,50 @@ def test_rules_command_lists_catalogue(cli):
     result = cli("rules")
     assert result.exit_code == 0
     assert "CS001" in result.stdout and "CS017" in result.stdout
+    assert "py, js, ts" in result.stdout
+
+
+# --- JavaScript / TypeScript -------------------------------------------------------------------
+
+JS_SLOPPY = FIXTURES.parent / "javascript" / "sloppy.js"
+
+
+def test_js_file_json_matches_engine_exactly(cli):
+    result = cli("analyze", JS_SLOPPY, "-f", "json")
+    assert result.exit_code == 0
+    assert json.loads(result.stdout) == analyze(JS_SLOPPY.read_text(), filename=str(JS_SLOPPY)).to_dict()
+
+
+def test_js_text_report_keeps_brackets_in_messages(cli):
+    result = cli("analyze", JS_SLOPPY)
+    assert result.exit_code == 0
+    assert "`prices[i]`" in result.stdout  # Rich must not eat `[i]` as markup
+
+
+def test_js_explain_shows_complexity_reasoning(cli):
+    result = cli("analyze", JS_SLOPPY, "--explain")
+    assert result.exit_code == 0
+    assert "O(n^2) (est.)" in result.stdout
+    assert "scans an array (O(n))" in result.stdout
+
+
+def test_stdin_with_language(cli):
+    result = cli("analyze", "-", "-l", "typescript", "-f", "json", input="const x: number = 1;\n")
+    data = json.loads(result.stdout)
+    assert data["language"] == "typescript" and data["parsed"] is True
+
+
+def test_language_option_is_for_stdin_only(cli):
+    result = cli("analyze", JS_SLOPPY, "-l", "javascript")
+    assert result.exit_code == 2
+    assert "stdin" in result.stderr
+
+
+def test_js_syntax_error_exits_3(cli, tmp_path):
+    bad = tmp_path / "bad.ts"
+    bad.write_text("function f( {\n")
+    result = cli("analyze", bad)
+    assert result.exit_code == 3
 
 
 # --- codeslop bench ----------------------------------------------------------------------------

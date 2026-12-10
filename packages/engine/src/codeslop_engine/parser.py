@@ -1,8 +1,9 @@
 """Language detection and parsing.
 
-Python is parsed with the standard-library ``ast`` module. Other languages
-will be parsed with Tree-sitter in a later phase; until then they are reported
-as unsupported rather than half-analysed.
+Python is parsed with the standard-library ``ast`` module. JavaScript and
+TypeScript are parsed with Tree-sitter when the optional ``javascript`` extra is
+installed. Every other language is reported as unsupported rather than
+half-analysed.
 """
 
 from __future__ import annotations
@@ -10,17 +11,24 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 from pathlib import PurePath
+from typing import Any
 
+from .js import parser as js_parser
 from .models import SyntaxErrorInfo
 
-SUPPORTED_LANGUAGES = ("python",)
+#: Languages this installation can analyse. JavaScript and TypeScript need the optional Tree-sitter extra.
+SUPPORTED_LANGUAGES: tuple[str, ...] = ("python", *(js_parser.JS_LANGUAGES if js_parser.available() else ()))
 
 _EXTENSIONS = {
     ".py": "python",
     ".pyi": "python",
     ".js": "javascript",
     ".mjs": "javascript",
+    ".cjs": "javascript",
+    ".jsx": "javascript",
     ".ts": "typescript",
+    ".mts": "typescript",
+    ".cts": "typescript",
     ".tsx": "typescript",
     ".c": "c",
     ".h": "c",
@@ -47,6 +55,8 @@ def detect_language(filename: str | None = None, source: str | None = None) -> s
         first = source.lstrip().splitlines()[0] if source.strip() else ""
         if first.startswith("#!") and "python" in first:
             return "python"
+        if first.startswith("#!") and ("node" in first or "deno" in first or "bun" in first):
+            return "javascript"
     return "unknown"
 
 
@@ -54,7 +64,7 @@ def detect_language(filename: str | None = None, source: str | None = None) -> s
 class ParseResult:
     language: str
     source: str
-    tree: ast.Module | None
+    tree: ast.Module | Any | None  # ast.Module for Python, a tree_sitter.Tree for JavaScript / TypeScript
     error: SyntaxErrorInfo | None
 
     @property
@@ -62,11 +72,15 @@ class ParseResult:
         return self.tree is not None
 
 
-def parse(source: str, language: str) -> ParseResult:
+def parse(source: str, language: str, filename: str | None = None) -> ParseResult:
     if language not in SUPPORTED_LANGUAGES:
+        hint = f" {js_parser.INSTALL_HINT}" if language in js_parser.JS_LANGUAGES else ""
         raise UnsupportedLanguageError(
-            f"Language '{language}' is not supported yet. Supported: {', '.join(SUPPORTED_LANGUAGES)}."
+            f"Language '{language}' is not supported yet. Supported: {', '.join(SUPPORTED_LANGUAGES)}.{hint}"
         )
+    if language in js_parser.JS_LANGUAGES:
+        tree, error = js_parser.parse_js(source, language, filename)
+        return ParseResult(language=language, source=source, tree=tree, error=error)
     try:
         tree = ast.parse(source, type_comments=False)
     except SyntaxError as exc:

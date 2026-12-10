@@ -3,7 +3,9 @@
  "api_version": "0.1.0",
  "engine_version": "0.1.0",
  "supported_languages": [
-  "python"
+  "python",
+  "javascript",
+  "typescript"
  ],
  "ai": {
   "enabled": false,

@@ -98,7 +98,8 @@ export default function Lab() {
     }
   };
 
-  const canCompare = original.trim() !== "" && proposed.trim() !== "" && busy === null;
+  const python = analysis.language === "python";
+  const canCompare = python && original.trim() !== "" && proposed.trim() !== "" && busy === null;
   const canAccept = comparison !== null && !stale && comparison.validation.parses;
 
   return (
@@ -117,6 +118,13 @@ export default function Lab() {
           </button>
         )}
       </header>
+
+      {analysis.language !== "python" && (
+        <p className="mt-4 border border-neutral-300 px-3 py-2 text-sm text-neutral-700" role="note">
+          The Optimization Lab supports Python only for now. Your analyzer session is set to {analysis.language}, so
+          comparison and AI proposals are turned off. Switch the analyzer back to Python to use them.
+        </p>
+      )}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <EditorPane label="Original code" value={original} onChange={(v) => update({ original: v })} />
@@ -138,7 +146,7 @@ export default function Lab() {
               <button
                 type="button"
                 onClick={askAI}
-                disabled={original.trim() === "" || busy !== null}
+                disabled={!python || original.trim() === "" || busy !== null}
                 className="border border-black px-4 py-1.5 text-sm hover:bg-neutral-100 disabled:cursor-not-allowed disabled:border-neutral-300 disabled:text-neutral-400"
               >
                 {busy === "ai" ? `Waiting for ${status.model}…` : "Ask AI for a proposal"}

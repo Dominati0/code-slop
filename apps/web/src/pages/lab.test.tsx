@@ -22,6 +22,18 @@ const posted = (fetchMock: ReturnType<typeof stubApi>, path: string) =>
   fetchMock.mock.calls.filter((c) => String(c[0]).endsWith(path)).map((c) => JSON.parse(String(c[1]!.body)));
 
 describe("optimization lab", () => {
+  it("is turned off with a note when the analyzer session is not Python", async () => {
+    stubApi();
+    sessionStorage.setItem(
+      "codeslop.session.v1",
+      JSON.stringify({ source: "let x = 1;\n", filename: "a.js", language: "javascript", report: null }),
+    );
+    renderAt("/lab");
+    expect((await screen.findByRole("note")).textContent).toMatch(/Python only for now/);
+    fireEvent.change(await screen.findByLabelText("Proposed code"), { target: { value: "let x = 2;\n" } });
+    expect((screen.getByRole("button", { name: "Compare" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("compares a hand-written proposal without AI", async () => {
     const fetchMock = stubApi();
     seedSession(DEDUPE.original);

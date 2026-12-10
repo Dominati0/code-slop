@@ -1,8 +1,18 @@
 # codeslop-engine
 
-The shared Code Slop analysis engine. It parses Python source, runs the static
-rules, computes metrics and produces a transparent quality score. It has no
-runtime dependencies and no knowledge of the CLI, API or web app.
+The shared Code Slop analysis engine. It parses Python, JavaScript and
+TypeScript source, runs the static rules, computes metrics and produces a
+transparent quality score. It has no knowledge of the CLI, API or web app.
+
+The core (Python analysis) has no runtime dependencies. JavaScript and
+TypeScript need the optional Tree-sitter extra:
+
+```bash
+pip install "codeslop-engine[javascript]"
+```
+
+Without it, `SUPPORTED_LANGUAGES` is `("python",)` and analysing a `.js`/`.ts`
+file raises `UnsupportedLanguageError` with that install hint.
 
 ```python
 from codeslop_engine import analyze

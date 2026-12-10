@@ -6,7 +6,10 @@ from pathlib import Path
 
 from codeslop_engine import SUPPORTED_LANGUAGES, detect_language
 
-SKIP_DIRS = {".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__", "build", "dist", ".tox"}
+SKIP_DIRS = {".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__", "build", "dist", ".tox",
+             "coverage", ".next", ".nuxt", "out"}
+#: Generated or declaration-only files skipped when walking a directory (still analysed when named explicitly).
+SKIP_SUFFIXES = (".min.js", ".d.ts", ".d.mts", ".d.cts", ".bundle.js")
 
 
 class InputError(Exception):
@@ -38,6 +41,8 @@ def _walk(root: Path) -> list[Path]:
     for path in sorted(root.rglob("*")):
         relative = path.relative_to(root).parts
         if any(part in SKIP_DIRS or part.startswith(".") for part in relative[:-1]):
+            continue
+        if path.name.endswith(SKIP_SUFFIXES):
             continue
         if path.is_file() and detect_language(path.name) in SUPPORTED_LANGUAGES:
             found.append(path)

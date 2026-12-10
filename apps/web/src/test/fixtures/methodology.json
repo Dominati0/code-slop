@@ -32,119 +32,194 @@
    "name": "unused-variable",
    "dimension": "redundancy",
    "description": "A local variable is assigned but its value is never read.",
-   "rationale": "Dead assignments make readers wonder what the value was for, and often point to a forgotten step or a leftover from refactoring."
+   "rationale": "Dead assignments make readers wonder what the value was for, and often point to a forgotten step or a leftover from refactoring.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript"
+   ]
   },
   {
    "rule_id": "CS002",
    "name": "unreachable-code",
    "dimension": "redundancy",
    "description": "Statements that follow a return, raise, break or continue in the same block can never run.",
-   "rationale": "Code that can never run still has to be read and maintained, and it usually signals a logic mistake."
+   "rationale": "Code that can never run still has to be read and maintained, and it usually signals a logic mistake.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript"
+   ]
   },
   {
    "rule_id": "CS003",
    "name": "duplicate-expression",
    "dimension": "redundancy",
    "description": "The same non-trivial expression is computed more than once on values that do not change in between.",
-   "rationale": "Recomputing the same value wastes work and creates two places that must be kept in sync when the formula changes."
+   "rationale": "Recomputing the same value wastes work and creates two places that must be kept in sync when the formula changes.",
+   "languages": [
+    "python"
+   ]
   },
   {
    "rule_id": "CS004",
    "name": "excessive-nesting",
    "dimension": "readability",
    "description": "Blocks are nested deeper than the configured limit, which makes control flow hard to follow.",
-   "rationale": "Each nesting level adds a condition the reader must hold in mind; deep nesting is strongly linked to defects."
+   "rationale": "Each nesting level adds a condition the reader must hold in mind; deep nesting is strongly linked to defects.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript"
+   ]
   },
   {
    "rule_id": "CS005",
    "name": "high-cyclomatic-complexity",
    "dimension": "complexity",
    "description": "A function has more independent paths than the configured limit.",
-   "rationale": "Every independent path needs its own test; high complexity makes a function hard to test, review and change safely."
+   "rationale": "Every independent path needs its own test; high complexity makes a function hard to test, review and change safely.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript"
+   ]
   },
   {
    "rule_id": "CS006",
    "name": "loop-invariant-computation",
    "dimension": "efficiency",
    "description": "A linear-time call whose inputs do not change inside the loop is recomputed on every iteration.",
-   "rationale": "Recomputing a linear-time result on every iteration turns an O(n) loop into O(n\u00b2) work for no benefit."
+   "rationale": "Recomputing a linear-time result on every iteration turns an O(n) loop into O(n\u00b2) work for no benefit.",
+   "languages": [
+    "python"
+   ]
   },
   {
    "rule_id": "CS007",
    "name": "single-method-class",
    "dimension": "simplicity",
    "description": "A class holds only `__init__` and one public method, so it behaves like a function with extra steps.",
-   "rationale": "A class used as a one-shot function adds a constructor, state and indirection without adding behaviour."
+   "rationale": "A class used as a one-shot function adds a constructor, state and indirection without adding behaviour.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript"
+   ]
   },
   {
    "rule_id": "CS008",
    "name": "list-membership-in-loop",
    "dimension": "efficiency",
    "description": "A membership test against a list runs inside a loop, making the loop quadratic.",
-   "rationale": "Each `in` on a list scans it from the start, so a loop doing lookups becomes quadratic; sets answer in O(1) on average."
+   "rationale": "Each `in` on a list scans it from the start, so a loop doing lookups becomes quadratic; sets answer in O(1) on average.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript"
+   ]
   },
   {
    "rule_id": "CS009",
    "name": "range-len-indexing",
    "dimension": "readability",
    "description": "`for i in range(len(x))` followed by `x[i]` is a manual version of `enumerate`.",
-   "rationale": "Indexing by position hides the intent and invites off-by-one errors; `enumerate` says exactly what is meant."
+   "rationale": "Indexing by position hides the intent and invites off-by-one errors; `enumerate` says exactly what is meant.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript"
+   ]
   },
   {
    "rule_id": "CS010",
    "name": "string-concatenation-in-loop",
    "dimension": "efficiency",
    "description": "A string is built with `+=` inside a loop.",
-   "rationale": "Strings are immutable, so `+=` may copy the whole string each time; `''.join` builds it once."
+   "rationale": "Strings are immutable, so `+=` may copy the whole string each time; `''.join` builds it once.",
+   "languages": [
+    "python"
+   ]
   },
   {
    "rule_id": "CS011",
    "name": "trivial-wrapper",
    "dimension": "simplicity",
    "description": "A function only forwards its parameters, unchanged, to another call.",
-   "rationale": "A wrapper that adds nothing is one more name to learn and one more hop when reading the code."
+   "rationale": "A wrapper that adds nothing is one more name to learn and one more hop when reading the code.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript"
+   ]
   },
   {
    "rule_id": "CS012",
    "name": "redundant-boolean",
    "dimension": "simplicity",
    "description": "Boolean logic is spelled out longhand: `if c: return True else: return False`, or `x == True`.",
-   "rationale": "Spelling out boolean logic longhand adds lines and branches that hide a one-expression answer."
+   "rationale": "Spelling out boolean logic longhand adds lines and branches that hide a one-expression answer.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript"
+   ]
   },
   {
    "rule_id": "CS013",
    "name": "bare-except",
    "dimension": "reliability",
    "description": "`except:` catches everything, including KeyboardInterrupt and SystemExit.",
-   "rationale": "A bare `except:` also catches Ctrl+C and interpreter shutdown, and hides the real error."
+   "rationale": "A bare `except:` also catches Ctrl+C and interpreter shutdown, and hides the real error.",
+   "languages": [
+    "python"
+   ]
   },
   {
    "rule_id": "CS014",
    "name": "mutable-default-argument",
    "dimension": "reliability",
    "description": "A mutable default value is created once and shared across calls.",
-   "rationale": "Default values are evaluated once, so a mutable default keeps changes from one call to the next."
+   "rationale": "Default values are evaluated once, so a mutable default keeps changes from one call to the next.",
+   "languages": [
+    "python"
+   ]
   },
   {
    "rule_id": "CS015",
    "name": "long-function",
    "dimension": "readability",
    "description": "A function is longer than the configured number of lines.",
-   "rationale": "Long functions usually do several jobs; they are harder to name, test and reuse."
+   "rationale": "Long functions usually do several jobs; they are harder to name, test and reuse.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript"
+   ]
   },
   {
    "rule_id": "CS016",
    "name": "too-many-parameters",
    "dimension": "simplicity",
    "description": "A function takes more parameters than the configured limit.",
-   "rationale": "Many parameters make calls error-prone and often mean the function has more than one responsibility."
+   "rationale": "Many parameters make calls error-prone and often mean the function has more than one responsibility.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript"
+   ]
   },
   {
    "rule_id": "CS017",
    "name": "silenced-exception",
    "dimension": "reliability",
    "description": "An exception handler does nothing, so failures disappear without a trace.",
-   "rationale": "Swallowing an exception silently turns a visible failure into wrong behaviour later, far from the cause."
+   "rationale": "Swallowing an exception silently turns a visible failure into wrong behaviour later, far from the cause.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript"
+   ]
   }
  ]
 }

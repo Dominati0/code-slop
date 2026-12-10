@@ -124,3 +124,14 @@ def test_ai_rate_limit_is_separate():
 def test_openapi_lists_new_endpoints():
     paths = make().get("/api/openapi.json").json()["paths"]
     assert {"/api/v1/compare", "/api/v1/explain", "/api/v1/optimize"} <= set(paths)
+
+
+def test_ai_and_compare_are_python_only_for_now():
+    provider = FakeProvider(EXPLAIN)
+    client = make(provider)
+    js = {"source": "export const f = (x) => x;\n", "filename": "f.js", "third_party_consent": True}
+    response = client.post("/api/v1/explain", json=js)
+    assert response.status_code == 400 and "Python only" in response.json()["detail"]
+    assert provider.calls == 0
+    response = client.post("/api/v1/compare", json={"original": "a;", "proposed": "b;", "filename": "f.ts"})
+    assert response.status_code == 400 and "Python only" in response.json()["detail"]

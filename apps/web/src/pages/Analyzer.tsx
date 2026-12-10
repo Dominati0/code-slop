@@ -5,17 +5,22 @@ import { MetricsPanel } from "../components/MetricsPanel";
 import { ScoreSummary } from "../components/ScoreSummary";
 import { ErrorMessage, Loading } from "../components/StatusMessage";
 import { useAnalysis } from "../lib/analysis";
-import { EXAMPLE_FILENAME, EXAMPLE_SOURCE } from "../lib/example";
+import { EXAMPLES } from "../lib/example";
+import { LANGUAGES, languageFromFilename, languageInfo, PLANNED_LANGUAGES, UPLOAD_EXTENSIONS } from "../lib/languages";
 import { Link } from "../lib/router";
-import type { Finding } from "../lib/types";
+import type { Finding, Language } from "../lib/types";
+import { useHealth } from "../lib/useHealth";
 
 const CodeEditor = lazy(() => import("../components/CodeEditor"));
 
 export const MAX_UPLOAD_BYTES = 200_000; // matches the API's default CODESLOP_MAX_SOURCE_BYTES
-const PLANNED_LANGUAGES = ["JavaScript", "TypeScript", "C", "C++"];
 
 export default function Analyzer() {
-  const { source, filename, report, analyzedSource, status, error, setSource, run } = useAnalysis();
+  const { source, filename, language, report, analyzedSource, status, error, setSource, setLanguage, run } = useAnalysis();
+  const health = useHealth();
+  // Until /health answers, every language is offered; a server without the JS/TS parser explains itself on Analyze.
+  const supported = health.kind === "ok" ? health.data.supported_languages : LANGUAGES.map((l) => l.id);
+  const info = languageInfo(language);
   const [selected, setSelected] = useState<Finding | null>(null);
   const [reveal, setReveal] = useState<Reveal | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -37,8 +42,10 @@ export default function Analyzer() {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (!file.name.endsWith(".py")) {
-      setUploadError(`${file.name}: only Python (.py) files are supported so far.`);
+    const detected = languageFromFilename(file.name);
+    if (!detected || !supported.includes(detected)) {
+      const names = LANGUAGES.filter((l) => supported.includes(l.id)).map((l) => l.label).join(", ");
+      setUploadError(`${file.name}: only ${names} files are supported so far.`);
       return;
     }
     if (file.size > MAX_UPLOAD_BYTES) {
@@ -56,23 +63,40 @@ export default function Analyzer() {
           <label className="sr-only" htmlFor="language">
             Language
           </label>
-          <select id="language" className="w-auto border border-neutral-300 bg-white px-2 py-1 font-mono text-xs" defaultValue="python">
-            <option value="python">Python</option>
+          <select
+            id="language"
+            className="w-auto border border-neutral-300 bg-white px-2 py-1 font-mono text-xs"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value as Language)}
+          >
+            {LANGUAGES.map((lang) => (
+              <option key={lang.id} value={lang.id} disabled={!supported.includes(lang.id)}>
+                {lang.label}
+                {supported.includes(lang.id) ? "" : " (not on this server)"}
+              </option>
+            ))}
             {PLANNED_LANGUAGES.map((lang) => (
               <option key={lang} disabled>
                 {lang} (planned)
               </option>
             ))}
           </select>
-          <span className="font-mono text-xs text-neutral-500">{filename ?? "untitled.py"}</span>
+          <span className="font-mono text-xs text-neutral-500">{filename ?? `untitled${info.extension}`}</span>
           <div className="ml-auto flex gap-2">
-            <button type="button" onClick={() => setSource(EXAMPLE_SOURCE, EXAMPLE_FILENAME)} className="px-2 py-1 text-neutral-600 hover:text-black">
+            <button type="button" onClick={() => setSource(EXAMPLES[language].source, EXAMPLES[language].filename)} className="px-2 py-1 text-neutral-600 hover:text-black">
               Example
             </button>
             <button type="button" onClick={() => fileInput.current?.click()} className="border border-neutral-300 px-3 py-1 hover:border-black">
-              Upload .py
+              Upload file
             </button>
-            <input ref={fileInput} type="file" accept=".py,text/x-python" className="hidden" onChange={onUpload} data-testid="file-input" />
+            <input
+              ref={fileInput}
+              type="file"
+              accept={UPLOAD_EXTENSIONS.join(",")}
+              className="hidden"
+              onChange={onUpload}
+              data-testid="file-input"
+            />
             <button
               type="button"
               onClick={run}
@@ -94,6 +118,7 @@ export default function Analyzer() {
             <CodeEditor
               value={source}
               onChange={(value) => setSource(value)}
+              language={language}
               markedLines={markedLines}
               reveal={reveal}
               onRun={() => canRun && run()}
@@ -107,7 +132,15 @@ export default function Analyzer() {
         {status === "loading" && !report && <Loading label="Analysing…" />}
         {!report && status === "idle" && (
           <div className="text-sm text-neutral-600">
-            <p>Paste Python code, upload a .py file or load the example, then press Analyze.</p>
+            <p>
+              Paste {info.label} code, upload a file or load the example, then press Analyze.
+            </p>
+            {language !== "python" && (
+              <p className="mt-2 text-neutral-500">
+                For {info.label}, rules that rest on Python semantics are skipped, and Big-O estimates say unknown
+                whenever a call, loop bound or value type cannot be read from the code.
+              </p>
+            )}
             <p className="mt-2 text-neutral-500">
               Your code is sent to the Code Slop API for static analysis only. It is never executed or stored.
             </p>
@@ -144,9 +177,11 @@ export default function Analyzer() {
                     <Link href="/report" className="border border-neutral-300 px-3 py-1.5 hover:border-black">
                       Full report →
                     </Link>
-                    <Link href="/lab" className="text-neutral-600 underline underline-offset-4 hover:text-black">
-                      Optimize in Lab
-                    </Link>
+                    {report.language === "python" && (
+                      <Link href="/lab" className="text-neutral-600 underline underline-offset-4 hover:text-black">
+                        Optimize in Lab
+                      </Link>
+                    )}
                   </div>
                 </div>
                 <section aria-labelledby="findings-heading">

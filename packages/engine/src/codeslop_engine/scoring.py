@@ -58,7 +58,8 @@ def finding_points(finding: Finding, code_lines: int) -> float:
     return SEVERITY_POINTS[finding.severity] * finding.confidence / size_factor(code_lines)
 
 
-def score(findings: list[Finding], metrics: FileMetrics, source: str) -> QualityScore:
+def score(findings: list[Finding], metrics: FileMetrics, source: str, *,
+          extra_limitations: list[str] | None = None) -> QualityScore:
     factor = size_factor(metrics.code_lines)
     deductions: dict[Dimension, list[Deduction]] = {d: [] for d in WEIGHTS}
 
@@ -82,7 +83,8 @@ def score(findings: list[Finding], metrics: FileMetrics, source: str) -> Quality
         for dim, weight in WEIGHTS.items()
     ]
     overall = sum(d.score * d.weight for d in dimensions)
-    return QualityScore(overall=overall, dimensions=dimensions, formula=FORMULA, limitations=LIMITATIONS)
+    return QualityScore(overall=overall, dimensions=dimensions, formula=FORMULA,
+                        limitations=[*LIMITATIONS, *(extra_limitations or [])])
 
 
 def _metric_deductions(metrics: FileMetrics, source: str, factor: float) -> list[Deduction]:

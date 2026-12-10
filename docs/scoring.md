@@ -77,6 +77,19 @@ When it does estimate, it states its assumptions, always including:
 size n*. Calls to functions in the same file are resolved. Space estimates
 count auxiliary allocations only, not the inputs.
 
+**JavaScript and TypeScript** use the same contract (`js/complexity.py`), with
+JavaScript's built-in costs: `push`/`pop`/`has`/`get`/`set` are O(1);
+`map`/`filter`/`forEach`/`reduce`/… multiply the callback's cost by the
+receiver's size; `sort` is O(n log n); spreads, `join`, `Object.keys` and
+`Array.from` are O(n); `shift`/`unshift`/`splice` move the remaining elements
+(O(n)). Counted loops are estimated only when the index has a constant step
+(or constant scaling, giving O(log n)), the condition bounds it by a literal or
+a size such as `xs.length` or `n`, and the body does not change it. Methods
+that strings and arrays share (`includes`, `indexOf`, `slice`, `concat`) need
+the receiver's type, from a literal or a TypeScript annotation; otherwise the
+result is `unknown`. Values declared inside a loop body count as derived from
+the loop, and so do callback parameters.
+
 ## Limitations
 
 * A high score means the rules found little to object to, not that the design is good.

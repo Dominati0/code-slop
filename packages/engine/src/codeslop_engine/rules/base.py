@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
+from typing import Any
 
 from ..astutil import FunctionInfo, iter_functions, location_of, snippet
 from ..config import EngineConfig
@@ -83,8 +84,12 @@ class RuleContext:
         )
 
 
-CheckFn = Callable[[RuleContext], Iterable[Finding]]
+CheckFn = Callable[[Any], Iterable[Finding]]
+#: Python implementations, in registration order. Every rule is defined (and has its spec) here first.
 REGISTRY: list[tuple[RuleSpec, CheckFn]] = []
+#: Implementations per language. A rule may be implemented for several languages under the same id and spec;
+#: the check receives that language's context (``RuleContext`` for Python, ``JsRuleContext`` for JS/TS).
+IMPLEMENTATIONS: dict[str, list[tuple[RuleSpec, CheckFn]]] = {"python": REGISTRY}
 
 
 def rule(
@@ -102,3 +107,33 @@ def rule(
         return check
 
     return decorator
+
+
+def implements(rule_id: str, *languages: str) -> Callable[[Callable], CheckFn]:
+    """Register another language's implementation of an already defined rule. Receives ``(ctx, spec)``."""
+    spec = next((s for s, _ in REGISTRY if s.rule_id == rule_id), None)
+    if spec is None:
+        raise ValueError(f"unknown rule {rule_id}")
+
+    def decorator(fn: Callable[[Any, RuleSpec], Iterable[Finding]]) -> CheckFn:
+        def check(ctx: Any) -> Iterable[Finding]:
+            return fn(ctx, spec)
+
+        check.spec = spec  # type: ignore[attr-defined]
+        for language in languages:
+            IMPLEMENTATIONS.setdefault(language, []).append((spec, check))
+        return check
+
+    return decorator
+
+
+def rules_for(language: str) -> list[tuple[RuleSpec, CheckFn]]:
+    return IMPLEMENTATIONS.get(language, [])
+
+
+def rule_languages(rule_id: str) -> list[str]:
+    """Languages this installation supports that implement ``rule_id``, in a stable order."""
+    from ..parser import SUPPORTED_LANGUAGES
+
+    return [lang for lang, impls in IMPLEMENTATIONS.items()
+            if lang in SUPPORTED_LANGUAGES and any(s.rule_id == rule_id for s, _ in impls)]
