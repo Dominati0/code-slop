@@ -17,7 +17,7 @@ All notable changes to this project are documented here. The format follows
   constructors). CS012 in C/C++ also reports `if (c) return 1; else return 0;`.
 
 ### Added
-- **Slop corpus** (`tests/fixtures/slop-corpus/`): 37 annotated slop/clean pairs in Python, JavaScript,
+- **Slop corpus** (`tests/fixtures/slop-corpus/`): 39 annotated slop/clean pairs in Python, JavaScript,
   TypeScript, C and C++, each with why it is slop, a clean rewrite and how Code Slop detects it; efficiency
   entries carry measurements. `benchmarks/slop_corpus.py` scores it and regenerates its README.
 - Rules taught by the corpus, each checked against about 25,000 real-world files:

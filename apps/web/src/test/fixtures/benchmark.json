@@ -15,9 +15,9 @@
   "results": [
    {
     "n": 100,
-    "median_ns": 23631.69140625,
-    "min_ns": 22698.375,
-    "max_ns": 26054.34375,
+    "median_ns": 17992.07421875,
+    "min_ns": 15982.50390625,
+    "max_ns": 20153.2109375,
     "samples": 7,
     "loops": 256,
     "peak_memory_bytes": 1512,
@@ -29,11 +29,11 @@
    },
    {
     "n": 1000,
-    "median_ns": 2231533.0,
-    "min_ns": 1982028.0,
-    "max_ns": 2495760.0,
+    "median_ns": 1373098.75,
+    "min_ns": 1251063.0,
+    "max_ns": 1518979.25,
     "samples": 7,
-    "loops": 1,
+    "loops": 4,
     "peak_memory_bytes": 13480,
     "output_digest": "44b7e6b0ac153b17",
     "output": {
@@ -43,9 +43,9 @@
    },
    {
     "n": 10000,
-    "median_ns": 127330594.0,
-    "min_ns": 121028728.0,
-    "max_ns": 152438301.0,
+    "median_ns": 122253605.0,
+    "min_ns": 120973355.0,
+    "max_ns": 170723841.0,
     "samples": 7,
     "loops": 1,
     "peak_memory_bytes": 133128,
@@ -57,7 +57,7 @@
    }
   ],
   "growth": {
-   "exponent": 1.87,
+   "exponent": 1.92,
    "sizes_used": [
     100,
     1000,
@@ -72,9 +72,9 @@
   "results": [
    {
     "n": 100,
-    "median_ns": 3897.71484375,
-    "min_ns": 3469.7724609375,
-    "max_ns": 4258.2763671875,
+    "median_ns": 3245.3984375,
+    "min_ns": 3216.412109375,
+    "max_ns": 3294.2236328125,
     "samples": 7,
     "loops": 1024,
     "peak_memory_bytes": 3872,
@@ -86,9 +86,9 @@
    },
    {
     "n": 1000,
-    "median_ns": 35315.9375,
-    "min_ns": 34644.96875,
-    "max_ns": 40011.421875,
+    "median_ns": 34712.8125,
+    "min_ns": 33700.9375,
+    "max_ns": 35099.125,
     "samples": 7,
     "loops": 64,
     "peak_memory_bytes": 51744,
@@ -100,11 +100,11 @@
    },
    {
     "n": 10000,
-    "median_ns": 450402.5,
-    "min_ns": 442821.25,
-    "max_ns": 506888.5,
+    "median_ns": 443833.3125,
+    "min_ns": 439011.625,
+    "max_ns": 471823.375,
     "samples": 7,
-    "loops": 4,
+    "loops": 16,
     "peak_memory_bytes": 777504,
     "output_digest": "0104bde4027d2998",
     "output": {
@@ -114,7 +114,7 @@
    }
   ],
   "growth": {
-   "exponent": 1.03,
+   "exponent": 1.07,
    "sizes_used": [
     100,
     1000,
@@ -128,19 +128,19 @@
   {
    "n": 100,
    "outputs_match": true,
-   "speedup": 6.06,
+   "speedup": 5.54,
    "memory_ratio": 2.56
   },
   {
    "n": 1000,
    "outputs_match": true,
-   "speedup": 63.19,
+   "speedup": 39.56,
    "memory_ratio": 3.84
   },
   {
    "n": 10000,
    "outputs_match": true,
-   "speedup": 282.7,
+   "speedup": 275.45,
    "memory_ratio": 5.84
   }
  ],

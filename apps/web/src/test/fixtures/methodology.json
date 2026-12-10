@@ -514,6 +514,27 @@
    "languages": [
     "python"
    ]
+  },
+  {
+   "rule_id": "CS042",
+   "name": "async-callback-not-awaited",
+   "dimension": "reliability",
+   "description": "An `async` function passed where its promise is ignored: `xs.forEach(async x => \u2026)` or `new Promise(async (resolve, reject) => \u2026)`.",
+   "rationale": "`forEach` discards what its callback returns, so the loop finishes before any of the awaited work does, the steps run concurrently in no guaranteed order, and a failure becomes an unhandled rejection. An async Promise executor loses errors thrown after its first `await` (ESLint: no-async-promise-executor).",
+   "languages": [
+    "javascript",
+    "typescript"
+   ]
+  },
+  {
+   "rule_id": "CS043",
+   "name": "request-without-timeout",
+   "dimension": "reliability",
+   "description": "A `requests` call (`requests.get(url)`, `requests.post(\u2026)`, \u2026) without a `timeout=`.",
+   "rationale": "`requests` waits forever by default: one unresponsive server hangs the caller (a worker, a cron job, a request handler) indefinitely. Bandit B113 and ruff S113 flag the same call.",
+   "languages": [
+    "python"
+   ]
   }
  ]
 }

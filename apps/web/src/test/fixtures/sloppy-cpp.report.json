@@ -403,7 +403,7 @@
    "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
    "The maintainability index is an empirical formula calibrated on other codebases.",
    "AI-style pattern assessment is never part of this score.",
-   "28 of 41 rules are implemented for C++; the others rest on semantics that do not carry over (see docs/rules.md).",
+   "28 of 43 rules are implemented for C++; the others rest on semantics that do not carry over (see docs/rules.md).",
    "The file was read without the preprocessor: macros are not expanded, so calls to macros count as unknown calls and every `#if` branch is analysed."
   ],
   "dimension_average": 94.19,

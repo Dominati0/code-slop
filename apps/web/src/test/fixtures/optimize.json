@@ -158,7 +158,7 @@
      "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
      "The maintainability index is an empirical formula calibrated on other codebases.",
      "AI-style pattern assessment is never part of this score.",
-     "28 of 41 rules are implemented for Python; the others are specific to other languages (see docs/rules.md)."
+     "29 of 43 rules are implemented for Python; the others are specific to other languages (see docs/rules.md)."
     ],
     "dimension_average": 97.28,
     "issue_density": 9.6
@@ -280,7 +280,7 @@
      "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
      "The maintainability index is an empirical formula calibrated on other codebases.",
      "AI-style pattern assessment is never part of this score.",
-     "28 of 41 rules are implemented for Python; the others are specific to other languages (see docs/rules.md)."
+     "29 of 43 rules are implemented for Python; the others are specific to other languages (see docs/rules.md)."
     ],
     "dimension_average": 100.0,
     "issue_density": 0.0
