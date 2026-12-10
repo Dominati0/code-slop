@@ -299,3 +299,39 @@ def test_cs035_warns_about_ties_with_a_key():
 ])
 def test_cs035_ignores_other_uses_of_sorted(source):
     assert lines(source, "a.py", "CS035") == []
+
+
+# CS036 spread-accumulator ----------------------------------------------------------------------------------
+
+def test_cs036_languages():
+    assert rule_languages("CS036") == ["javascript", "typescript"]
+
+
+@pytest.mark.parametrize(("source", "filename"), [
+    ("const f = (xs) => xs.reduce((acc, x) => ({ ...acc, [x.id]: x }), {});\n", "a.js"),
+    ("const f = (xs) => xs.reduce((acc, x) => [...acc, x.name], []);\n", "a.js"),
+    ("function f(xs) {\n  return xs.reduce(function (m, x) {\n    return { ...m, [x]: true };\n  }, {});\n}\n", "a.js"),
+    ("const f = (xs: X[]) => xs.reduce((acc, x) => ({ ...acc, [x.k]: x }) as Rec, {} as Rec);\n", "a.ts"),
+    ("const f = (xs) => xs.reduceRight((acc, x) => Object.assign({}, acc, { [x]: 1 }), {});\n", "a.js"),
+])
+def test_cs036_reports_spread_accumulators(source, filename):
+    assert len(lines(source, filename, "CS036")) == 1
+
+
+@pytest.mark.parametrize("source", [
+    "const f = (xs) => xs.reduce((acc, x) => { acc[x.id] = x; return acc; }, {});\n",
+    "const f = (xs) => xs.reduce((acc, x) => acc + x, 0);\n",
+    "const f = (xs) => xs.reduce((acc, x) => ({ ...x, total: acc.total + x.n }), { total: 0 });\n",
+    "const f = (xs) => xs.map((x) => ({ ...x, done: true }));\n",
+    "const f = (xs, base) => xs.reduce((acc, x) => [...base, x], []);\n",
+    "const f = (xs) => xs.reduce((acc, x) => Object.assign(acc, { [x]: 1 }), {});\n",  # mutates: fine
+])
+def test_cs036_ignores_other_reducers(source):
+    assert lines(source, "a.js", "CS036") == []
+
+
+def test_cs036_safety_note_depends_on_the_initial_value():
+    fresh = code("const f = (xs) => xs.reduce((a, x) => [...a, x], []);\n", "a.js").findings
+    shared = code("const f = (xs, init) => xs.reduce((a, x) => [...a, x], init);\n", "a.js").findings
+    assert "safe" in fresh[0].suggestion
+    assert "not shared" in shared[0].suggestion

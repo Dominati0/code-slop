@@ -5,8 +5,8 @@ from __future__ import annotations
 from itertools import pairwise
 from typing import TYPE_CHECKING
 
-from ..models import Severity
-from ..rules.base import RuleSpec, implements
+from ..models import Dimension, Severity
+from ..rules.base import RuleSpec, define, implements
 from . import syntax
 from .syntax import Node, line_of, text
 
@@ -92,3 +92,86 @@ def useless_catch(ctx: TreeRuleContext, spec: RuleSpec):
         yield ctx.finding(spec, handler, severity=Severity.LOW,
                           message=f"The `try` on line {line_of(node)} only rethrows what it catches.",
                           suggestion=suggestion, confidence=0.9, evidence=ctx.snippet(handler, 2))
+
+
+# --------------------------------------------------------------------------------------------- CS036
+
+define("CS036", "spread-accumulator", Dimension.EFFICIENCY,
+       "A `reduce` callback that returns a copy of its accumulator: `({ ...acc, [k]: v })` or `[...acc, x]`.",
+       rationale=("Spreading the accumulator copies everything gathered so far on every step, so building an "
+                  "object or array of n items this way is O(n²) time and leaves n discarded copies for the garbage "
+                  "collector."))
+
+
+def _returned_values(func: Node) -> list[Node]:
+    body = func.child_by_field_name("body")
+    if body is None:
+        return []
+    if body.type != "statement_block":
+        return [body]
+    values = []
+    for n in syntax.walk_scope(body):
+        if n.type == "return_statement":
+            values += [c for c in n.named_children if c.type != "comment"]
+    return values
+
+
+def _unwrap(node: Node) -> Node:
+    while node.type in {"parenthesized_expression", "as_expression", "satisfies_expression"} and node.named_children:
+        node = node.named_children[0]
+    return node
+
+
+def _spreads(value: Node, acc: str) -> Node | None:
+    value = _unwrap(value)
+    if value.type in {"object", "array"}:
+        for child in value.named_children:
+            inner = _unwrap(child.named_children[0]) if child.named_children else None
+            if child.type == "spread_element" and inner is not None and inner.type == "identifier" \
+                    and text(inner) == acc:
+                return child
+    if value.type == "call_expression" and text(value.child_by_field_name("function") or value) == "Object.assign":
+        args = [a for a in (value.child_by_field_name("arguments") or value).named_children if a.type != "comment"]
+        if len(args) >= 2 and _unwrap(args[0]).type == "object" and not _unwrap(args[0]).named_children and any(
+                _unwrap(a).type == "identifier" and text(_unwrap(a)) == acc for a in args[1:]):
+            return value
+    return None
+
+
+@implements("CS036", *JS)
+def spread_accumulator(ctx: TreeRuleContext, spec: RuleSpec):
+    for call in syntax.walk(ctx.root):
+        if call.type != "call_expression":
+            continue
+        callee = call.child_by_field_name("function")
+        if callee is None or callee.type != "member_expression":
+            continue
+        prop = callee.child_by_field_name("property")
+        if prop is None or text(prop) not in {"reduce", "reduceRight"}:
+            continue
+        args = [a for a in (call.child_by_field_name("arguments") or call).named_children if a.type != "comment"]
+        if len(args) != 2 or args[0].type not in {"arrow_function", "function_expression", "function"}:
+            continue
+        params = syntax.parameters(args[0])
+        acc = syntax.plain_parameter_name(params[0]) if params else None
+        if acc is None:
+            continue
+        for value in _returned_values(args[0]):
+            spread = _spreads(value, acc)
+            if spread is None:
+                continue
+            kind = "array" if _unwrap(value).type == "array" else "object"
+            fix = ("`arr.map(...)` / `arr.filter(...)`, or push into the accumulator and return it "
+                   f"(`{acc}.push(x); return {acc};`)" if kind == "array" else
+                   "`Object.fromEntries(arr.map(x => [key, value]))`, or assign into the accumulator and return it "
+                   f"(`{acc}[key] = value; return {acc};`)")
+            fresh = _unwrap(args[1]).type in {"object", "array"}
+            safety = (f" The accumulator starts as a fresh literal in the `{text(prop)}` call, so mutating it is safe."
+                      if fresh else " Mutate it only if the initial value is not shared elsewhere.")
+            yield ctx.finding(
+                spec, spread, severity=Severity.MEDIUM,
+                message=(f"This `{text(prop)}` callback copies its accumulator `{acc}` on every step: O(n²) time and "
+                         f"a discarded {kind} per element."),
+                suggestion=f"Build the result in one pass: {fix}.{safety}",
+                confidence=0.85, evidence=" ".join(text(value).split())[:120])
+            break

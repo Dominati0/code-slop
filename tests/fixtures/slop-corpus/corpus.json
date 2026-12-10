@@ -362,9 +362,21 @@
    "clean": "clean.js",
    "why": "({ ...acc, [k]: v }) and [...acc, x] copy the whole accumulator on every step: O(n²) time and garbage.",
    "fix": "Object.fromEntries(arr.map(...)), arr.map(...), or mutate the accumulator you created.",
-   "rules": [],
-   "detection": "planned",
-   "signals": []
+   "rules": [
+    "CS036"
+   ],
+   "detection": "rule",
+   "signals": [],
+   "bench": {
+    "tool": "Node.js 22 harness",
+    "function": "indexById",
+    "input": "array of {id, name}",
+    "n": 10000,
+    "slop": "11.9 s",
+    "clean": "1.41 ms",
+    "speedup": "8,448×",
+    "growth": "51× at n=100, 239× at n=1,000"
+   }
   },
   {
    "id": "javascript/dedupe-includes",
