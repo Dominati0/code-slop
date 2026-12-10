@@ -112,8 +112,8 @@ def list_membership_in_loop(ctx: RuleContext, spec: RuleSpec):
             if not is_list:
                 continue
             loop = _innermost_loop(ctx, node, include_comprehensions=True)
-            if loop is None:
-                continue
+            if loop is None or _rebound_in(loop, right.id):
+                continue  # a list rebuilt on every iteration does not grow with the loop
             yield ctx.finding(
                 spec, node,
                 severity=Severity.MEDIUM,
@@ -124,6 +124,19 @@ def list_membership_in_loop(ctx: RuleContext, spec: RuleSpec):
                 evidence=f"`{right.id}` is assigned a list in this scope; "
                          f"lookup is inside the loop on line {loop.lineno}",
             )
+
+
+def _rebound_in(loop: ast.AST, name: str) -> bool:
+    """True when ``name`` is plainly reassigned inside the body of ``loop``."""
+    body = getattr(loop, "body", None)
+    if not isinstance(body, list):
+        return False  # comprehensions have no statement body
+    for stmt in body:
+        for n in ast.walk(stmt):
+            targets = n.targets if isinstance(n, ast.Assign) else [n.target] if isinstance(n, ast.AnnAssign) else []
+            if any(isinstance(t, ast.Name) and t.id == name for t in targets):
+                return True
+    return False
 
 
 @rule("CS009", "range-len-indexing", Dimension.READABILITY,

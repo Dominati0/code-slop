@@ -1,7 +1,7 @@
 {
  "original": {
   "schema_version": "1",
-  "engine_version": "0.1.0.dev0",
+  "engine_version": "0.1.0",
   "language": "python",
   "filename": null,
   "parsed": true,
@@ -147,7 +147,7 @@
  },
  "proposed": {
   "schema_version": "1",
-  "engine_version": "0.1.0.dev0",
+  "engine_version": "0.1.0",
   "language": "python",
   "filename": null,
   "parsed": true,

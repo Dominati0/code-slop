@@ -121,7 +121,7 @@ def duplicate_expression(ctx: RuleContext, spec: RuleSpec):
         if not isinstance(scope, ast.Module):
             # A parameter is bound once on entry; any reassignment makes its value change.
             store_counts.update(a.arg for a in ast.walk(scope.args) if isinstance(a, ast.arg))
-        method_mutated = mutated_names(body) - set(store_counts)
+        method_mutated = mutated_names(body, include_rebinding=False)
         groups: dict[str, list[ast.expr]] = defaultdict(list)
         annotations = {
             id(n)
