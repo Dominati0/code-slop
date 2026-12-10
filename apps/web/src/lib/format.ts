@@ -19,7 +19,7 @@ export function formatScore(score: number): string {
   return score.toFixed(1);
 }
 
-/** "python" → "py", "javascript" → "js", "typescript" → "ts". */
+/** "python" → "py", "javascript" → "js", "typescript" → "ts", "cpp" → "c++". */
 export function shortLanguage(language: string): string {
-  return ({ python: "py", javascript: "js", typescript: "ts" } as Record<string, string>)[language] ?? language;
+  return ({ python: "py", javascript: "js", typescript: "ts", cpp: "c++" } as Record<string, string>)[language] ?? language;
 }

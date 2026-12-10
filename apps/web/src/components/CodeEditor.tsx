@@ -1,6 +1,7 @@
 // Monaco, bundled locally (no CDN) with only the editor core and the grammars of the analysed languages
 // (syntax colouring only: no TypeScript language service or worker).
 import * as monaco from "monaco-editor/editor/editor.api";
+import "monaco-editor/languages/definitions/cpp/register";
 import "monaco-editor/languages/definitions/javascript/register";
 import "monaco-editor/languages/definitions/python/register";
 import "monaco-editor/languages/definitions/typescript/register";
@@ -76,7 +77,7 @@ export default function CodeEditor({
       scrollBeyondLastLine: false,
       renderLineHighlight: "line",
       glyphMargin: true,
-      tabSize: language === "python" ? 4 : 2,
+      tabSize: language === "javascript" || language === "typescript" ? 2 : 4,
       readOnly,
       ariaLabel: ariaLabel ?? "Source code",
       padding: { top: 12, bottom: 12 },
@@ -103,7 +104,7 @@ export default function CodeEditor({
     const model = editor.current?.getModel();
     if (!model) return;
     monaco.editor.setModelLanguage(model, language);
-    model.updateOptions({ tabSize: language === "python" ? 4 : 2 });
+    model.updateOptions({ tabSize: language === "javascript" || language === "typescript" ? 2 : 4 });
   }, [language]);
 
   useEffect(() => {

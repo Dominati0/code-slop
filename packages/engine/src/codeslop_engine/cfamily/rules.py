@@ -10,6 +10,8 @@ docs/rules.md, "C and C++"):
 * CS007 single-method-class: function objects with one `operator()` or `run()` are idiomatic C++.
 * CS010 string concatenation: `std::string::operator+=` appends in amortised O(1).
 * CS011 trivial-wrapper: thin wrappers are how C keeps ABIs and how headers expose inline APIs.
+* CS013 bare-except: its premise (catching Ctrl+C and interpreter shutdown) is Python's; `catch (...)` with an
+  empty body is still reported by CS017.
 * CS014 mutable-default-argument: C++ evaluates default arguments on every call.
 """
 
@@ -321,29 +323,6 @@ def redundant_boolean(ctx: TreeRuleContext, spec: RuleSpec):
 def _catch_parameters(clause: Node) -> str:
     params = clause.child_by_field_name("parameters")
     return " ".join(text(params).split()) if params is not None else ""
-
-
-def _rethrows(body: Node) -> bool:
-    return any(n.type == "throw_statement" for n in syntax.walk_scope(body))
-
-
-@implements("CS013", "cpp")
-def catch_all(ctx: TreeRuleContext, spec: RuleSpec):
-    for node in syntax.walk(ctx.root):
-        if node.type != "catch_clause" or node.has_error or _catch_parameters(node).replace(" ", "") != "(...)":
-            continue
-        body = node.child_by_field_name("body")
-        if body is None or _rethrows(body) or not syntax.statements(body):
-            continue  # an empty handler is reported by CS017; a rethrowing one only cleans up
-        yield ctx.finding(
-            spec, node,
-            severity=Severity.MEDIUM,
-            message="`catch (...)` swallows every exception, including ones it cannot know how to handle.",
-            suggestion="Catch the specific exception types you can handle (e.g. `const std::exception&`), or end "
-                       "the handler with `throw;` after cleaning up.",
-            confidence=0.8,
-            evidence=ctx.snippet(node, 2),
-        )
 
 
 @implements("CS017", "cpp")

@@ -55,6 +55,8 @@ class Language(StrEnum):
     python = "python"
     javascript = "javascript"
     typescript = "typescript"
+    c = "c"
+    cpp = "cpp"
 
 
 class GateSeverity(StrEnum):

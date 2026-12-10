@@ -6,7 +6,7 @@ import { ScoreSummary } from "../components/ScoreSummary";
 import { ErrorMessage, Loading } from "../components/StatusMessage";
 import { useAnalysis } from "../lib/analysis";
 import { EXAMPLES } from "../lib/example";
-import { LANGUAGES, languageFromFilename, languageInfo, PLANNED_LANGUAGES, UPLOAD_EXTENSIONS } from "../lib/languages";
+import { LANGUAGES, languageFromFilename, languageInfo, UPLOAD_EXTENSIONS } from "../lib/languages";
 import { Link } from "../lib/router";
 import type { Finding, Language } from "../lib/types";
 import { useHealth } from "../lib/useHealth";
@@ -18,7 +18,7 @@ export const MAX_UPLOAD_BYTES = 200_000; // matches the API's default CODESLOP_M
 export default function Analyzer() {
   const { source, filename, language, report, analyzedSource, status, error, setSource, setLanguage, run } = useAnalysis();
   const health = useHealth();
-  // Until /health answers, every language is offered; a server without the JS/TS parser explains itself on Analyze.
+  // Until /health answers, every language is offered; a server without a Tree-sitter parser explains itself on Analyze.
   const supported = health.kind === "ok" ? health.data.supported_languages : LANGUAGES.map((l) => l.id);
   const info = languageInfo(language);
   const [selected, setSelected] = useState<Finding | null>(null);
@@ -73,11 +73,6 @@ export default function Analyzer() {
               <option key={lang.id} value={lang.id} disabled={!supported.includes(lang.id)}>
                 {lang.label}
                 {supported.includes(lang.id) ? "" : " (not on this server)"}
-              </option>
-            ))}
-            {PLANNED_LANGUAGES.map((lang) => (
-              <option key={lang} disabled>
-                {lang} (planned)
               </option>
             ))}
           </select>
@@ -139,6 +134,8 @@ export default function Analyzer() {
               <p className="mt-2 text-neutral-500">
                 For {info.label}, rules that rest on Python semantics are skipped, and Big-O estimates say unknown
                 whenever a call, loop bound or value type cannot be read from the code.
+                {(language === "c" || language === "cpp") &&
+                  " Files are read without the preprocessor, so macros count as unknown calls."}
               </p>
             )}
             <p className="mt-2 text-neutral-500">

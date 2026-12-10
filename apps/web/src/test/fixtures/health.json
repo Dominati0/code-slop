@@ -5,7 +5,9 @@
  "supported_languages": [
   "python",
   "javascript",
-  "typescript"
+  "typescript",
+  "c",
+  "cpp"
  ],
  "ai": {
   "enabled": false,

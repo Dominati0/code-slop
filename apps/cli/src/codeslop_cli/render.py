@@ -197,7 +197,7 @@ def render_summary(console: Console, reports: list[AnalysisReport]) -> None:
 
 
 def _short(language: str) -> str:
-    return {"python": "py", "javascript": "js", "typescript": "ts"}.get(language, language)
+    return {"python": "py", "javascript": "js", "typescript": "ts", "cpp": "c++"}.get(language, language)
 
 
 def render_rules(console: Console, rules: list[RuleSpec]) -> None:

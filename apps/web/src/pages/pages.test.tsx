@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { navigate } from "../lib/router";
-import { HEALTH, json, METHODOLOGY, SLOPPY, SLOPPY_JS, stubApi, SYNTAX_ERROR } from "../test/helpers";
+import { HEALTH, json, METHODOLOGY, SLOPPY, SLOPPY_CPP, SLOPPY_JS, stubApi, SYNTAX_ERROR } from "../test/helpers";
 
 vi.mock("../components/CodeEditor", () => import("../test/mockEditor"));
 
@@ -112,6 +112,27 @@ describe("analyzer", () => {
     expect(screen.queryByText("Optimize in Lab")).toBeNull(); // the Lab is Python only
   });
 
+  it("analyses C++ with the C++ grammar and a preprocessor note", async () => {
+    const fetchMock = stubApi(() => json(SLOPPY_CPP));
+    renderAt("/analyze");
+    fireEvent.change(screen.getByLabelText("Language"), { target: { value: "cpp" } });
+    expect(screen.getByTestId("editor-language").textContent).toBe("cpp");
+    expect(screen.getByText("untitled.cpp")).toBeTruthy();
+    expect(screen.getByText(/macros count as unknown calls/)).toBeTruthy();
+    fireEvent.change(await screen.findByLabelText("Source code"), { target: { value: "int x;\n" } });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
+    expect(await screen.findByTestId("overall-score")).toBeTruthy();
+    const body = JSON.parse(String(fetchMock.mock.calls.find((c) => String(c[0]).endsWith("/analyze"))![1]!.body));
+    expect(body.language).toBe("cpp");
+    expect(screen.getAllByText(/CS008/).length).toBeGreaterThan(0);
+  });
+
+  it("uploading a .c file selects C", async () => {
+    renderAt("/analyze");
+    fireEvent.change(screen.getByTestId("file-input"), { target: { files: [new File(["int x;\n"], "main.c")] } });
+    await waitFor(() => expect(screen.getByTestId("editor-language").textContent).toBe("c"));
+  });
+
   it("loads the example for the selected language", async () => {
     renderAt("/analyze");
     fireEvent.change(screen.getByLabelText("Language"), { target: { value: "typescript" } });
@@ -146,7 +167,7 @@ describe("analyzer", () => {
     );
     expect(screen.getByText("hello.py")).toBeTruthy();
     fireEvent.change(input, { target: { files: [new File(["x"], "notes.txt")] } });
-    expect((await screen.findByRole("alert")).textContent).toMatch(/only Python, JavaScript, TypeScript files/);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/only Python, JavaScript, TypeScript, C, C\+\+ files/);
   });
 });
 
@@ -179,7 +200,8 @@ describe("docs page", () => {
     stubApi();
     renderAt("/docs");
     expect(await screen.findByText("CS017")).toBeTruthy();
-    expect(screen.getByTestId("languages-CS004").textContent).toBe("py js ts");
+    expect(screen.getByTestId("languages-CS004").textContent).toBe("py js ts c c++");
+    expect(screen.getByTestId("languages-CS009").textContent).toBe("py js ts c++");
     expect(screen.getByTestId("languages-CS014").textContent).toBe("py");
     expect(screen.getByText("Dimension weights")).toBeTruthy();
     expect(screen.getAllByText(METHODOLOGY.limitations[0]).length).toBeGreaterThan(0);

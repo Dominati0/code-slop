@@ -12,9 +12,14 @@ export const LANGUAGES: LanguageInfo[] = [
   { id: "python", label: "Python", extension: ".py", extensions: [".py", ".pyi"] },
   { id: "javascript", label: "JavaScript", extension: ".js", extensions: [".js", ".mjs", ".cjs", ".jsx"] },
   { id: "typescript", label: "TypeScript", extension: ".ts", extensions: [".ts", ".tsx", ".mts", ".cts"] },
+  { id: "c", label: "C", extension: ".c", extensions: [".c", ".h"] },
+  {
+    id: "cpp",
+    label: "C++",
+    extension: ".cpp",
+    extensions: [".cpp", ".cc", ".cxx", ".c++", ".hpp", ".hh", ".hxx", ".h++", ".ipp"],
+  },
 ];
-
-export const PLANNED_LANGUAGES = ["C", "C++"];
 
 export const UPLOAD_EXTENSIONS = LANGUAGES.flatMap((l) => l.extensions);
 
