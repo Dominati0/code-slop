@@ -557,8 +557,10 @@
    "clean": "clean.c",
    "why": "free(NULL) is defined to do nothing (C89 onwards), so the test adds a branch and no safety. (Here the last test is also too late: buf was dereferenced above.)",
    "fix": "Call free(p) unconditionally.",
-   "rules": [],
-   "detection": "planned",
+   "rules": [
+    "CS039"
+   ],
+   "detection": "rule",
    "signals": []
   },
   {

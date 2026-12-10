@@ -419,3 +419,93 @@ def endl_in_loop(ctx: TreeRuleContext, spec: RuleSpec):
                         "point (`std::cout << std::flush`). Keep `std::endl` only where each line must be visible "
                         "immediately, such as progress output."),
             confidence=0.7, evidence=" ".join(text(node.parent or node).split())[:100])
+
+
+# --------------------------------------------------------------------------------------------- CS039
+
+define("CS039", "redundant-null-check", Dimension.REDUNDANCY,
+       "`if (p) free(p);` or `if (p != nullptr) delete p;`: a NULL test before an operation that already "
+       "accepts NULL.",
+       rationale=("`free(NULL)` does nothing (C89 onwards) and so does `delete` of a null pointer (C++98 "
+                  "onwards). The test adds a branch and a nesting level, and suggests the call would be unsafe "
+                  "without it."))
+
+_NULLS = {"NULL", "nullptr", "0"}
+
+
+def _tested_pointer(condition: Node) -> str | None:
+    """`p`, `p != NULL`, `NULL != p`, `p != nullptr`, `p != 0` → the text of p."""
+    node = _strip(condition)
+    if node.type == "condition_clause":
+        inner = node.child_by_field_name("value")
+        if inner is None or node.child_by_field_name("initializer") is not None:
+            return None
+        node = _strip(inner)
+    if node.type in {"identifier", "field_expression"}:
+        return " ".join(text(node).split())
+    if node.type == "binary_expression":
+        op = node.child_by_field_name("operator")
+        left, right = node.child_by_field_name("left"), node.child_by_field_name("right")
+        if op is None or text(op) != "!=" or left is None or right is None:
+            return None
+        for a, b in ((left, right), (right, left)):
+            if text(_strip(b)) in _NULLS and _strip(a).type in {"identifier", "field_expression"}:
+                return " ".join(text(_strip(a)).split())
+    return None
+
+
+def _releases(stmt: Node, pointer: str) -> str | None:
+    """'free' / 'delete' when the statement is `free(pointer);` or `delete pointer;` / `delete[] pointer;`."""
+    if stmt.type != "expression_statement" or not stmt.named_children:
+        return None
+    expr = stmt.named_children[0]
+    if expr.type == "call_expression" and syntax.call_name(expr) in {"free", "std::free"}:
+        args = syntax.arguments(expr)
+        if len(args) == 1 and " ".join(text(_strip(args[0])).split()) == pointer:
+            return "free"
+    if expr.type == "delete_expression":
+        target = expr.named_children[-1] if expr.named_children else None
+        if target is not None and " ".join(text(_strip(target)).split()) == pointer:
+            return "delete"
+    return None
+
+
+def _resets(stmt: Node, pointer: str) -> bool:
+    if stmt.type != "expression_statement" or not stmt.named_children:
+        return False
+    expr = stmt.named_children[0]
+    if expr.type != "assignment_expression":
+        return False
+    left, right = expr.child_by_field_name("left"), expr.child_by_field_name("right")
+    return (left is not None and right is not None and " ".join(text(left).split()) == pointer
+            and text(_strip(right)) in _NULLS)
+
+
+@implements("CS039", *C_FAMILY)
+def redundant_null_check(ctx: TreeRuleContext, spec: RuleSpec):
+    for node in walk(ctx.root):
+        if node.type != "if_statement" or node.child_by_field_name("alternative") is not None:
+            continue
+        if any(c.type == "constexpr" or text(c) == "constexpr" for c in node.children[:3]):
+            continue
+        condition = node.child_by_field_name("condition")
+        pointer = _tested_pointer(condition) if condition is not None else None
+        if pointer is None:
+            continue
+        consequence = node.child_by_field_name("consequence")
+        if consequence is None:
+            continue
+        stmts = _body_statements(consequence) if consequence.type == "compound_statement" else [consequence]
+        if not stmts or len(stmts) > 2:
+            continue
+        kind = _releases(stmts[0], pointer)
+        if kind is None or (len(stmts) == 2 and not _resets(stmts[1], pointer)):
+            continue
+        call = "free" if kind == "free" else "delete"
+        rest = " ".join(" ".join(text(s).split()) for s in stmts)
+        yield ctx.finding(
+            spec, node, severity=Severity.LOW,
+            message=(f"`{call}` already does nothing when `{pointer}` is null, so the test on line {line_of(node)} "
+                     "is redundant."),
+            suggestion=f"Drop the `if` and keep the body unconditionally: `{rest}`",
+            confidence=0.9, evidence=" ".join(text(node).split())[:120])

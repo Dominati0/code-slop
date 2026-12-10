@@ -394,3 +394,29 @@ def test_cs038_reports_endl_in_loops(source, expected):
 ])
 def test_cs038_ignores_endl_outside_loops(source):
     assert lines(source, "a.cpp", "CS038") == []
+
+
+# CS039 redundant-null-check --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize(("source", "filename"), [
+    ("void f(char *p) {\n  if (p) free(p);\n}\n", "a.c"),
+    ("void f(char *p) {\n  if (p != NULL) {\n    free(p);\n  }\n}\n", "a.c"),
+    ("void f(struct S *s) {\n  if (NULL != s->buf) {\n    free(s->buf);\n    s->buf = NULL;\n  }\n}\n", "a.c"),
+    ("void f(int *p) {\n  if (p != nullptr) delete p;\n}\n", "a.cpp"),
+    ("void f(int *p) {\n  if (p) { delete[] p; p = nullptr; }\n}\n", "a.cpp"),
+])
+def test_cs039_reports_null_checks_before_free_and_delete(source, filename):
+    assert lines(source, filename, "CS039") == [2]
+
+
+@pytest.mark.parametrize(("source", "filename"), [
+    ("void f(FILE *fp) {\n  if (fp) fclose(fp);\n}\n", "a.c"),  # fclose(NULL) is undefined
+    ("void f(char *p) {\n  if (p) { free(p); count--; }\n}\n", "a.c"),  # does more than free
+    ("void f(char *p, char *q) {\n  if (p) free(q);\n}\n", "a.c"),
+    ("void f(char *p) {\n  if (p) free(p); else log_missing();\n}\n", "a.c"),
+    ("void f(char *p) {\n  if (p == NULL) free(p);\n}\n", "a.c"),
+    ("void f(char *p) {\n  if (p && owned) free(p);\n}\n", "a.c"),
+    ("void f(int *p) {\n  if (p) release(p);\n}\n", "a.cpp"),
+])
+def test_cs039_ignores_other_guards(source, filename):
+    assert lines(source, filename, "CS039") == []
