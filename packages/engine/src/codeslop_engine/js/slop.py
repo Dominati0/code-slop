@@ -65,3 +65,30 @@ def redundant_temporary(ctx: TreeRuleContext, spec: RuleSpec):
                     message=f"`{name}` is declared on line {line_of(stmt)} only to be returned on the next line.",
                     suggestion=f"Return the value directly: `return {shown};`.",
                     confidence=0.6, evidence=ctx.snippet(stmt, 1), symbol=info.qualified_name)
+
+
+@implements("CS032", *JS)
+def useless_catch(ctx: TreeRuleContext, spec: RuleSpec):
+    """`catch (e) { throw e; }` (ESLint's no-useless-catch)."""
+    for node in syntax.walk(ctx.root):
+        if node.type != "try_statement":
+            continue
+        handler = node.child_by_field_name("handler")
+        if handler is None:
+            continue
+        param = handler.child_by_field_name("parameter")
+        body = handler.child_by_field_name("body")
+        stmts = syntax.statements(body) if body is not None else []
+        if param is None or param.type != "identifier" or len(stmts) != 1 or stmts[0].type != "throw_statement":
+            continue
+        thrown = [c for c in stmts[0].named_children if c.type != "comment"]
+        if len(thrown) != 1 or thrown[0].type != "identifier" or text(thrown[0]) != text(param):
+            continue
+        if node.child_by_field_name("finalizer") is not None:
+            suggestion = "Remove the `catch` clause and keep `try { … } finally { … }`."
+        else:
+            suggestion = ("Remove the `try`/`catch` and let the error propagate. To add context, throw a new error "
+                          "with `{ cause: error }`; to recover, handle it.")
+        yield ctx.finding(spec, handler, severity=Severity.LOW,
+                          message=f"The `try` on line {line_of(node)} only rethrows what it catches.",
+                          suggestion=suggestion, confidence=0.9, evidence=ctx.snippet(handler, 2))

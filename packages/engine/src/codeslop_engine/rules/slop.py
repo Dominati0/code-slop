@@ -45,3 +45,41 @@ def placeholder_code(ctx: RuleContext, spec: RuleSpec):
                                   message=placeholders.message(info.qualified_name, phrase),
                                   suggestion=placeholders.SUGGESTIONS["python"], confidence=0.75,
                                   symbol=info.qualified_name)
+
+
+def _only_reraises(handler: ast.ExceptHandler) -> bool:
+    """`except …: raise` or `except … as e: raise e`."""
+    if len(handler.body) != 1 or not isinstance(handler.body[0], ast.Raise):
+        return False
+    stmt = handler.body[0]
+    if stmt.cause is not None:
+        return False
+    if stmt.exc is None:
+        return True
+    return isinstance(stmt.exc, ast.Name) and handler.name is not None and stmt.exc.id == handler.name
+
+
+@rule("CS032", "useless-catch", Dimension.REDUNDANCY,
+      "A try statement whose every handler only re-raises what it caught (`except Exception as e: raise e`, "
+      "`catch (e) { throw e; }`, `catch (...) { throw; }`).",
+      rationale=("A handler that rethrows unchanged handles nothing: the exception would propagate the same way "
+                 "without it. It adds a block and an indentation level, and suggests error handling that is "
+                 "not there."))
+def useless_catch(ctx: RuleContext, spec: RuleSpec):
+    for node in ast.walk(ctx.tree):
+        if not isinstance(node, ast.Try) or not node.handlers:
+            continue
+        if not all(_only_reraises(h) for h in node.handlers):
+            continue
+        first = node.handlers[0]
+        named = any(isinstance(h.body[0], ast.Raise) and h.body[0].exc is not None for h in node.handlers)
+        if node.finalbody:
+            suggestion = "Remove the `except` clause and keep `try: … finally: …`."
+        else:
+            suggestion = ("Remove the `try`/`except` and let the exception propagate. To add context, raise a new "
+                          "exception `from` the original; to recover, handle it.")
+        if named:
+            suggestion += " (`raise e` also adds a misleading line to the traceback; a bare `raise` would not.)"
+        yield ctx.finding(spec, first, severity=Severity.LOW,
+                          message=f"The `try` on line {node.lineno} only re-raises what it catches.",
+                          suggestion=suggestion, confidence=0.9, evidence=ctx.snippet(first, 2))

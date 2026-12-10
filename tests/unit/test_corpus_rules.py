@@ -135,3 +135,40 @@ def test_cs023_reports_value_assigned_then_returned(source, filename, expected):
 ])
 def test_cs023_ignores_look_alikes(source, filename):
     assert lines(source, filename, "CS023") == []
+
+
+# CS032 useless-catch ---------------------------------------------------------------------------------------
+
+def test_cs032_languages():
+    assert rule_languages("CS032") == ["python", "javascript", "typescript", "cpp"]
+
+
+@pytest.mark.parametrize(("source", "filename", "expected"), [
+    ("def f():\n    try:\n        g()\n    except Exception as e:\n        raise e\n", "a.py", [4]),
+    ("def f():\n    try:\n        g()\n    except ValueError:\n        raise\n    except KeyError:\n        raise\n",
+     "a.py", [4]),
+    ("def f():\n    try:\n        g()\n    except ValueError:\n        raise\n    finally:\n        h()\n", "a.py", [4]),
+    ("function f() {\n  try {\n    g();\n  } catch (err) {\n    throw err;\n  }\n}\n", "a.js", [4]),
+    ("async function f() {\n  try { await g(); } catch (e) { throw e; } finally { h(); }\n}\n", "a.ts", [2]),
+    ("void f() {\n  try { g(); } catch (...) { throw; }\n}\n", "a.cpp", [2]),
+    ("void f() {\n  try { g(); }\n  catch (const std::exception& e) { throw e; }\n}\n", "a.cpp", [3]),
+])
+def test_cs032_reports_handlers_that_only_rethrow(source, filename, expected):
+    assert lines(source, filename, "CS032") == expected
+
+
+@pytest.mark.parametrize(("source", "filename"), [
+    # a re-raising handler that shields a broader one is meaningful
+    ("def f():\n    try:\n        g()\n    except ValueError:\n        raise\n    except Exception:\n        log()\n",
+     "a.py"),
+    ("def f():\n    try:\n        g()\n    except Exception as e:\n        raise RuntimeError('x') from e\n", "a.py"),
+    ("def f():\n    try:\n        g()\n    except Exception as e:\n        log(e)\n        raise\n", "a.py"),
+    ("def f(other):\n    try:\n        g()\n    except Exception:\n        raise other\n", "a.py"),
+    ("function f() {\n  try { g(); } catch (e) { throw new Error('x', { cause: e }); }\n}\n", "a.js"),
+    ("function f() {\n  try { g(); } catch (e) { console.error(e); throw e; }\n}\n", "a.js"),
+    ("function f(x) {\n  try { g(); } catch (e) { throw x; }\n}\n", "a.js"),
+    ("void f() {\n  try { g(); } catch (const A&) { throw; } catch (...) { handle(); }\n}\n", "a.cpp"),
+    ("void f() {\n  try { g(); } catch (...) { cleanup(); throw; }\n}\n", "a.cpp"),
+])
+def test_cs032_ignores_handlers_that_do_something(source, filename):
+    assert lines(source, filename, "CS032") == []

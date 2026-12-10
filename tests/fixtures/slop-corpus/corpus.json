@@ -65,8 +65,10 @@
    "clean": "clean.py",
    "why": "A handler whose whole body is 'raise' or 'raise e' changes nothing except adding indentation (and 'raise e' adds a misleading traceback line).",
    "fix": "Remove the try/except; let the exception propagate. Catch only where you can handle or add context ('raise ConfigError(...) from e').",
-   "rules": [],
-   "detection": "planned",
+   "rules": [
+    "CS032"
+   ],
+   "detection": "rule",
    "signals": []
   },
   {
@@ -268,8 +270,10 @@
    "clean": "clean.js",
    "why": "catch (error) { throw error; } does nothing (ESLint: no-useless-catch).",
    "fix": "Remove the try/catch, or keep try/finally when there is a finally block.",
-   "rules": [],
-   "detection": "planned",
+   "rules": [
+    "CS032"
+   ],
+   "detection": "rule",
    "signals": []
   },
   {
@@ -562,8 +566,10 @@
    "clean": "clean.cpp",
    "why": "catch (...) { throw; } does nothing, and catch (const std::exception& e) { throw e; } is worse: it throws a copy sliced to std::exception, losing the real type.",
    "fix": "Remove the try/catch (or use throw; when you really must rethrow).",
-   "rules": [],
-   "detection": "planned",
+   "rules": [
+    "CS032"
+   ],
+   "detection": "rule",
    "signals": []
   },
   {

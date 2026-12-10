@@ -151,13 +151,14 @@ These rules come from the [slop corpus](../tests/fixtures/slop-corpus/README.md)
 code coding assistants tend to write, each next to a clean rewrite. A pattern became a rule only when it could
 be told apart from legitimate code by reading one file; each rule was run over CPython, Django, Flask,
 requests, Express, lodash, axios, Next.js, VS Code, Redis, curl, Lua, fmt and nlohmann/json (about 25,000
-files) and its hits there were read one by one. The patterns that could not are left to the AI-style
+files) and its hits there were read one by one (for the frequent ones, a sample). The patterns that could not are left to the AI-style
 heuristic, never scored, and are listed in the corpus as `heuristic`.
 
 | ID | Name | Dimension | Languages | What it detects |
 |----|------|-----------|-----------|-----------------|
 | CS023 | `redundant-temporary` | redundancy | Python, JS/TS (C/C++ above) | `x = expr` / `const x = expr;` directly followed by `return x` (ruff's RET504). Skipped when the value spans several lines (the name labels it), when `expr` mentions `x`, for annotated or typed declarations, `global` / `nonlocal` names, names captured by a nested function, destructuring, and `using` declarations. Low, 0.6. Real-world check: 229 hits in 7,220 files, read by sample: all relay a value as described; the rule is a style call, hence the low confidence. |
 | CS031 | `placeholder-code` | reliability | all | A comment inside a function admitting its code is a stand-in: "In a real application, you would…", "for demonstration purposes", "replace with actual …", "placeholder implementation", "dummy data for now", "simulate API call". Comments outside functions (a deliberate null object's documentation) are not read, and test, example and documentation files (`tests/`, `examples/`, `docs/`, `test_*.py`, `*.test.ts`, `*.spec.js`, …) are skipped. One finding per function (medium, 0.75). Real-world check: 5 hits in 24,893 files, among them a genuine "Simplified patch generation - in a real implementation this would…" in VS Code. |
+| CS032 | `useless-catch` | redundancy | Python, JS/TS, C++ | A `try` whose every handler only rethrows what it caught: `except …: raise`, `except … as e: raise e`, `catch (e) { throw e; }` (ESLint's no-useless-catch), `catch (...) { throw; }`. A re-raising handler next to one that does something is kept: it shields that exception from the broader handler. With `finally`, the suggestion keeps `try`/`finally`. In C++ `throw e;` is medium severity: it throws a sliced copy. Low, 0.9. Real-world check: 22 hits in 18,801 files, all handlers that only rethrow (16 in CPython's own tests, which build exception scenarios on purpose; the others in IDLE, `concurrent.interpreters`, Next.js and VS Code). |
 
 ## Thresholds
 

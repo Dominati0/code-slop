@@ -19,6 +19,7 @@ def get_rule(rule_id: str) -> RuleSpec | None:
     return SPECS.get(rule_id.upper())
 
 
+from ..cfamily import corpus as _c_corpus  # noqa: E402, F401
 from ..cfamily import patterns as _c_patterns  # noqa: E402, F401  (registers the C / C++ implementations)
 from ..cfamily import rules as _c_rules  # noqa: E402, F401
 from ..cfamily import safety as _c_safety  # noqa: E402, F401
