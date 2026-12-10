@@ -129,10 +129,12 @@ class DimensionScore:
 
 @dataclass(frozen=True)
 class QualityScore:
-    overall: float
+    overall: float  # min(dimension_average, 100 − issue_density), floored at 0
     dimensions: list[DimensionScore]
     formula: str
     limitations: list[str]
+    dimension_average: float = 100.0  # Σ weight × dimension score
+    issue_density: float = 0.0  # finding points (severity × confidence) per 100 code lines, all dimensions
 
 
 @dataclass(frozen=True)

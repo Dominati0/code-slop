@@ -11,6 +11,11 @@ export function ScoreSummary({ score }: { score: QualityScore }) {
         </span>
         <span className="font-mono text-sm text-neutral-500">/ 100 quality score</span>
       </div>
+      <p className="mt-2 text-xs text-neutral-500" data-testid="score-bounds">
+        {`The lower of the dimension average (${formatScore(score.dimension_average)}) and the issue bound ` +
+          `(${formatScore(Math.max(0, 100 - score.issue_density))}: 100 minus ${score.issue_density.toFixed(1)} ` +
+          "finding points per 100 lines of code)."}
+      </p>
       <dl className="mt-6 grid grid-cols-[8.5rem_1fr_2.5rem] items-center gap-x-4 gap-y-2.5 text-sm">
         {score.dimensions.map((d) => (
           <div key={d.dimension} className="contents">

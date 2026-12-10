@@ -15,9 +15,9 @@
   "results": [
    {
     "n": 100,
-    "median_ns": 16090.9375,
-    "min_ns": 15829.09765625,
-    "max_ns": 17053.84765625,
+    "median_ns": 14105.5546875,
+    "min_ns": 14007.515625,
+    "max_ns": 14432.46484375,
     "samples": 7,
     "loops": 256,
     "peak_memory_bytes": 1512,
@@ -29,9 +29,9 @@
    },
    {
     "n": 1000,
-    "median_ns": 1456882.5,
-    "min_ns": 1346992.75,
-    "max_ns": 1936971.25,
+    "median_ns": 1222756.0,
+    "min_ns": 1201190.25,
+    "max_ns": 1334330.0,
     "samples": 7,
     "loops": 4,
     "peak_memory_bytes": 13480,
@@ -43,9 +43,9 @@
    },
    {
     "n": 10000,
-    "median_ns": 149462199.0,
-    "min_ns": 147422569.0,
-    "max_ns": 164557535.0,
+    "median_ns": 121918837.0,
+    "min_ns": 121559550.0,
+    "max_ns": 123187829.0,
     "samples": 7,
     "loops": 1,
     "peak_memory_bytes": 133128,
@@ -57,7 +57,7 @@
    }
   ],
   "growth": {
-   "exponent": 1.98,
+   "exponent": 1.97,
    "sizes_used": [
     100,
     1000,
@@ -72,9 +72,9 @@
   "results": [
    {
     "n": 100,
-    "median_ns": 4362.826171875,
-    "min_ns": 3974.423828125,
-    "max_ns": 4642.6123046875,
+    "median_ns": 3168.6611328125,
+    "min_ns": 3141.109375,
+    "max_ns": 3260.0595703125,
     "samples": 7,
     "loops": 1024,
     "peak_memory_bytes": 3872,
@@ -86,9 +86,9 @@
    },
    {
     "n": 1000,
-    "median_ns": 50432.984375,
-    "min_ns": 42554.15625,
-    "max_ns": 53129.09375,
+    "median_ns": 34205.453125,
+    "min_ns": 33551.453125,
+    "max_ns": 35614.859375,
     "samples": 7,
     "loops": 64,
     "peak_memory_bytes": 51744,
@@ -100,11 +100,11 @@
    },
    {
     "n": 10000,
-    "median_ns": 671992.5,
-    "min_ns": 657036.5,
-    "max_ns": 698098.75,
+    "median_ns": 440898.0625,
+    "min_ns": 437166.5625,
+    "max_ns": 469088.625,
     "samples": 7,
-    "loops": 4,
+    "loops": 16,
     "peak_memory_bytes": 777504,
     "output_digest": "0104bde4027d2998",
     "output": {
@@ -114,7 +114,7 @@
    }
   ],
   "growth": {
-   "exponent": 1.09,
+   "exponent": 1.07,
    "sizes_used": [
     100,
     1000,
@@ -128,19 +128,19 @@
   {
    "n": 100,
    "outputs_match": true,
-   "speedup": 3.69,
+   "speedup": 4.45,
    "memory_ratio": 2.56
   },
   {
    "n": 1000,
    "outputs_match": true,
-   "speedup": 28.89,
+   "speedup": 35.75,
    "memory_ratio": 3.84
   },
   {
    "n": 10000,
    "outputs_match": true,
-   "speedup": 222.42,
+   "speedup": 276.52,
    "memory_ratio": 5.84
   }
  ],

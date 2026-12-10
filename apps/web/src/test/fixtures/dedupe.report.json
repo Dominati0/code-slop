@@ -74,7 +74,7 @@
   ]
  },
  "score": {
-  "overall": 97.28,
+  "overall": 90.4,
   "dimensions": [
    {
     "dimension": "efficiency",
@@ -134,13 +134,16 @@
     "deductions": []
    }
   ],
-  "formula": "overall = \u03a3 weight[d] \u00d7 score[d]; score[d] = max(0, 100 \u2212 \u03a3 deductions[d]); finding deduction = severity_points \u00d7 confidence \u00f7 size_factor, size_factor = max(1, \u221a(code_lines \u00f7 100))",
+  "formula": "overall = min(dimension_average, issue_bound); dimension_average = \u03a3 weight[d] \u00d7 score[d]; score[d] = max(0, 100 \u2212 \u03a3 deductions[d]); issue_bound = max(0, 100 \u2212 issue_density); issue_density = \u03a3 severity_points \u00d7 confidence over all findings \u00d7 100 \u00f7 max(100, code_lines); finding deduction = severity_points \u00d7 confidence \u00f7 size_factor, size_factor = max(1, \u221a(code_lines \u00f7 100))",
   "limitations": [
    "Scores reflect only what the static rules and metrics can see; a high score is not proof of good design.",
    "Rules are heuristics with stated confidence; some findings may be intentional in context.",
    "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
    "The maintainability index is an empirical formula calibrated on other codebases.",
-   "AI-style pattern assessment is never part of this score."
-  ]
+   "AI-style pattern assessment is never part of this score.",
+   "21 of 28 rules are implemented for Python; the others are specific to other languages (see docs/rules.md)."
+  ],
+  "dimension_average": 97.28,
+  "issue_density": 9.6
  }
 }

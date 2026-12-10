@@ -9,15 +9,50 @@ never part of this score.
 ## Formula
 
 ```
-overall      = Σ weight[d] × score[d]
-score[d]     = max(0, 100 − Σ deductions[d])
-finding      = severity_points × confidence ÷ size_factor
-size_factor  = max(1, √(code_lines ÷ 100))
+overall            = min(dimension_average, issue_bound)
+dimension_average  = Σ weight[d] × score[d]
+score[d]           = max(0, 100 − Σ deductions[d])
+finding            = severity_points × confidence ÷ size_factor
+size_factor        = max(1, √(code_lines ÷ 100))
+issue_bound        = max(0, 100 − issue_density)
+issue_density      = Σ (severity_points × confidence) over all findings × 100 ÷ max(100, code_lines)
 ```
 
-`size_factor` makes the score reflect issue *density*: a file with 400 lines of
-code needs about twice as many findings as a 100-line file to lose the same
-points. Files under 100 lines are not dampened.
+`size_factor` dampens each dimension's deductions in larger files: a file with
+400 lines of code needs about twice as many findings as a 100-line file to lose
+the same dimension points. Files under 100 lines are not dampened.
+
+The JSON report carries both halves (`score.dimension_average` and
+`score.issue_density`), and the CLI and web report show which one set the
+score.
+
+### Why the overall score has an issue bound
+
+Up to v0.2.0 the overall score was the weighted average alone. A weight caps
+what one dimension can cost (a dimension with weight 0.15 can take at most 15
+points off the total, and a medium finding costs it 12 × 0.15 = 1.8), and
+findings tend to pile up in two or three dimensions while the others stay at
+100. A file could therefore be full of findings and still look good: an AI's
+answer to "write the most slop code you can" (now
+`tests/fixtures/c/enterprise.c`) averages 86.8 across the dimensions with 26
+findings in 269 lines, and the Python sloppy fixture averages 82.5 with
+17 findings in 43 lines.
+
+The issue bound counts every finding in full, whatever its dimension, as a rate
+per 100 lines of code, so a long file is judged by the same rate as a short
+one: one low finding (6 points × confidence) per 50 lines costs about 10 points,
+a finding every ten lines costs about 55. It uses the same severity points and
+confidences as the dimensions, so it adds no new constants. Metric deductions
+(complexity, maintainability index, long lines, Big-O) stay in their dimensions
+only: they measure the whole file rather than counting problems.
+
+The bound was checked on code it was not tuned on. On the 157 C and C++ files
+of this machine's toolchains and Python packages (CPython extension modules,
+mypyc's runtime, Ruby gems, X11 transport code), the median score is 93.9 and
+the lowest 68.2; on 360 Python files (this repository and the standard library)
+the median is 91.1; on 339 JavaScript and TypeScript files the median is 92.0,
+with minified bundles (one 6,000-character line) at the bottom. The enterprise
+fixture scores 42.1, below every one of those C files.
 
 ## Weights
 
@@ -25,11 +60,11 @@ points. Files under 100 lines are not dampened.
 |-----------|-------:|--------|
 | Efficiency | 0.20 | CS006, CS008, CS010; estimated time complexity ≥ O(n²) |
 | Complexity | 0.15 | CS005; average cyclomatic complexity |
-| Redundancy | 0.15 | CS001, CS002, CS003 |
-| Readability | 0.15 | CS004, CS009, CS015; lines over 100 characters |
+| Redundancy | 0.15 | CS001, CS002, CS003, CS022, CS023, CS024, CS025, CS026 |
+| Readability | 0.15 | CS004, CS009, CS015, CS019, CS021; lines over 100 characters |
 | Maintainability | 0.15 | average function maintainability index |
-| Simplicity | 0.10 | CS007, CS011, CS012, CS016 |
-| Reliability | 0.10 | CS013, CS014, CS017 |
+| Simplicity | 0.10 | CS007, CS011, CS012, CS016, CS018, CS020, CS027 |
+| Reliability | 0.10 | CS013, CS014, CS017, CS028 |
 
 ## Severity points
 
@@ -132,3 +167,6 @@ points or cancels a deduction.
 * The maintainability index is an empirical formula calibrated on other codebases.
 * Weights and severity points are a starting calibration and will be revised
   against real-world code. Changes will be recorded in the changelog.
+* The issue bound counts findings, so a rule that fires wrongly costs more than
+  it did under the weighted average alone. Rules stay conservative for that
+  reason (see "Design principles for rules" in docs/rules.md).

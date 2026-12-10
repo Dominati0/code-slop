@@ -29,10 +29,31 @@ def test_sloppy_code_scores_lower_and_every_deduction_is_explained(fixture_sourc
             assert d.points > 0 and d.reason and d.source
 
 
-def test_overall_is_weighted_sum():
+def test_overall_is_the_lower_of_weighted_sum_and_issue_bound():
     report = run("def f(a=[]):\n    x = 1\n    return a\n")
-    expected = sum(d.score * d.weight for d in report.score.dimensions)
-    assert abs(report.score.overall - expected) < 1e-9
+    average = sum(d.score * d.weight for d in report.score.dimensions)
+    assert abs(report.score.dimension_average - average) < 1e-9
+    points = sum(SEVERITY_POINTS[f.severity] * f.confidence for f in report.findings)
+    assert abs(report.score.issue_density - points) < 1e-9  # under 100 lines: points per 100 lines = points
+    assert report.score.overall == min(average, 100 - points)
+
+
+def test_issue_density_is_per_100_code_lines():
+    from codeslop_engine.models import Finding, Location, Severity
+    from codeslop_engine.scoring import issue_density
+
+    finding = Finding("CS001", "unused-variable", Severity.MEDIUM, Dimension.REDUNDANCY, "m", Location(1, 1), "",
+                      0.5, "")
+    assert issue_density([finding], 50) == 6  # files under 100 lines count as 100
+    assert issue_density([finding, finding], 400) == 3
+
+
+def test_many_findings_cannot_average_out():
+    # Ten unused variables in one small function: redundancy collapses, the six other dimensions stay at 100.
+    body = "".join(f"    v{i} = {i}\n" for i in range(10))
+    report = run(f"def f():\n{body}    return 0\n")
+    assert report.score.dimension_average > 85
+    assert report.score.overall < 50
 
 
 def test_finding_deduction_formula():

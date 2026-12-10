@@ -11,7 +11,7 @@ from .js.parser import JS_LANGUAGES
 from .metrics import compute_metrics
 from .models import SCHEMA_VERSION, AnalysisReport, Finding, Strength
 from .parser import detect_language, parse
-from .rules import IMPLEMENTATIONS, RuleContext, rules_for
+from .rules import SPECS, RuleContext, rules_for
 from .scoring import score
 from .strengths import find_strengths
 from .treesitter.context import TreeRuleContext
@@ -62,19 +62,19 @@ def analyze(
     limitations: list[str] = []
     strengths: list[Strength] = []
     if language in JS_LANGUAGES:
-        ctx = TreeRuleContext(tree=parsed.tree, source=source, config=config, language=language,
+        ctx = TreeRuleContext(tree=parsed.tree, source=source, config=config, language=language, filename=filename,
                               functions=list(js_metrics.DIALECT.iter_functions(parsed.tree.root_node)))
         metrics = js_metrics.compute_metrics(parsed.tree, source)
         limitations = [
-            f"{len(rules_for(language))} of {len(IMPLEMENTATIONS['python'])} rules are implemented for "
+            f"{len(rules_for(language))} of {len(SPECS)} rules are implemented for "
             "JavaScript/TypeScript; the others rest on Python-specific semantics (see docs/rules.md).",
         ]
     elif language in C_LANGUAGES:
-        ctx = TreeRuleContext(tree=parsed.tree, source=source, config=config, language=language,
+        ctx = TreeRuleContext(tree=parsed.tree, source=source, config=config, language=language, filename=filename,
                               functions=list(c_metrics.DIALECT.iter_functions(parsed.tree.root_node)))
         metrics = c_metrics.compute_metrics(parsed.tree, source)
         limitations = [
-            f"{len(rules_for(language))} of {len(IMPLEMENTATIONS['python'])} rules are implemented for "
+            f"{len(rules_for(language))} of {len(SPECS)} rules are implemented for "
             f"{'C++' if language == 'cpp' else 'C'}; the others rest on semantics that do not carry over "
             "(see docs/rules.md).",
             "The file was read without the preprocessor: macros are not expanded, so calls to macros count as "
@@ -87,6 +87,11 @@ def analyze(
     else:
         ctx = RuleContext(tree=parsed.tree, source=source, config=config)
         metrics = compute_metrics(parsed.tree, source)
+        if len(rules_for(language)) < len(SPECS):
+            limitations = [
+                f"{len(rules_for(language))} of {len(SPECS)} rules are implemented for Python; the others are "
+                "specific to other languages (see docs/rules.md).",
+            ]
     findings: list[Finding] = [f for _, check in rules_for(language) for f in check(ctx)]
     findings.sort(key=lambda f: (f.location.line, f.location.column, _SEVERITY_ORDER[f.severity.value], f.rule_id))
 

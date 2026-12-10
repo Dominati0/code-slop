@@ -22,6 +22,11 @@ evidence, a confidence between 0 and 1, and a suggested improvement.
 | CS015 | `long-function` | readability | A function longer than the line limit. |
 | CS016 | `too-many-parameters` | simplicity | More parameters than the limit (`self`/`cls` excluded). |
 | CS017 | `silenced-exception` | reliability | An exception handler whose body is only `pass` or `...`. |
+| CS018 | `single-iteration-loop` | simplicity | A loop whose constant bounds make it run exactly once (or never): `for _ in range(1)`, `for v in [x]`, or `i = 0` … `while i < 1: …; i += 1`. |
+| CS019 | `self-comparison` | readability | A value compared with itself (`x != x`, `x < x`): always true or false, or an obscure NaN test. Operands with calls are skipped. |
+| CS020 | `collapsible-if` | simplicity | An `if` without `else` whose only statement is another `if` without `else` (as ruff's SIM102 and Sonar's S1066). A chain is reported once. |
+| CS021 | `banner-comments` | readability | Decorative banners (a run of 8 or more `=`, `-`, `*`, `#`, …) above nearly every definition: at least three banners, at least half of them heading a single definition, and at least one banner for every two definitions. Reported once per file. |
+| CS022–CS028 | | | C and C++ only; see below. |
 
 ## JavaScript and TypeScript
 
@@ -40,6 +45,12 @@ semantics support, so some are adapted and five are not ported.
 | CS011 | A function declaration or `const f = (…) => g(…)` that only forwards its parameters. Methods, object properties, class fields, `async` and generator functions are skipped; forwarding to a method (`this`-binding) or with typed parameters gets lower confidence. |
 | CS012 | `if (c) return true; else return false;` and `c ? true : false`. `x === true` is not reported: strict equality is also a type check in JavaScript. |
 | CS017 | An empty `catch` block or an empty `.catch(() => {})` callback. Lower confidence when the block contains a comment. |
+| CS018 | `for (let i = 0; i < 1; i++)` and `let c = 0;` … `while (c < 1) { …; c++; }`, as in C (closures that write `c` keep the loop). |
+| CS019 | `x !== x` and friends; suggests `Number.isNaN(x)`. |
+| CS020, CS021 | As for C. |
+
+CS022–CS028 are not ported: they rest on C's value semantics, headers and
+fixed-size buffers.
 
 Not ported, because their premise does not hold in JavaScript:
 
@@ -66,7 +77,7 @@ reported as syntax errors rather than analysed from a partial tree.
 The same rule IDs apply to C (`.c`, `.h`) and C++ (`.cpp`, `.cc`, `.cxx`,
 `.c++`, `.hpp`, `.hh`, `.hxx`, `.h++`, `.ipp`), parsed with Tree-sitter. A
 `.h` header is read with the C grammar, or the C++ one when that reads it
-better. Seven rules are implemented for C and ten for C++.
+better. 18 rules are implemented for C and 20 for C++.
 
 | ID | In C / C++ |
 |----|------------|
@@ -77,6 +88,30 @@ better. Seven rules are implemented for C and ten for C++.
 | CS009 (C++) | `for (size_t i = 0; i < v.size(); ++i)` whose body uses `i` only to read `v[i]`; suggests a range-for. Writes, `&v[i]` and other uses of `i` keep the loop. |
 | CS012 | `if (c) return true; else return false;` and `c ? true : false`. The suggestion keeps the condition when it is already a comparison, and otherwise converts it explicitly (`static_cast<bool>(c)` in C++, `(c) != 0` in C). `x == true` is not reported: for an integer it is not the same as `x`. `if constexpr` is skipped. |
 | CS017 (C++) | An empty `catch` block, including `catch (...) {}`. Lower confidence when the block contains a comment. |
+| CS001 (C) | In C (not C++, and not in `.h` files, which may be C++), locals of struct, union, enum and typedef'd types count too: C types have no constructor or destructor. |
+| CS012 | Also `return 1;` / `return 0;`, C's spelling of a boolean result. |
+| CS018 | `for (i = 0; i < 1; i++)` with integer literal bounds and a step of ±1 that the body does not change (nor take the address of), and `int n = 0;` … `while (n < 1) { …; n++; }` where that increment is the only write to `n` in the function. `do { … } while (0)` is not reported: it is the standard macro idiom. |
+| CS019 | Suggests `isnan(x)` (`std::isnan` in C++). Operands may be names, fields and subscripts, not calls or increments. |
+| CS020 | `if constexpr` and C++17 `if (init; cond)` are not merged. |
+| CS021 | Definitions are functions, methods, lambdas, types and classes. |
+
+Rules specific to C and C++ (their premise rests on C's value semantics, headers, the
+preprocessor or fixed-size buffers):
+
+| ID | Name | Dimension | What it detects |
+|----|------|-----------|-----------------|
+| CS022 | `redundant-assignment` | redundancy | `x = K;` where the local scalar `x` already holds the literal `K` on every path, found by constant propagation over the function's structured statements (branches joined by intersection; a loop or `switch` forgets what it writes). Functions with `goto`, inline assembly or (C++) lambdas are skipped, as are variables whose address is taken and, in C++, variables passed by name to a call (it may take a reference). Reported once per variable. |
+| CS023 | `redundant-temporary` | redundancy | `T y = x;` where `x` is a scalar local or parameter of the same type and neither changes afterwards; or `y = expr;` / `T y = expr;` immediately followed by `return y;` when `y` has the function's return type. Different types are skipped: the conversion may be the point. |
+| CS024 | `loop-without-effect` | redundancy | A counted `for` loop directly in a function body whose writes all go to scalar locals that are never read afterwards (the next statement that mentions them overwrites them, or none does), and whose calls are all to pure functions: the C library's (`strlen`, `sqrt`, `isdigit`, …) or the file's own functions that only read their arguments and write their own locals (C only; C++ overloads are not resolved). Returns, `while` loops, `switch` and writes through pointers, fields or arrays keep the loop. |
+| CS025 (C) | `unused-include` | redundancy | `#include <h>` for a standard header (assert, ctype, errno, float, limits, math, stdbool, stddef, stdint, stdio, stdlib, string, time) none of whose names appears in the file (comments and strings excluded, macro bodies included); or one whose only names used are shared with another included header that is needed anyway (`<stdlib.h>` included for `NULL` next to `<stdio.h>`), unless the header is where those names belong (`<stddef.h>` for `NULL`). Headers are listed with common POSIX additions. Not reported in headers, in C++, or before a local `#include "…"` that may rely on it. |
+| CS026 | `unused-definition` | redundancy | In a source file (not a header): a `#define` never used (except `_`-prefixed feature macros and macros defined before an `#include`, which may configure it); a file-level type whose names (typedef name, tag, enumerators) never appear again; a `static` function never referenced; and, at confidence 0.6, a non-static function never referenced in a file that defines `main`. Functions with an attribute on their definition or prototype (`__attribute__((constructor))`) are skipped. |
+| CS027 | `intermediate-buffer` | simplicity | A local `char` array used exactly twice: written by `sprintf` / `snprintf` / `strcpy` / `memcpy` / …, then read once as the source of `strcpy` / `strncpy` / `memcpy` / `strcat`. Suggests writing to the destination directly. |
+| CS028 | `unbounded-string-write` | reliability | `gets` (high); `sprintf` / `vsprintf`; `strcpy` / `strcat` whose source is not a string literal; and `scanf` / `fscanf` / `sscanf` with a literal format containing `%s` or `%[` without a width. Confidence is 0.6 for `sprintf` and `strcpy`, whose arguments may be known to fit. |
+
+The pattern "verify the result by computing it again" (a `verify_calculation(a, b, r)`
+that recomputes `a + b`) is not a rule: telling a deliberate cross-check from a
+redundant one needs to know that two different-looking computations are the
+same, which static analysis of one file cannot prove.
 
 Not ported, because their premise does not hold in C or C++:
 
@@ -88,6 +123,9 @@ Not ported, because their premise does not hold in C or C++:
   amortised O(1).
 * **CS011 trivial-wrapper**: thin wrappers are how C keeps a stable ABI and how
   headers expose inline APIs.
+* **CS025 unused-include** in C++: standard library headers include each other
+  in implementation-defined ways, so "nothing from it is used" cannot be read
+  from one file.
 * **CS013 bare-except**: its premise (catching Ctrl+C and interpreter shutdown)
   is Python's; an empty `catch (...)` is still reported by CS017.
 * **CS014 mutable-default-argument**: C++ evaluates default arguments on every
