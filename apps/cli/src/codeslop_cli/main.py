@@ -1,0 +1,167 @@
+"""`codeslop` command-line entry point.
+
+Exit codes:
+  0  analysis completed and no quality gate failed
+  1  a quality gate failed (--fail-under / --fail-on)
+  2  usage or input error (missing file, unsupported language, file too large, ...)
+  3  at least one file could not be parsed (syntax error)
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from enum import StrEnum
+from pathlib import Path
+from typing import Annotated, Any
+
+import codeslop_engine
+import typer
+from codeslop_engine import AnalysisReport, SourceTooLargeError, UnsupportedLanguageError, all_rules, analyze
+from rich.console import Console
+
+from . import __version__
+from .files import InputError, collect_files, read_source
+from .render import render_report, render_rules, render_summary
+
+EXIT_OK, EXIT_GATE_FAILED, EXIT_INPUT_ERROR, EXIT_SYNTAX_ERROR = 0, 1, 2, 3
+SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3}
+
+app = typer.Typer(
+    name="codeslop",
+    help="Find unnecessary complexity and inefficiency in your code. No AI key needed.",
+    add_completion=False,
+    no_args_is_help=True,
+    pretty_exceptions_enable=False,
+)
+
+
+class OutputFormat(StrEnum):
+    text = "text"
+    json = "json"
+
+
+class GateSeverity(StrEnum):
+    low = "low"
+    medium = "medium"
+    high = "high"
+
+
+def _version_callback(value: bool) -> None:
+    if value:
+        typer.echo(f"codeslop {__version__} (engine {codeslop_engine.__version__})")
+        raise typer.Exit()
+
+
+@app.callback()
+def main(
+    version: Annotated[
+        bool, typer.Option("--version", "-V", help="Show the version and exit.", callback=_version_callback,
+                           is_eager=True)
+    ] = False,
+) -> None:
+    """Code Slop: make your code worth keeping."""
+
+
+@app.command("analyze")
+def analyze_command(
+    paths: Annotated[list[Path], typer.Argument(help="Files or directories to analyse. Use '-' for stdin.")],
+    output_format: Annotated[OutputFormat, typer.Option("--format", "-f", help="Report format on stdout.")] = (
+        OutputFormat.text
+    ),
+    explain: Annotated[
+        bool, typer.Option("--explain", help="Show evidence, rationale, suggestions and complexity reasoning.")
+    ] = False,
+    output: Annotated[
+        Path | None, typer.Option("--output", "-o", help="Also write the JSON report to this file.")
+    ] = None,
+    fail_under: Annotated[
+        float | None, typer.Option(help="Exit with code 1 if any file scores below this (0–100).", min=0, max=100)
+    ] = None,
+    fail_on: Annotated[
+        GateSeverity | None, typer.Option(help="Exit with code 1 if any finding has at least this severity.")
+    ] = None,
+) -> None:
+    """Analyse source files and report findings, metrics and a quality score."""
+    err = Console(stderr=True)
+    try:
+        reports = _run(paths)
+    except InputError as exc:
+        err.print(f"[bold red]error:[/] {exc}", highlight=False)
+        raise typer.Exit(EXIT_INPUT_ERROR) from None
+
+    payload = _json_payload(reports)
+    if output is not None:
+        try:
+            output.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        except OSError as exc:
+            err.print(f"[bold red]error:[/] cannot write {output}: {exc.strerror}", highlight=False)
+            raise typer.Exit(EXIT_INPUT_ERROR) from None
+
+    if output_format is OutputFormat.json:
+        sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+    else:
+        console = Console()
+        for report in reports:
+            render_report(console, report, explain=explain)
+        if len(reports) > 1:
+            render_summary(console, reports)
+        if output is not None:
+            console.print(f"\nJSON report written to {output}", highlight=False)
+
+    raise typer.Exit(_exit_code(reports, fail_under, fail_on))
+
+
+@app.command("rules")
+def rules_command() -> None:
+    """List every static analysis rule."""
+    render_rules(Console(), all_rules())
+
+
+def _run(paths: list[Path]) -> list[AnalysisReport]:
+    if [str(p) for p in paths] == ["-"]:
+        return [_analyze_one(sys.stdin.read(), None)]
+    if any(str(p) == "-" for p in paths):
+        raise InputError("'-' (stdin) cannot be combined with other paths")
+    return [_analyze_one(read_source(path), str(path)) for path in collect_files(paths)]
+
+
+def _analyze_one(source: str, filename: str | None) -> AnalysisReport:
+    try:
+        return analyze(source, filename=filename, language=None if filename else "python")
+    except (UnsupportedLanguageError, SourceTooLargeError) as exc:
+        raise InputError(f"{filename or '<stdin>'}: {exc}") from exc
+
+
+def _json_payload(reports: list[AnalysisReport]) -> dict[str, Any]:
+    """One input gives exactly the engine's report (same shape as the API); several give a wrapper."""
+    if len(reports) == 1:
+        return reports[0].to_dict()
+    scored = [r.score.overall for r in reports if r.parsed and r.score]
+    return {
+        "schema_version": reports[0].schema_version,
+        "engine_version": codeslop_engine.__version__,
+        "summary": {
+            "files": len(reports),
+            "parsed": len(scored),
+            "findings": sum(len(r.findings) for r in reports),
+            "mean_score": round(sum(scored) / len(scored), 2) if scored else None,
+        },
+        "reports": [r.to_dict() for r in reports],
+    }
+
+
+def _exit_code(reports: list[AnalysisReport], fail_under: float | None, fail_on: GateSeverity | None) -> int:
+    if any(not r.parsed for r in reports):
+        return EXIT_SYNTAX_ERROR
+    if fail_under is not None and any(r.score.overall < fail_under for r in reports):
+        return EXIT_GATE_FAILED
+    if fail_on is not None:
+        threshold = SEVERITY_RANK[fail_on.value]
+        if any(SEVERITY_RANK[f.severity.value] >= threshold for r in reports for f in r.findings):
+            return EXIT_GATE_FAILED
+    return EXIT_OK
+
+
+if __name__ == "__main__":
+    app()

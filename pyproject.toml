@@ -3,7 +3,7 @@ name = "code-slop-workspace"
 version = "0.1.0.dev0"
 description = "Code Slop monorepo (Python workspace root; not published)."
 requires-python = ">=3.11"
-dependencies = ["codeslop-engine", "codeslop-api"]
+dependencies = ["codeslop-engine", "codeslop-api", "codeslop"]
 
 [dependency-groups]
 dev = ["pytest>=8", "httpx2>=2", "ruff>=0.8"]
@@ -12,11 +12,12 @@ dev = ["pytest>=8", "httpx2>=2", "ruff>=0.8"]
 package = false
 
 [tool.uv.workspace]
-members = ["packages/engine", "services/api"]
+members = ["packages/engine", "services/api", "apps/cli"]
 
 [tool.uv.sources]
 codeslop-engine = { workspace = true }
 codeslop-api = { workspace = true }
+codeslop = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

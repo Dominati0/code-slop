@@ -11,7 +11,8 @@ _MUTABLE_FACTORIES = {"list", "dict", "set", "defaultdict", "OrderedDict", "Coun
 
 
 @rule("CS013", "bare-except", Dimension.RELIABILITY,
-      "`except:` catches everything, including KeyboardInterrupt and SystemExit.")
+      "`except:` catches everything, including KeyboardInterrupt and SystemExit.",
+      rationale="A bare `except:` also catches Ctrl+C and interpreter shutdown, and hides the real error.")
 def bare_except(ctx: RuleContext, spec: RuleSpec):
     for node in ast.walk(ctx.tree):
         if isinstance(node, ast.ExceptHandler) and node.type is None:
@@ -26,7 +27,8 @@ def bare_except(ctx: RuleContext, spec: RuleSpec):
 
 
 @rule("CS014", "mutable-default-argument", Dimension.RELIABILITY,
-      "A mutable default value is created once and shared across calls.")
+      "A mutable default value is created once and shared across calls.",
+      rationale="Default values are evaluated once, so a mutable default keeps changes from one call to the next.")
 def mutable_default_argument(ctx: RuleContext, spec: RuleSpec):
     for info in ctx.functions:
         args = info.node.args
@@ -49,7 +51,9 @@ def mutable_default_argument(ctx: RuleContext, spec: RuleSpec):
 
 
 @rule("CS017", "silenced-exception", Dimension.RELIABILITY,
-      "An exception handler does nothing, so failures disappear without a trace.")
+      "An exception handler does nothing, so failures disappear without a trace.",
+      rationale=("Swallowing an exception silently turns a visible failure into wrong behaviour later, far from "
+                 "the cause."))
 def silenced_exception(ctx: RuleContext, spec: RuleSpec):
     for node in ast.walk(ctx.tree):
         if not isinstance(node, ast.ExceptHandler):

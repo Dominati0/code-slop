@@ -1,0 +1,123 @@
+"""The CLI is a thin shell over the engine: same results, clear output, documented exit codes."""
+
+import json
+from pathlib import Path
+
+import pytest
+from codeslop_cli import __version__
+from codeslop_cli.main import app
+from codeslop_engine import analyze
+from typer.testing import CliRunner
+
+FIXTURES = Path(__file__).parent.parent / "fixtures" / "python"
+SLOPPY = FIXTURES / "sloppy.py"
+CLEAN = FIXTURES / "clean.py"
+
+
+@pytest.fixture
+def cli():
+    runner = CliRunner(env={"COLUMNS": "160", "NO_COLOR": "1"})
+
+    def invoke(*args: str, **kwargs):
+        return runner.invoke(app, [str(a) for a in args], **kwargs)
+
+    return invoke
+
+
+def test_version(cli):
+    result = cli("--version")
+    assert result.exit_code == 0
+    assert __version__ in result.stdout
+
+
+def test_text_report_shows_score_findings_and_metrics(cli):
+    result = cli("analyze", SLOPPY)
+    assert result.exit_code == 0
+    expected = analyze(SLOPPY.read_text(), filename=str(SLOPPY))
+    assert f"{expected.score.overall:5.1f}" in result.stdout
+    assert f"Findings ({len(expected.findings)}" in result.stdout
+    for rule_id in {f.rule_id for f in expected.findings}:
+        assert rule_id in result.stdout
+    assert "OrderProcessor.process" in result.stdout and "O(n^2) (est.)" in result.stdout
+
+
+def test_explain_adds_rationale_suggestions_and_reasoning(cli):
+    result = cli("analyze", SLOPPY, "--explain")
+    assert result.exit_code == 0
+    assert "Why it matters" in result.stdout
+    assert "Suggestion" in result.stdout
+    assert "Score impact" in result.stdout
+    assert "Complexity reasoning" in result.stdout
+    assert "derived from the outer loop variable" in result.stdout
+
+
+def test_clean_file_has_no_findings(cli):
+    result = cli("analyze", CLEAN)
+    assert result.exit_code == 0
+    assert "No findings." in result.stdout and "100.0" in result.stdout
+
+
+def test_json_for_one_file_matches_engine_exactly(cli):
+    result = cli("analyze", SLOPPY, "--format", "json")
+    assert result.exit_code == 0
+    assert json.loads(result.stdout) == analyze(SLOPPY.read_text(), filename=str(SLOPPY)).to_dict()
+
+
+def test_json_for_directory_wraps_reports_with_summary(cli):
+    result = cli("analyze", FIXTURES, "-f", "json")
+    data = json.loads(result.stdout)
+    assert data["summary"]["files"] == 2 == len(data["reports"])
+    assert {Path(r["filename"]).name for r in data["reports"]} == {"clean.py", "sloppy.py"}
+
+
+def test_output_file_receives_json(cli, tmp_path):
+    out = tmp_path / "report.json"
+    result = cli("analyze", SLOPPY, "--output", out)
+    assert result.exit_code == 0
+    assert json.loads(out.read_text())["filename"] == str(SLOPPY)
+    assert "JSON report written" in result.stdout
+
+
+def test_stdin(cli):
+    result = cli("analyze", "-", "-f", "json", input="def f(a=[]):\n    return a\n")
+    data = json.loads(result.stdout)
+    assert data["filename"] is None and data["findings"][0]["rule_id"] == "CS014"
+
+
+def test_missing_file_exits_2(cli):
+    result = cli("analyze", "does-not-exist.py")
+    assert result.exit_code == 2
+    assert "no such file" in result.stderr
+
+
+def test_unsupported_language_exits_2(cli, tmp_path):
+    source = tmp_path / "main.c"
+    source.write_text("int main(void) { return 0; }\n")
+    result = cli("analyze", source)
+    assert result.exit_code == 2
+    assert "not supported yet" in result.stderr
+
+
+def test_syntax_error_exits_3(cli, tmp_path):
+    bad = tmp_path / "bad.py"
+    bad.write_text("def f(:\n")
+    result = cli("analyze", bad)
+    assert result.exit_code == 3
+    assert "Syntax error at line 1" in result.stdout
+
+
+def test_fail_under_gate(cli):
+    assert cli("analyze", SLOPPY, "--fail-under", "90").exit_code == 1
+    assert cli("analyze", SLOPPY, "--fail-under", "50").exit_code == 0
+
+
+def test_fail_on_severity_gate(cli):
+    assert cli("analyze", SLOPPY, "--fail-on", "medium").exit_code == 1
+    assert cli("analyze", SLOPPY, "--fail-on", "high").exit_code == 0
+    assert cli("analyze", CLEAN, "--fail-on", "low").exit_code == 0
+
+
+def test_rules_command_lists_catalogue(cli):
+    result = cli("rules")
+    assert result.exit_code == 0
+    assert "CS001" in result.stdout and "CS017" in result.stdout

@@ -11,13 +11,14 @@ from .analyzer import SourceTooLargeError, analyze
 from .config import EngineConfig
 from .models import AnalysisReport, Finding, Severity
 from .parser import SUPPORTED_LANGUAGES, UnsupportedLanguageError, detect_language
-from .rules import all_rules
+from .rules import RuleSpec, all_rules, get_rule
 
 __all__ = [
     "SUPPORTED_LANGUAGES",
     "AnalysisReport",
     "EngineConfig",
     "Finding",
+    "RuleSpec",
     "Severity",
     "SourceTooLargeError",
     "UnsupportedLanguageError",
@@ -25,4 +26,5 @@ __all__ = [
     "all_rules",
     "analyze",
     "detect_language",
+    "get_rule",
 ]

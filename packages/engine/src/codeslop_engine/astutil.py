@@ -131,10 +131,10 @@ def snippet(source_lines: list[str], node: ast.AST, max_lines: int = 3) -> str:
     start = getattr(node, "lineno", 1) - 1
     end = getattr(node, "end_lineno", start + 1)
     lines = source_lines[start:min(end, start + max_lines)]
-    text = "\n".join(line.rstrip() for line in lines)
+    text = textwrap.dedent("\n".join(line.rstrip() for line in lines))
     if end - start > max_lines:
         text += "\n..."
-    return textwrap.dedent(text)
+    return text
 
 
 def stored_names(nodes) -> set[str]:

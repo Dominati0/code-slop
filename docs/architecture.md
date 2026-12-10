@@ -4,7 +4,7 @@
 code-slop/
 ├── packages/engine/        codeslop_engine: parsing, rules, metrics, scoring (no dependencies)
 ├── services/api/           codeslop_api: FastAPI service that calls the engine
-├── apps/cli/               codeslop CLI (Typer + Rich) that imports the engine directly   [Phase 3]
+├── apps/cli/               codeslop CLI (Typer + Rich) that imports the engine directly
 ├── apps/web/               React + TypeScript + Tailwind + Monaco, talks only to the API
 ├── tests/{unit,integration,fixtures}
 ├── benchmarks/             sandboxed benchmark runner                                   [Phase 6]
@@ -63,9 +63,13 @@ language lands, so rules can be written per language without touching
 interfaces. Unsupported languages raise `UnsupportedLanguageError` instead of
 returning a partial analysis.
 
-**ADR-5: uv workspace for Python, npm for the web app.** The engine and API
-are workspace members with a single lockfile. The CLI joins the workspace in
-Phase 3.
+**ADR-5: uv workspace for Python, npm for the web app.** The engine, API and
+CLI are workspace members with a single lockfile.
+
+**ADR-7: The CLI renders, it does not analyse.** `codeslop_cli` contains path
+handling, terminal rendering and exit codes only. Everything it shows, including
+the rule rationale in `--explain` and each finding's score impact, comes from the
+engine. Its JSON output for one file is exactly `AnalysisReport.to_dict()`.
 
 **ADR-6: Untrusted code is never executed by the engine or the API.** Static
 analysis only reads source. Benchmarking (Phase 6) will run in an isolated

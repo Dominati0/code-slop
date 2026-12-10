@@ -16,7 +16,9 @@ def _without_docstring(body: list[ast.stmt]) -> list[ast.stmt]:
 
 
 @rule("CS007", "single-method-class", Dimension.SIMPLICITY,
-      "A class holds only `__init__` and one public method, so it behaves like a function with extra steps.")
+      "A class holds only `__init__` and one public method, so it behaves like a function with extra steps.",
+      rationale=("A class used as a one-shot function adds a constructor, state and indirection without adding "
+                 "behaviour."))
 def single_method_class(ctx: RuleContext, spec: RuleSpec):
     for node in ast.walk(ctx.tree):
         if not isinstance(node, ast.ClassDef) or node.decorator_list or node.keywords:
@@ -43,7 +45,8 @@ def single_method_class(ctx: RuleContext, spec: RuleSpec):
 
 
 @rule("CS011", "trivial-wrapper", Dimension.SIMPLICITY,
-      "A function only forwards its parameters, unchanged, to another call.")
+      "A function only forwards its parameters, unchanged, to another call.",
+      rationale="A wrapper that adds nothing is one more name to learn and one more hop when reading the code.")
 def trivial_wrapper(ctx: RuleContext, spec: RuleSpec):
     for info in ctx.functions:
         func = info.node
@@ -81,7 +84,8 @@ def _returns_bool(stmts: list[ast.stmt]) -> bool | None:
 
 
 @rule("CS012", "redundant-boolean", Dimension.SIMPLICITY,
-      "Boolean logic is spelled out longhand: `if c: return True else: return False`, or `x == True`.")
+      "Boolean logic is spelled out longhand: `if c: return True else: return False`, or `x == True`.",
+      rationale="Spelling out boolean logic longhand adds lines and branches that hide a one-expression answer.")
 def redundant_boolean(ctx: RuleContext, spec: RuleSpec):
     for node in ast.walk(ctx.tree):
         if isinstance(node, ast.If):

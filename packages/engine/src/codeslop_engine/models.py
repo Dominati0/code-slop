@@ -116,6 +116,7 @@ class Deduction:
     points: float
     reason: str
     source: str  # rule id or metric name that justifies the deduction
+    line: int | None = None  # source line of the finding, for rule deductions
 
 
 @dataclass(frozen=True)

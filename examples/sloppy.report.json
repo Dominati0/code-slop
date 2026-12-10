@@ -69,7 +69,7 @@
         "end_line": 14,
         "end_column": 39
       },
-      "evidence": "        for i in range(len(self.orders)):\n...",
+      "evidence": "for i in range(len(self.orders)):\n...",
       "confidence": 0.9,
       "suggestion": "Use `for i, item in enumerate(self.orders):` (or iterate `self.orders` directly if the index is not needed).",
       "symbol": "OrderProcessor.process"
@@ -548,25 +548,29 @@
             "dimension": "efficiency",
             "points": 9.6,
             "reason": "CS008 line 11: `order['id'] in blocked` scans the list `blocked` on every iteration (O(n) per lookup).",
-            "source": "CS008"
+            "source": "CS008",
+            "line": 11
           },
           {
             "dimension": "efficiency",
             "points": 10.2,
             "reason": "CS006 line 13: `max(blocked_ids)` is recomputed on every iteration of the loop on line 9, but its inputs do not change inside the loop.",
-            "source": "CS006"
+            "source": "CS006",
+            "line": 13
           },
           {
             "dimension": "efficiency",
             "points": 4.2,
             "reason": "CS010 line 14: String `result` is grown with `+=` inside a loop.",
-            "source": "CS010"
+            "source": "CS010",
+            "line": 14
           },
           {
             "dimension": "efficiency",
             "points": 4.0,
             "reason": "`OrderProcessor.process` is estimated at O(n^2) (static estimate, not measured)",
-            "source": "metric:time_complexity"
+            "source": "metric:time_complexity",
+            "line": null
           }
         ]
       },
@@ -585,25 +589,29 @@
             "dimension": "redundancy",
             "points": 5.4,
             "reason": "CS001 line 8: Local variable `unused_total` is assigned but never used.",
-            "source": "CS001"
+            "source": "CS001",
+            "line": 8
           },
           {
             "dimension": "redundancy",
             "points": 5.4,
             "reason": "CS001 line 13: Local variable `limit` is assigned but never used.",
-            "source": "CS001"
+            "source": "CS001",
+            "line": 13
           },
           {
             "dimension": "redundancy",
             "points": 12.0,
             "reason": "CS002 line 39: 1 statement(s) after `return` on line 38 can never execute.",
-            "source": "CS002"
+            "source": "CS002",
+            "line": 39
           },
           {
             "dimension": "redundancy",
             "points": 4.2,
             "reason": "CS003 line 55: `width * height + depth` is computed 2 times (lines 54, 55).",
-            "source": "CS003"
+            "source": "CS003",
+            "line": 55
           }
         ]
       },
@@ -616,13 +624,15 @@
             "dimension": "readability",
             "points": 5.4,
             "reason": "CS009 line 9: Loop indexes `self.orders[i]` via `range(len(self.orders))`.",
-            "source": "CS009"
+            "source": "CS009",
+            "line": 9
           },
           {
             "dimension": "readability",
             "points": 12.0,
             "reason": "CS004 line 48: `deep` nests blocks 6 levels deep (limit 4).",
-            "source": "CS004"
+            "source": "CS004",
+            "line": 48
           }
         ]
       },
@@ -641,25 +651,29 @@
             "dimension": "simplicity",
             "points": 3.6,
             "reason": "CS007 line 1: Class `OrderProcessor` only has `__init__` and `process()`.",
-            "source": "CS007"
+            "source": "CS007",
+            "line": 1
           },
           {
             "dimension": "simplicity",
             "points": 5.7,
             "reason": "CS012 line 19: An if/else only returns True or False.",
-            "source": "CS012"
+            "source": "CS012",
+            "line": 19
           },
           {
             "dimension": "simplicity",
             "points": 5.1,
             "reason": "CS012 line 19: Comparison `flag == True` compares against a boolean literal.",
-            "source": "CS012"
+            "source": "CS012",
+            "line": 19
           },
           {
             "dimension": "simplicity",
             "points": 4.8,
             "reason": "CS011 line 25: `get_total` only forwards its arguments to `add`.",
-            "source": "CS011"
+            "source": "CS011",
+            "line": 25
           }
         ]
       },
@@ -672,19 +686,22 @@
             "dimension": "reliability",
             "points": 11.4,
             "reason": "CS014 line 5: `process` uses the mutable default `[]`, which is shared between calls.",
-            "source": "CS014"
+            "source": "CS014",
+            "line": 5
           },
           {
             "dimension": "reliability",
             "points": 12.0,
             "reason": "CS013 line 36: Bare `except:` catches every exception, including interrupts and exits.",
-            "source": "CS013"
+            "source": "CS013",
+            "line": 36
           },
           {
             "dimension": "reliability",
             "points": 4.8,
             "reason": "CS017 line 36: Exception handler for everything silently ignores the error.",
-            "source": "CS017"
+            "source": "CS017",
+            "line": 36
           }
         ]
       }
