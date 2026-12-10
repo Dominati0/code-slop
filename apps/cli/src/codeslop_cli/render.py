@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from codeslop_engine import AnalysisReport, Finding, RuleSpec, get_rule
+from codeslop_engine import AnalysisReport, Finding, RuleSpec, get_rule, rule_languages
 from codeslop_engine.complexity import BASE_ASSUMPTION, SPACE_ASSUMPTION
 from codeslop_engine.models import ComplexityEstimate, ValueKind
 from codeslop_engine.scoring import finding_points
@@ -93,12 +93,20 @@ def _render_metrics(console: Console, report: AnalysisReport, *, explain: bool) 
                        style="dim italic"))
 
     if explain:
-        console.print(Text.assemble(("\nComplexity reasoning", "bold"), (f"  Assumed throughout: {BASE_ASSUMPTION} "
-                                    f"Space counts auxiliary memory only.", "dim")))
+        estimates = [e for fn in m.functions for e in (fn.time_complexity, fn.space_complexity)]
+        # A reason shared by every estimate (e.g. "not implemented for this language") is printed once.
+        shared = set.intersection(*(set(e.reasons) for e in estimates)) - _COMMON_REASONS
+        assumed = (f"  Assumed throughout: {BASE_ASSUMPTION} Space counts auxiliary memory only."
+                   if any(e.kind is ValueKind.ESTIMATED for e in estimates) else "")
+        console.print(Text.assemble(("\nComplexity reasoning", "bold"), (assumed, "dim")))
+        for reason in sorted(shared):
+            console.print(Text(f"  {reason}", style="dim"))
+        if shared and all(e.kind is ValueKind.UNKNOWN for e in estimates):
+            return
         for fn in m.functions:
             lines = []
             for label, est in (("time", fn.time_complexity), ("space", fn.space_complexity)):
-                reasons = [r for r in est.reasons if r not in _COMMON_REASONS]
+                reasons = [r for r in est.reasons if r not in _COMMON_REASONS and r not in shared]
                 lines.append(Text(f"  {label}: {_estimate_label(est)}"))
                 lines += [Text(f"    – {reason}", style="dim") for reason in reasons]
             if len(lines) > 2 or "unknown" in (lines[0].plain + lines[-1].plain):
@@ -136,23 +144,23 @@ def _render_findings(console: Console, report: AnalysisReport, *, explain: bool)
         table.add_column("message", overflow="fold")
         for f in findings:
             table.add_row(Text(f.severity.value, style=SEVERITY_STYLE[f.severity.value]), str(f.location.line),
-                          f.rule_id, f.message)
+                          f.rule_id, Text(f.message))
         console.print(table)
         console.print(Text("Run with --explain for evidence, rationale and suggested fixes.", style="dim italic"))
         return
 
     for f in findings:
         points = finding_points(f, report.metrics.code_lines)
-        console.print(_explain_finding(f, get_rule(f.rule_id), points))
+        console.print(_explain_finding(f, get_rule(f.rule_id), points, report.language))
 
 
-def _explain_finding(f: Finding, spec: RuleSpec | None, points: float) -> Panel:
+def _explain_finding(f: Finding, spec: RuleSpec | None, points: float, language: str = "python") -> Panel:
     title = Text.assemble((f" {f.severity.value.upper()} ", SEVERITY_STYLE[f.severity.value]),
                           f" {f.rule_id} {f.name} · line {f.location.line}")
     if f.symbol:
         title.append(f" · {f.symbol}", style="dim")
     parts: list = [Text(f.message, style="bold"), Text()]
-    parts.append(Syntax(f.evidence, "python", theme="ansi_light", background_color="default", word_wrap=True)
+    parts.append(Syntax(f.evidence, language, theme="ansi_light", background_color="default", word_wrap=True)
                  if _looks_like_code(f.evidence) else Text(f.evidence, style="dim"))
     if spec and spec.rationale:
         parts += [Text(), Text.assemble(("Why it matters  ", "bold"), spec.rationale)]
@@ -188,14 +196,20 @@ def render_summary(console: Console, reports: list[AnalysisReport]) -> None:
         console.print(Text(f"Mean score {sum(scored) / len(scored):.1f} over {len(scored)} file(s).", style="bold"))
 
 
+def _short(language: str) -> str:
+    return {"python": "py", "javascript": "js", "typescript": "ts"}.get(language, language)
+
+
 def render_rules(console: Console, rules: list[RuleSpec]) -> None:
     table = Table(show_edge=False, pad_edge=False)
     table.add_column("id")
     table.add_column("name")
     table.add_column("dimension")
+    table.add_column("languages")
     table.add_column("description", overflow="fold")
     for r in rules:
-        table.add_row(r.rule_id, r.name, r.dimension.value, r.description)
+        languages = ", ".join(_short(lang) for lang in rule_languages(r.rule_id))
+        table.add_row(r.rule_id, r.name, r.dimension.value, languages, Text(r.description))
     console.print(table)
 
 

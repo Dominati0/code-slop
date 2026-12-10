@@ -23,6 +23,44 @@ evidence, a confidence between 0 and 1, and a suggested improvement.
 | CS016 | `too-many-parameters` | simplicity | More parameters than the limit (`self`/`cls` excluded). |
 | CS017 | `silenced-exception` | reliability | An exception handler whose body is only `pass` or `...`. |
 
+## JavaScript and TypeScript
+
+The same rule IDs apply to JavaScript and TypeScript (parsed with Tree-sitter,
+JSX and TSX included). Each implementation reports only what JavaScript
+semantics support, so some are adapted and five are not ported.
+
+| ID | In JavaScript / TypeScript |
+|----|----------------------------|
+| CS001 | `const`/`let`/`var` declared in a function and never read (closures, shorthand properties and JSX count as reads). Skipped in functions using `eval` or `with`, and for names left out of an object rest pattern (`const {a, ...rest} = o`). |
+| CS002 | Statements after `return`, `throw`, `break` or `continue`. Hoisted function declarations, `var x;` without an initialiser and type-only declarations are not dead code. |
+| CS004, CS005, CS015, CS016 | As for Python. Cyclomatic complexity counts the decision points ESLint's `complexity` rule counts: `if`, `?:`, loops, `catch`, `case`, `&&`, `\|\|`, `??` and their assignment forms. A TypeScript `this` parameter is not counted. |
+| CS007 | A class with only a `constructor` and one public method, no `extends`/`implements`, fields, static members, accessors or decorators. |
+| CS008 | `arr.includes(x)` / `indexOf` / `lastIndexOf` inside a loop or an iterating array callback (`map`, `filter`, `some`, …) when `arr` is provably assigned an array literal and is not rebuilt inside the loop. |
+| CS009 | `for (let i = 0; i < xs.length; i++)` whose body uses `i` only to read `xs[i]`; suggests `for...of`. |
+| CS011 | A function declaration or `const f = (…) => g(…)` that only forwards its parameters. Methods, object properties, class fields, `async` and generator functions are skipped; forwarding to a method (`this`-binding) or with typed parameters gets lower confidence. |
+| CS012 | `if (c) return true; else return false;` and `c ? true : false`. `x === true` is not reported: strict equality is also a type check in JavaScript. |
+| CS017 | An empty `catch` block or an empty `.catch(() => {})` callback. Lower confidence when the block contains a comment. |
+
+Not ported, because their premise does not hold in JavaScript:
+
+* **CS003 duplicate-expression** and **CS006 loop-invariant-computation** need to
+  know which calls are pure; a single-file view of JavaScript cannot prove that.
+* **CS010 string-concatenation-in-loop**: JavaScript engines build strings with
+  ropes, so `+=` in a loop is not the quadratic trap it can be in Python.
+* **CS013 bare-except**: JavaScript has no typed `catch`, so catching
+  everything is not a choice the code makes.
+* **CS014 mutable-default-argument**: JavaScript evaluates default parameters
+  on every call.
+
+Functions are the named functions, methods, functions assigned to a name, and
+anonymous functions with a block body (callbacks, shown as `<anonymous@LINE>`).
+Expression-bodied anonymous arrows such as `x => x + 1` are treated like Python
+lambdas: part of the enclosing function.
+
+Tree-sitter's grammars occasionally reject valid code in rare automatic
+semicolon insertion and regex-versus-division edge cases. Such files are
+reported as syntax errors rather than analysed from a partial tree.
+
 ## Thresholds
 
 Configured through `codeslop_engine.EngineConfig`:

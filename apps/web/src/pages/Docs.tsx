@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ErrorMessage, Loading } from "../components/StatusMessage";
-import { capitalize } from "../lib/format";
+import { capitalize, shortLanguage } from "../lib/format";
 import { GITHUB_URL } from "../lib/links";
 import { useHealth } from "../lib/useHealth";
 import { useMethodology } from "../lib/useMethodology";
@@ -84,6 +84,7 @@ export default function Docs() {
                 <tr className="border-b border-neutral-300 text-xs text-neutral-500">
                   <th className="py-1.5 pr-3 font-normal">Rule</th>
                   <th className="py-1.5 pr-3 font-normal">Dimension</th>
+                  <th className="py-1.5 pr-3 font-normal">Languages</th>
                   <th className="py-1.5 font-normal">Detects</th>
                 </tr>
               </thead>
@@ -96,6 +97,9 @@ export default function Docs() {
                       <span className="text-neutral-500">{r.name}</span>
                     </td>
                     <td className="py-2 pr-3 text-xs">{r.dimension}</td>
+                    <td className="py-2 pr-3 font-mono text-xs" data-testid={`languages-${r.rule_id}`}>
+                      {r.languages.map(shortLanguage).join(" ")}
+                    </td>
                     <td className="py-2">
                       {r.description}
                       <span className="mt-1 block text-xs text-neutral-500">{r.rationale}</span>
@@ -283,9 +287,17 @@ uv run codeslop analyze src/ --fail-under 80 # CI quality gate`}</Code>
             {health ? (
               <>Supported now: <b>{health.supported_languages.join(", ")}</b> (engine {health.engine_version}).</>
             ) : (
-              <>Supported now: <b>Python</b>.</>
+              <>Supported now: <b>python, javascript, typescript</b>.</>
             )}{" "}
-            JavaScript, TypeScript, C and C++ are planned, using Tree-sitter and Clang tooling.
+            C and C++ are planned, using Clang tooling.
+          </p>
+          <p>
+            Python is parsed with its own <code>ast</code> module. JavaScript and TypeScript (including JSX and TSX)
+            are parsed with Tree-sitter, and the analyzer reports a syntax error instead of guessing when the parser
+            finds one. The rules whose premise holds in JavaScript are implemented for it (see the Languages column
+            above); the others are skipped, for example mutable default arguments, which JavaScript re-evaluates on
+            every call. Big-O estimation covers Python only so far, so JavaScript and TypeScript functions show time
+            and space as unknown. The Optimization Lab, AI features and benchmarks are Python only for now.
           </p>
         </Section>
 

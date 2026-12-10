@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { navigate } from "../lib/router";
-import { json, METHODOLOGY, SLOPPY, stubApi, SYNTAX_ERROR } from "../test/helpers";
+import { HEALTH, json, METHODOLOGY, SLOPPY, SLOPPY_JS, stubApi, SYNTAX_ERROR } from "../test/helpers";
 
 vi.mock("../components/CodeEditor", () => import("../test/mockEditor"));
 
@@ -97,6 +97,46 @@ describe("analyzer", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/the limit is 200000/);
   });
 
+  it("sends the chosen language and switches the editor grammar", async () => {
+    const fetchMock = stubApi(() => json(SLOPPY_JS));
+    renderAt("/analyze");
+    fireEvent.change(screen.getByLabelText("Language"), { target: { value: "javascript" } });
+    expect(screen.getByTestId("editor-language").textContent).toBe("javascript");
+    expect(screen.getByText("untitled.js")).toBeTruthy();
+    expect(screen.getByText(/Big-O estimation covers Python only/)).toBeTruthy();
+    fireEvent.change(await screen.findByLabelText("Source code"), { target: { value: "let x = 1;\n" } });
+    fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
+    expect(await screen.findByTestId("overall-score")).toBeTruthy();
+    const body = JSON.parse(String(fetchMock.mock.calls.find((c) => String(c[0]).endsWith("/analyze"))![1]!.body));
+    expect(body.language).toBe("javascript");
+    expect(screen.queryByText("Optimize in Lab")).toBeNull(); // the Lab is Python only
+  });
+
+  it("loads the example for the selected language", async () => {
+    renderAt("/analyze");
+    fireEvent.change(screen.getByLabelText("Language"), { target: { value: "typescript" } });
+    fireEvent.click(screen.getByRole("button", { name: "Example" }));
+    expect((screen.getByLabelText("Source code") as HTMLTextAreaElement).value).toContain("interface Order");
+    expect(screen.getByText("sloppy.ts")).toBeTruthy();
+  });
+
+  it("disables languages the server cannot analyse", async () => {
+    stubApi(undefined, {
+      routes: { "/api/v1/health": () => json({ ...HEALTH, supported_languages: ["python"] }) },
+    });
+    renderAt("/analyze");
+    const option = screen.getByRole("option", { name: /JavaScript/ }) as HTMLOptionElement;
+    await waitFor(() => expect(option.disabled).toBe(true));
+    expect(option.textContent).toMatch(/not on this server/);
+  });
+
+  it("uploading a .ts file selects TypeScript", async () => {
+    renderAt("/analyze");
+    fireEvent.change(screen.getByTestId("file-input"), { target: { files: [new File(["let x = 1;\n"], "a.ts")] } });
+    await waitFor(() => expect(screen.getByTestId("editor-language").textContent).toBe("typescript"));
+    expect((screen.getByLabelText("Language") as HTMLSelectElement).value).toBe("typescript");
+  });
+
   it("loads an uploaded .py file and rejects other files", async () => {
     renderAt("/analyze");
     const input = screen.getByTestId("file-input");
@@ -106,7 +146,7 @@ describe("analyzer", () => {
     );
     expect(screen.getByText("hello.py")).toBeTruthy();
     fireEvent.change(input, { target: { files: [new File(["x"], "notes.txt")] } });
-    expect((await screen.findByRole("alert")).textContent).toMatch(/only Python/);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/only Python, JavaScript, TypeScript files/);
   });
 });
 
@@ -139,6 +179,8 @@ describe("docs page", () => {
     stubApi();
     renderAt("/docs");
     expect(await screen.findByText("CS017")).toBeTruthy();
+    expect(screen.getByTestId("languages-CS004").textContent).toBe("py js ts");
+    expect(screen.getByTestId("languages-CS014").textContent).toBe("py");
     expect(screen.getByText("Dimension weights")).toBeTruthy();
     expect(screen.getAllByText(METHODOLOGY.limitations[0]).length).toBeGreaterThan(0);
   });

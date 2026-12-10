@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from . import __version__
 from .config import EngineConfig
+from .js import metrics as js_metrics
+from .js.context import JsRuleContext
+from .js.parser import JS_LANGUAGES
 from .metrics import compute_metrics
 from .models import SCHEMA_VERSION, AnalysisReport, Finding
 from .parser import detect_language, parse
-from .rules import REGISTRY, RuleContext
+from .rules import IMPLEMENTATIONS, RuleContext, rules_for
 from .scoring import score
 
 _SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2, "info": 3}
@@ -37,8 +40,8 @@ def analyze(
 
     language = language or detect_language(filename, source)
     if language == "unknown" and filename is None:
-        language = "python"  # bare snippets default to Python, the only supported language today
-    parsed = parse(source, language)
+        language = "python"  # bare snippets without a language default to Python
+    parsed = parse(source, language, filename)
 
     if not parsed.ok:
         return AnalysisReport(
@@ -53,10 +56,20 @@ def analyze(
             score=None,
         )
 
-    ctx = RuleContext(tree=parsed.tree, source=source, config=config)
-    findings: list[Finding] = [f for _, check in REGISTRY for f in check(ctx)]
+    limitations: list[str] = []
+    if language in JS_LANGUAGES:
+        ctx = JsRuleContext(tree=parsed.tree, source=source, config=config, language=language)
+        metrics = js_metrics.compute_metrics(parsed.tree, source)
+        limitations = [
+            f"{len(rules_for(language))} of {len(IMPLEMENTATIONS['python'])} rules are implemented for "
+            "JavaScript/TypeScript; the others rest on Python-specific semantics (see docs/rules.md).",
+            js_metrics.NO_BIG_O,
+        ]
+    else:
+        ctx = RuleContext(tree=parsed.tree, source=source, config=config)
+        metrics = compute_metrics(parsed.tree, source)
+    findings: list[Finding] = [f for _, check in rules_for(language) for f in check(ctx)]
     findings.sort(key=lambda f: (f.location.line, f.location.column, _SEVERITY_ORDER[f.severity.value], f.rule_id))
-    metrics = compute_metrics(parsed.tree, source)
 
     return AnalysisReport(
         schema_version=SCHEMA_VERSION,
@@ -67,5 +80,5 @@ def analyze(
         syntax_error=None,
         findings=findings,
         metrics=metrics,
-        score=score(findings, metrics, source),
+        score=score(findings, metrics, source, extra_limitations=limitations),
     )

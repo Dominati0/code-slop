@@ -51,6 +51,12 @@ class OutputFormat(StrEnum):
     json = "json"
 
 
+class Language(StrEnum):
+    python = "python"
+    javascript = "javascript"
+    typescript = "typescript"
+
+
 class GateSeverity(StrEnum):
     low = "low"
     medium = "medium"
@@ -91,11 +97,16 @@ def analyze_command(
     fail_on: Annotated[
         GateSeverity | None, typer.Option(help="Exit with code 1 if any finding has at least this severity.")
     ] = None,
+    language: Annotated[
+        Language | None,
+        typer.Option("--language", "-l", help="Language of stdin input (default python). Files are detected by "
+                     "extension."),
+    ] = None,
 ) -> None:
     """Analyse source files and report findings, metrics and a quality score."""
     err = Console(stderr=True)
     try:
-        reports = _run(paths)
+        reports = _run(paths, language.value if language else None)
     except InputError as exc:
         err.print(f"[bold red]error:[/] {exc}", highlight=False)
         raise typer.Exit(EXIT_INPUT_ERROR) from None
@@ -176,17 +187,19 @@ def bench_command(
     raise typer.Exit(EXIT_BENCH_FAILED if failed else EXIT_OK)
 
 
-def _run(paths: list[Path]) -> list[AnalysisReport]:
+def _run(paths: list[Path], language: str | None = None) -> list[AnalysisReport]:
     if [str(p) for p in paths] == ["-"]:
-        return [_analyze_one(sys.stdin.read(), None)]
+        return [_analyze_one(sys.stdin.read(), None, language or "python")]
     if any(str(p) == "-" for p in paths):
         raise InputError("'-' (stdin) cannot be combined with other paths")
+    if language is not None:
+        raise InputError("--language applies to stdin ('-') only; files are detected by their extension")
     return [_analyze_one(read_source(path), str(path)) for path in collect_files(paths)]
 
 
-def _analyze_one(source: str, filename: str | None) -> AnalysisReport:
+def _analyze_one(source: str, filename: str | None, language: str | None = None) -> AnalysisReport:
     try:
-        return analyze(source, filename=filename, language=None if filename else "python")
+        return analyze(source, filename=filename, language=language)
     except (UnsupportedLanguageError, SourceTooLargeError) as exc:
         raise InputError(f"{filename or '<stdin>'}: {exc}") from exc
 

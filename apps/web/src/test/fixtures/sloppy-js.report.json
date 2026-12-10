@@ -1,0 +1,613 @@
+{
+ "schema_version": "1",
+ "engine_version": "0.1.0",
+ "language": "javascript",
+ "filename": "sloppy.js",
+ "parsed": true,
+ "syntax_error": null,
+ "findings": [
+  {
+   "rule_id": "CS001",
+   "name": "unused-variable",
+   "severity": "low",
+   "dimension": "redundancy",
+   "message": "Local variable `unused` is declared but its value is never read.",
+   "location": {
+    "line": 5,
+    "column": 9,
+    "end_line": 5,
+    "end_column": 15
+   },
+   "evidence": "const unused = messages.length;",
+   "confidence": 0.9,
+   "suggestion": "Remove `unused`; keep the right-hand side only if it has side effects.",
+   "symbol": "filterMessages"
+  },
+  {
+   "rule_id": "CS008",
+   "name": "list-membership-in-loop",
+   "severity": "medium",
+   "dimension": "efficiency",
+   "message": "`BLOCKED.includes(message.tag)` scans the array `BLOCKED` on every iteration (O(n) per lookup).",
+   "location": {
+    "line": 8,
+    "column": 10,
+    "end_line": 8,
+    "end_column": 39
+   },
+   "evidence": "`BLOCKED` is assigned an array literal in this scope; lookup is inside the loop on line 7",
+   "confidence": 0.8,
+   "suggestion": "Build a `Set` once (`const BLOCKEDSet = new Set(BLOCKED)`) and use `.has()` for O(1) average lookups.",
+   "symbol": "filterMessages"
+  },
+  {
+   "rule_id": "CS012",
+   "name": "redundant-boolean",
+   "severity": "low",
+   "dimension": "simplicity",
+   "message": "An if/else only returns true or false.",
+   "location": {
+    "line": 16,
+    "column": 3,
+    "end_line": 20,
+    "end_column": 4
+   },
+   "evidence": "if (age >= 18) {\n  return true;\n} else {\n  return false;\n...",
+   "confidence": 0.95,
+   "suggestion": "Replace the whole statement with `return Boolean(age >= 18)` (drop `Boolean()` if the condition is already a boolean).",
+   "symbol": "isAdult"
+  },
+  {
+   "rule_id": "CS011",
+   "name": "trivial-wrapper",
+   "severity": "low",
+   "dimension": "simplicity",
+   "message": "`getUser` only forwards its arguments to `fetchUser`.",
+   "location": {
+    "line": 23,
+    "column": 1,
+    "end_line": 25,
+    "end_column": 2
+   },
+   "evidence": "function getUser(id) {\n  return fetchUser(id);\n}",
+   "confidence": 0.8,
+   "suggestion": "Call `fetchUser` directly, or alias it (`const getUser = fetchUser`) if the name is part of an API.",
+   "symbol": "getUser"
+  },
+  {
+   "rule_id": "CS009",
+   "name": "range-len-indexing",
+   "severity": "low",
+   "dimension": "readability",
+   "message": "The loop uses `i` only to read `prices[i]`.",
+   "location": {
+    "line": 29,
+    "column": 3,
+    "end_line": 31,
+    "end_column": 4
+   },
+   "evidence": "for (let i = 0; i < prices.length; i++) {\n...",
+   "confidence": 0.7,
+   "suggestion": "Use `for (const item of prices)`; it states the intent and rules out off-by-one errors.",
+   "symbol": "total"
+  },
+  {
+   "rule_id": "CS002",
+   "name": "unreachable-code",
+   "severity": "medium",
+   "dimension": "redundancy",
+   "message": "1 statement(s) after `return` on line 32 can never execute.",
+   "location": {
+    "line": 33,
+    "column": 3,
+    "end_line": 33,
+    "end_column": 23
+   },
+   "evidence": "line 32: return sum;\nunreachable: lines 33\u201333",
+   "confidence": 1.0,
+   "suggestion": "Delete the unreachable statements, or move them before the `return` if they were meant to run.",
+   "symbol": "total"
+  },
+  {
+   "rule_id": "CS007",
+   "name": "single-method-class",
+   "severity": "low",
+   "dimension": "simplicity",
+   "message": "Class `Greeter` only has a constructor and `greet()`.",
+   "location": {
+    "line": 36,
+    "column": 1,
+    "end_line": 44,
+    "end_column": 2
+   },
+   "evidence": "class Greeter: methods = constructor, greet",
+   "confidence": 0.6,
+   "suggestion": "Consider a plain function that takes the constructor arguments plus the arguments of `greet()`; a closure can pre-bind configuration if you need it.",
+   "symbol": "Greeter"
+  },
+  {
+   "rule_id": "CS017",
+   "name": "silenced-exception",
+   "severity": "low",
+   "dimension": "reliability",
+   "message": "`catch` block silently ignores the error.",
+   "location": {
+    "line": 49,
+    "column": 5,
+    "end_line": 49,
+    "end_column": 19
+   },
+   "evidence": "} catch (err) {}",
+   "confidence": 0.8,
+   "suggestion": "Log the error or handle it; if ignoring it is intended, say why in a comment.",
+   "symbol": "load"
+  },
+  {
+   "rule_id": "CS016",
+   "name": "too-many-parameters",
+   "severity": "low",
+   "dimension": "simplicity",
+   "message": "`classify` takes 7 parameters (limit 6).",
+   "location": {
+    "line": 52,
+    "column": 1,
+    "end_line": 65,
+    "end_column": 2
+   },
+   "evidence": "classify(a, b, c, d, e, f, g)",
+   "confidence": 0.9,
+   "suggestion": "Pass an options object (destructured in the signature), or split the function.",
+   "symbol": "classify"
+  },
+  {
+   "rule_id": "CS004",
+   "name": "excessive-nesting",
+   "severity": "medium",
+   "dimension": "readability",
+   "message": "`classify` nests blocks 5 levels deep (limit 4).",
+   "location": {
+    "line": 57,
+    "column": 11,
+    "end_line": 59,
+    "end_column": 12
+   },
+   "evidence": "deepest block starts on line 57: if (e) {",
+   "confidence": 1.0,
+   "suggestion": "Use guard clauses (early return/continue), or extract the inner block into a helper function.",
+   "symbol": "classify"
+  },
+  {
+   "rule_id": "CS008",
+   "name": "list-membership-in-loop",
+   "severity": "medium",
+   "dimension": "efficiency",
+   "message": "`BLOCKED.indexOf(item)` scans the array `BLOCKED` on every iteration (O(n) per lookup).",
+   "location": {
+    "line": 67,
+    "column": 51,
+    "end_line": 67,
+    "end_column": 72
+   },
+   "evidence": "`BLOCKED` is assigned an array literal in this scope; lookup is inside the loop on line 67",
+   "confidence": 0.8,
+   "suggestion": "Build a `Set` once (`const BLOCKEDSet = new Set(BLOCKED)`) and use `.has()` for O(1) average lookups.",
+   "symbol": "visible"
+  }
+ ],
+ "metrics": {
+  "total_lines": 69,
+  "code_lines": 58,
+  "comment_lines": 1,
+  "blank_lines": 10,
+  "function_count": 9,
+  "class_count": 1,
+  "max_nesting_depth": 5,
+  "average_cyclomatic_complexity": 2.33,
+  "max_cyclomatic_complexity": 8,
+  "halstead_volume": 523.69,
+  "maintainability_index": 39.67,
+  "average_function_maintainability": 77.66,
+  "functions": [
+   {
+    "name": "filterMessages",
+    "qualified_name": "filterMessages",
+    "location": {
+     "line": 4,
+     "column": 1,
+     "end_line": 13,
+     "end_column": 2
+    },
+    "lines": 10,
+    "cyclomatic_complexity": 3,
+    "max_nesting_depth": 2,
+    "parameters": 1,
+    "maintainability_index": 66.84,
+    "time_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    },
+    "space_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    }
+   },
+   {
+    "name": "isAdult",
+    "qualified_name": "isAdult",
+    "location": {
+     "line": 15,
+     "column": 1,
+     "end_line": 21,
+     "end_column": 2
+    },
+    "lines": 7,
+    "cyclomatic_complexity": 2,
+    "max_nesting_depth": 1,
+    "parameters": 1,
+    "maintainability_index": 72.49,
+    "time_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    },
+    "space_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    }
+   },
+   {
+    "name": "getUser",
+    "qualified_name": "getUser",
+    "location": {
+     "line": 23,
+     "column": 1,
+     "end_line": 25,
+     "end_column": 2
+    },
+    "lines": 3,
+    "cyclomatic_complexity": 1,
+    "max_nesting_depth": 0,
+    "parameters": 1,
+    "maintainability_index": 83.84,
+    "time_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    },
+    "space_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    }
+   },
+   {
+    "name": "total",
+    "qualified_name": "total",
+    "location": {
+     "line": 27,
+     "column": 1,
+     "end_line": 34,
+     "end_column": 2
+    },
+    "lines": 8,
+    "cyclomatic_complexity": 2,
+    "max_nesting_depth": 1,
+    "parameters": 1,
+    "maintainability_index": 67.59,
+    "time_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    },
+    "space_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    }
+   },
+   {
+    "name": "constructor",
+    "qualified_name": "Greeter.constructor",
+    "location": {
+     "line": 37,
+     "column": 3,
+     "end_line": 39,
+     "end_column": 4
+    },
+    "lines": 3,
+    "cyclomatic_complexity": 1,
+    "max_nesting_depth": 0,
+    "parameters": 1,
+    "maintainability_index": 89.46,
+    "time_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    },
+    "space_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    }
+   },
+   {
+    "name": "greet",
+    "qualified_name": "Greeter.greet",
+    "location": {
+     "line": 41,
+     "column": 3,
+     "end_line": 43,
+     "end_column": 4
+    },
+    "lines": 3,
+    "cyclomatic_complexity": 1,
+    "max_nesting_depth": 0,
+    "parameters": 0,
+    "maintainability_index": 89.46,
+    "time_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    },
+    "space_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    }
+   },
+   {
+    "name": "load",
+    "qualified_name": "load",
+    "location": {
+     "line": 46,
+     "column": 1,
+     "end_line": 50,
+     "end_column": 2
+    },
+    "lines": 5,
+    "cyclomatic_complexity": 2,
+    "max_nesting_depth": 1,
+    "parameters": 1,
+    "maintainability_index": 77.48,
+    "time_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    },
+    "space_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    }
+   },
+   {
+    "name": "classify",
+    "qualified_name": "classify",
+    "location": {
+     "line": 52,
+     "column": 1,
+     "end_line": 65,
+     "end_column": 2
+    },
+    "lines": 14,
+    "cyclomatic_complexity": 8,
+    "max_nesting_depth": 5,
+    "parameters": 7,
+    "maintainability_index": 61.09,
+    "time_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    },
+    "space_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    }
+   },
+   {
+    "name": "visible",
+    "qualified_name": "visible",
+    "location": {
+     "line": 67,
+     "column": 17,
+     "end_line": 67,
+     "end_column": 80
+    },
+    "lines": 1,
+    "cyclomatic_complexity": 1,
+    "max_nesting_depth": 0,
+    "parameters": 1,
+    "maintainability_index": 90.65,
+    "time_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    },
+    "space_complexity": {
+     "kind": "unknown",
+     "notation": null,
+     "reasons": [
+      "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+     ]
+    }
+   }
+  ]
+ },
+ "score": {
+  "overall": 88.69,
+  "dimensions": [
+   {
+    "dimension": "efficiency",
+    "score": 80.8,
+    "weight": 0.2,
+    "deductions": [
+     {
+      "dimension": "efficiency",
+      "points": 9.6,
+      "reason": "CS008 line 8: `BLOCKED.includes(message.tag)` scans the array `BLOCKED` on every iteration (O(n) per lookup).",
+      "source": "CS008",
+      "line": 8
+     },
+     {
+      "dimension": "efficiency",
+      "points": 9.6,
+      "reason": "CS008 line 67: `BLOCKED.indexOf(item)` scans the array `BLOCKED` on every iteration (O(n) per lookup).",
+      "source": "CS008",
+      "line": 67
+     }
+    ]
+   },
+   {
+    "dimension": "complexity",
+    "score": 100.0,
+    "weight": 0.15,
+    "deductions": []
+   },
+   {
+    "dimension": "redundancy",
+    "score": 82.6,
+    "weight": 0.15,
+    "deductions": [
+     {
+      "dimension": "redundancy",
+      "points": 5.4,
+      "reason": "CS001 line 5: Local variable `unused` is declared but its value is never read.",
+      "source": "CS001",
+      "line": 5
+     },
+     {
+      "dimension": "redundancy",
+      "points": 12.0,
+      "reason": "CS002 line 33: 1 statement(s) after `return` on line 32 can never execute.",
+      "source": "CS002",
+      "line": 33
+     }
+    ]
+   },
+   {
+    "dimension": "readability",
+    "score": 83.8,
+    "weight": 0.15,
+    "deductions": [
+     {
+      "dimension": "readability",
+      "points": 4.2,
+      "reason": "CS009 line 29: The loop uses `i` only to read `prices[i]`.",
+      "source": "CS009",
+      "line": 29
+     },
+     {
+      "dimension": "readability",
+      "points": 12.0,
+      "reason": "CS004 line 57: `classify` nests blocks 5 levels deep (limit 4).",
+      "source": "CS004",
+      "line": 57
+     }
+    ]
+   },
+   {
+    "dimension": "maintainability",
+    "score": 100.0,
+    "weight": 0.15,
+    "deductions": []
+   },
+   {
+    "dimension": "simplicity",
+    "score": 80.5,
+    "weight": 0.1,
+    "deductions": [
+     {
+      "dimension": "simplicity",
+      "points": 5.7,
+      "reason": "CS012 line 16: An if/else only returns true or false.",
+      "source": "CS012",
+      "line": 16
+     },
+     {
+      "dimension": "simplicity",
+      "points": 4.8,
+      "reason": "CS011 line 23: `getUser` only forwards its arguments to `fetchUser`.",
+      "source": "CS011",
+      "line": 23
+     },
+     {
+      "dimension": "simplicity",
+      "points": 3.6,
+      "reason": "CS007 line 36: Class `Greeter` only has a constructor and `greet()`.",
+      "source": "CS007",
+      "line": 36
+     },
+     {
+      "dimension": "simplicity",
+      "points": 5.4,
+      "reason": "CS016 line 52: `classify` takes 7 parameters (limit 6).",
+      "source": "CS016",
+      "line": 52
+     }
+    ]
+   },
+   {
+    "dimension": "reliability",
+    "score": 95.2,
+    "weight": 0.1,
+    "deductions": [
+     {
+      "dimension": "reliability",
+      "points": 4.8,
+      "reason": "CS017 line 49: `catch` block silently ignores the error.",
+      "source": "CS017",
+      "line": 49
+     }
+    ]
+   }
+  ],
+  "formula": "overall = \u03a3 weight[d] \u00d7 score[d]; score[d] = max(0, 100 \u2212 \u03a3 deductions[d]); finding deduction = severity_points \u00d7 confidence \u00f7 size_factor, size_factor = max(1, \u221a(code_lines \u00f7 100))",
+  "limitations": [
+   "Scores reflect only what the static rules and metrics can see; a high score is not proof of good design.",
+   "Rules are heuristics with stated confidence; some findings may be intentional in context.",
+   "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
+   "The maintainability index is an empirical formula calibrated on other codebases.",
+   "AI-style pattern assessment is never part of this score.",
+   "12 of 17 rules are implemented for JavaScript/TypeScript; the others rest on Python-specific semantics (see docs/rules.md).",
+   "Big-O estimation is implemented for Python only so far; JavaScript and TypeScript functions are reported as unknown rather than guessed."
+  ]
+ }
+}

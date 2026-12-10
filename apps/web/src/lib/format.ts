@@ -18,3 +18,8 @@ export function capitalize(text: string): string {
 export function formatScore(score: number): string {
   return score.toFixed(1);
 }
+
+/** "python" → "py", "javascript" → "js", "typescript" → "ts". */
+export function shortLanguage(language: string): string {
+  return ({ python: "py", javascript: "js", typescript: "ts" } as Record<string, string>)[language] ?? language;
+}

@@ -88,6 +88,8 @@ export interface QualityScore {
   limitations: string[];
 }
 
+export type Language = "python" | "javascript" | "typescript";
+
 export interface SyntaxErrorInfo {
   message: string;
   line: number | null;
@@ -136,6 +138,7 @@ export interface RuleInfo {
   dimension: Dimension;
   description: string;
   rationale: string;
+  languages: string[]; // languages this server checks the rule for
 }
 
 export interface Methodology {

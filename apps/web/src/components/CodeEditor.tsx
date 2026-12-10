@@ -1,6 +1,9 @@
-// Monaco, bundled locally (no CDN) with only the editor core and Python grammar.
+// Monaco, bundled locally (no CDN) with only the editor core and the grammars of the analysed languages
+// (syntax colouring only: no TypeScript language service or worker).
 import * as monaco from "monaco-editor/editor/editor.api";
+import "monaco-editor/languages/definitions/javascript/register";
 import "monaco-editor/languages/definitions/python/register";
+import "monaco-editor/languages/definitions/typescript/register";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import { useEffect, useRef } from "react";
 
@@ -40,9 +43,19 @@ interface Props {
   onRun?: () => void;
   readOnly?: boolean;
   ariaLabel?: string;
+  language?: string;
 }
 
-export default function CodeEditor({ value, onChange, markedLines = [], reveal, onRun, readOnly, ariaLabel }: Props) {
+export default function CodeEditor({
+  value,
+  onChange,
+  markedLines = [],
+  reveal,
+  onRun,
+  readOnly,
+  ariaLabel,
+  language = "python",
+}: Props) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const decorations = useRef<monaco.editor.IEditorDecorationsCollection | null>(null);
@@ -53,7 +66,7 @@ export default function CodeEditor({ value, onChange, markedLines = [], reveal, 
     if (!host.current) return;
     const instance = monaco.editor.create(host.current, {
       value,
-      language: "python",
+      language,
       theme: "codeslop",
       automaticLayout: true,
       minimap: { enabled: false },
@@ -63,7 +76,7 @@ export default function CodeEditor({ value, onChange, markedLines = [], reveal, 
       scrollBeyondLastLine: false,
       renderLineHighlight: "line",
       glyphMargin: true,
-      tabSize: 4,
+      tabSize: language === "python" ? 4 : 2,
       readOnly,
       ariaLabel: ariaLabel ?? "Source code",
       padding: { top: 12, bottom: 12 },
@@ -85,6 +98,13 @@ export default function CodeEditor({ value, onChange, markedLines = [], reveal, 
     const instance = editor.current;
     if (instance && instance.getValue() !== value) instance.setValue(value);
   }, [value]);
+
+  useEffect(() => {
+    const model = editor.current?.getModel();
+    if (!model) return;
+    monaco.editor.setModelLanguage(model, language);
+    model.updateOptions({ tabSize: language === "python" ? 4 : 2 });
+  }, [language]);
 
   useEffect(() => {
     decorations.current?.set(

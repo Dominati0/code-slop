@@ -17,6 +17,7 @@ from typing import Any
 from .analyzer import analyze
 from .config import EngineConfig
 from .models import AnalysisReport, _jsonable
+from .parser import UnsupportedLanguageError, detect_language
 
 
 class ValidationStatus(StrEnum):
@@ -77,6 +78,11 @@ class Comparison:
 
 def compare(original: str, proposed: str, *, filename: str | None = None,
             config: EngineConfig | None = None) -> Comparison:
+    """Python only for now: the interface check reads Python signatures. Raises ``UnsupportedLanguageError``
+    when ``filename`` names another language."""
+    language = detect_language(filename) if filename else "python"
+    if language not in ("python", "unknown"):
+        raise UnsupportedLanguageError(f"Comparison supports Python only for now (got '{language}').")
     before = analyze(original, filename=filename, language="python", config=config)
     after = analyze(proposed, filename=filename, language="python", config=config)
     diff, added, removed = _diff(original, proposed)

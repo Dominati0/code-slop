@@ -15,7 +15,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Quality Assurance",
 ]
-dependencies = ["codeslop-engine>=0.1.0,<0.2", "codeslop-bench>=0.1.0,<0.2", "typer>=0.12", "rich>=13"]
+dependencies = ["codeslop-engine[javascript]>=0.1.0,<0.2", "codeslop-bench>=0.1.0,<0.2", "typer>=0.12", "rich>=13"]
 
 [project.scripts]
 codeslop = "codeslop_cli.main:app"

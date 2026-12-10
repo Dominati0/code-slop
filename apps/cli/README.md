@@ -17,8 +17,10 @@ codeslop analyze main.py                 # terminal report
 codeslop analyze main.py --explain       # + evidence, rationale, fixes, complexity reasoning
 codeslop analyze main.py --format json   # JSON report on stdout
 codeslop analyze src/ -o report.json     # analyse a directory, also write JSON to a file
-cat main.py | codeslop analyze -         # read from stdin
-codeslop rules                           # list every rule
+cat main.py | codeslop analyze -         # read from stdin (Python by default)
+cat app.ts | codeslop analyze - -l typescript   # stdin in another language
+codeslop analyze web/src/                # JavaScript and TypeScript files too
+codeslop rules                           # list every rule and the languages it covers
 codeslop --version
 ```
 
@@ -26,8 +28,12 @@ codeslop --version
 the rule matters, the suggested fix, the confidence, and exactly how many points
 it cost. AI-generated explanations are a separate, later feature.
 
-Directories are searched recursively for Python files. `.venv`, `node_modules`,
-`__pycache__`, `build`, `dist` and hidden directories are skipped.
+Directories are searched recursively for Python, JavaScript and TypeScript
+files (`.py`, `.pyi`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts`,
+`.cts`). `.venv`, `node_modules`, `__pycache__`, `build`, `dist`, `coverage`,
+`out`, `.next`, `.nuxt` and hidden directories are skipped, as are generated
+`*.min.js`, `*.bundle.js` and `*.d.ts` files (name a file explicitly to analyse
+it anyway). Files are detected by extension; `--language` applies to stdin only.
 
 ## Quality gates for CI
 

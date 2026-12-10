@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **JavaScript and TypeScript** static analysis (`.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts`, `.cts`):
+  - Parsed with Tree-sitter through the optional extra `codeslop-engine[javascript]`; the core engine stays
+    dependency-free. Any ERROR or MISSING node is reported as a syntax error, never analysed from a guessed tree.
+  - 12 of the 17 rules: CS001, CS002, CS004, CS005, CS007, CS008, CS009, CS011, CS012, CS015, CS016, CS017.
+    The other five rest on Python semantics and are skipped (documented in `docs/rules.md`).
+  - Same metrics and scoring as Python. Big-O estimation is not implemented for JavaScript yet: time and space
+    are reported as `unknown`, and the report's limitations say so.
+  - CLI: JS/TS files in `analyze` (directory walks skip `.min.js`, `.d.ts` and build folders), `--language` for
+    stdin, and a languages column in `codeslop rules`.
+  - API: `language` accepts `javascript` and `typescript`; `/methodology` lists the languages of every rule.
+  - Web: working language selector, JS/TS upload, editor highlighting and examples per language.
+
+### Changed
+- `/compare`, `/explain` and `/optimize` answer 400 for non-Python code instead of analysing it as Python.
+
+### Fixed
+- CLI text reports no longer drop bracketed text such as `xs[i]` from finding messages (Rich markup).
+
 ## [0.1.0] - 2026-12-10
 
 First release. Python is the only supported language.

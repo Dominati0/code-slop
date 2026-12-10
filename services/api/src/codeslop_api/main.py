@@ -33,6 +33,7 @@ from codeslop_engine import (
     all_rules,
     analyze,
     compare,
+    rule_languages,
 )
 from codeslop_engine.complexity import BASE_ASSUMPTION, SPACE_ASSUMPTION
 from codeslop_engine.scoring import FORMULA, LIMITATIONS, SEVERITY_POINTS, WEIGHTS
@@ -160,6 +161,8 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
             result = compare(body.original, body.proposed, filename=body.filename, config=engine_config)
         except SourceTooLargeError as exc:
             raise HTTPException(status_code=413, detail=str(exc)) from None
+        except UnsupportedLanguageError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
         return JSONResponse(result.to_dict())
 
     def _ai_ready(body: AIRequest) -> tuple[Provider, AnalysisReport]:
@@ -170,6 +173,8 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
             raise HTTPException(status_code=400, detail="Set third_party_consent to true to confirm the code may "
                                 f"be sent to {settings.ai.destination or 'the AI provider'}.")
         report = _analyze(body.source, body.filename, None if body.filename else "python")
+        if report.language != "python":
+            raise HTTPException(status_code=400, detail="AI features support Python only for now.")
         if not report.parsed:
             raise HTTPException(status_code=422, detail="The code has a syntax error. Fix it before asking the AI.")
         return provider, report
@@ -205,7 +210,7 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
             complexity_assumptions=[BASE_ASSUMPTION, SPACE_ASSUMPTION],
             rules=[
                 RuleInfo(rule_id=r.rule_id, name=r.name, dimension=r.dimension.value, description=r.description,
-                         rationale=r.rationale)
+                         rationale=r.rationale, languages=rule_languages(r.rule_id))
                 for r in all_rules()
             ],
         )

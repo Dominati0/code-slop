@@ -39,8 +39,9 @@ class AnalyzeRequest(BaseModel):
     source: str = Field(description="Source code to analyse.")
     filename: str | None = Field(default=None, max_length=255, description="Optional name, used for display and "
                                  "language detection.")
-    language: Literal["python"] | None = Field(default=None, description="Defaults to detection from the filename, "
-                                               "then Python.")
+    language: Literal["python", "javascript", "typescript"] | None = Field(
+        default=None, description="Defaults to detection from the filename, then Python. JavaScript and TypeScript "
+        "need the engine's optional Tree-sitter extra (see /health supported_languages).")
 
 
 class CompareRequest(BaseModel):
@@ -73,6 +74,7 @@ class RuleInfo(BaseModel):
     dimension: str
     description: str
     rationale: str
+    languages: list[str] = Field(description="Languages this server can check the rule for.")
 
 
 class MethodologyResponse(BaseModel):

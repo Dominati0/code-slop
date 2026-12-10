@@ -9,7 +9,8 @@ Code Slop combines deterministic static analysis, AI reasoning grounded in
 those findings, and measured benchmarks. Static analysis always works on its
 own, without an AI API key.
 
-**Status: v0.1.0, the first release.** Python is supported today. The analysis
+**Status: v0.1.0, the first release.** Python is fully supported; JavaScript
+and TypeScript static analysis is available on `main` (unreleased). The analysis
 engine, CLI, API, web app, optional AI features and sandboxed benchmarking all
 work and are tested. See the [release notes](docs/releases/v0.1.0.md) and
 [CHANGELOG.md](CHANGELOG.md).
@@ -28,6 +29,26 @@ traced to a finding or a metric. See [docs/scoring.md](docs/scoring.md).
 
 Time and space complexity are estimated only when static evidence supports it,
 and reported as `unknown` with a reason otherwise.
+
+## JavaScript and TypeScript
+
+`.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts` and `.cts` files are parsed
+with Tree-sitter. 12 of the 17 rules are implemented for them; the other five
+rest on Python semantics that JavaScript does not share and are skipped (see
+[docs/rules.md](docs/rules.md#javascript-and-typescript)). Metrics and scoring
+use the same definitions as for Python. Big-O estimation is not implemented
+for JavaScript yet, so every function's time and space complexity is reported
+as `unknown`. The Optimization Lab, AI features and benchmarks remain Python
+only.
+
+```bash
+uv run codeslop analyze examples/sloppy.js
+cat snippet.ts | uv run codeslop analyze - --language typescript
+```
+
+The engine's core stays dependency-free: JavaScript/TypeScript parsing comes
+from the optional extra `codeslop-engine[javascript]`, which the CLI and API
+install.
 
 ## Quick start
 
@@ -127,8 +148,9 @@ Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 | 6 | Benchmarking: sandboxed runtime and memory comparison | done |
 | 7 | Release v0.1.0 | done |
 
-Next: JavaScript and TypeScript support through Tree-sitter, then C and C++
-through Clang tooling. Publishing to PyPI is also planned.
+Since v0.1.0: JavaScript and TypeScript static analysis through Tree-sitter
+(unreleased). Next: Big-O estimation for JavaScript, then C and C++ through
+Clang tooling. Publishing to PyPI is also planned.
 
 ## Principles
 

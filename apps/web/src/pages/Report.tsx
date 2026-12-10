@@ -3,9 +3,10 @@ import { MetricsPanel } from "../components/MetricsPanel";
 import { ScoreSummary } from "../components/ScoreSummary";
 import { useAnalysis } from "../lib/analysis";
 import { capitalize, estimateLabel, SEVERITY_ORDER, severityGlyph } from "../lib/format";
+import { languageInfo } from "../lib/languages";
 import { deductionsByFinding, downloadJson } from "../lib/report";
 import { Link } from "../lib/router";
-import type { AnalysisReport, Finding, RuleInfo } from "../lib/types";
+import type { AnalysisReport, Finding, Language, RuleInfo } from "../lib/types";
 import { useMethodology } from "../lib/useMethodology";
 
 export default function Report() {
@@ -32,7 +33,7 @@ export default function Report() {
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-neutral-200 pb-6">
         <div>
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-neutral-500">Analysis report</p>
-          <h1 className="mt-2 font-mono text-2xl font-semibold">{report.filename ?? "untitled.py"}</h1>
+          <h1 className="mt-2 font-mono text-2xl font-semibold">{report.filename ?? `untitled${languageInfo(report.language as Language).extension}`}</h1>
           <p className="mt-1 font-mono text-xs text-neutral-500">
             {report.language} · engine {report.engine_version} · schema {report.schema_version}
           </p>
@@ -41,9 +42,11 @@ export default function Report() {
           <Link href="/analyze" className="border border-neutral-300 px-3 py-1.5 hover:border-black">
             ← Analyzer
           </Link>
-          <Link href="/lab" className="border border-neutral-300 px-3 py-1.5 hover:border-black">
-            Optimization Lab
-          </Link>
+          {report.language === "python" && (
+            <Link href="/lab" className="border border-neutral-300 px-3 py-1.5 hover:border-black">
+              Optimization Lab
+            </Link>
+          )}
           <button type="button" onClick={() => downloadJson(report)} className="border border-black bg-black px-3 py-1.5 text-white hover:bg-neutral-800">
             Download JSON
           </button>
@@ -86,7 +89,10 @@ export default function Report() {
             <ComplexityReasoning report={report} />
           </section>
 
-          {analyzedSource !== null && <AIExplanationPanel report={report} source={analyzedSource} />}
+          {/* AI explanations are Python only for now (the API refuses other languages). */}
+          {analyzedSource !== null && report.language === "python" && (
+            <AIExplanationPanel report={report} source={analyzedSource} />
+          )}
 
           <section aria-labelledby="limits-heading" className="border-t border-neutral-200 pt-6">
             <h2 id="limits-heading" className="text-sm font-semibold">

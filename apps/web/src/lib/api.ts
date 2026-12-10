@@ -8,6 +8,7 @@ import type {
   BenchmarkComparison,
   Comparison,
   Health,
+  Language,
   Methodology,
 } from "./types";
 
@@ -57,6 +58,7 @@ export function getMethodology(fetchImpl: typeof fetch = fetch): Promise<Methodo
 export function analyzeSource(
   source: string,
   filename: string | null,
+  language: Language = "python",
   fetchImpl: typeof fetch = fetch,
 ): Promise<AnalysisReport> {
   return request<AnalysisReport>(
@@ -64,7 +66,7 @@ export function analyzeSource(
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ source, filename, language: "python" }),
+      body: JSON.stringify({ source, filename, language }),
     },
     fetchImpl,
   );
