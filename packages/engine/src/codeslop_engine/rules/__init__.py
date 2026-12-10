@@ -4,7 +4,7 @@ Rules are defined once (id, name, dimension, rationale) with their Python implem
 register their own implementation of the same rule (``codeslop_engine.js.rules``, ``codeslop_engine.cfamily.rules``).
 """
 
-from . import efficiency, patterns, redundancy, reliability, simplicity, structure  # noqa: F401  (registration)
+from . import efficiency, patterns, redundancy, reliability, simplicity, slop, structure  # noqa: F401  (registration)
 from .base import IMPLEMENTATIONS, REGISTRY, SPECS, RuleContext, RuleSpec, rule_languages, rules_for
 
 __all__ = ["IMPLEMENTATIONS", "REGISTRY", "SPECS", "RuleContext", "RuleSpec", "all_rules", "get_rule", "rule_languages",

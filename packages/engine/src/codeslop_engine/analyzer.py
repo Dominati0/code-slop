@@ -85,7 +85,7 @@ def analyze(
             limitations.append(unreadable)
         strengths = find_strengths(ctx, language)  # informational only: never passed to score()
     else:
-        ctx = RuleContext(tree=parsed.tree, source=source, config=config)
+        ctx = RuleContext(tree=parsed.tree, source=source, config=config, filename=filename)
         metrics = compute_metrics(parsed.tree, source)
         if len(rules_for(language)) < len(SPECS):
             limitations = [

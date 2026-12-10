@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from .. import patterns
+from .. import patterns, placeholders
 from ..models import Finding, Severity
 from ..rules.base import RuleSpec
 from . import loops
@@ -268,3 +268,28 @@ def banner_comments(ctx: TreeRuleContext, spec: RuleSpec, syn: PatternSyntax) ->
     message, suggestion = patterns.banner_message(report)
     yield ctx.finding_at_line(spec, report.first_line, severity=Severity.LOW, message=message,
                               suggestion=suggestion, confidence=0.6)
+
+
+def placeholder_code(ctx: TreeRuleContext, spec: RuleSpec) -> Iterator[Finding]:
+    """CS031 for the Tree-sitter languages: see :mod:`codeslop_engine.placeholders`."""
+    if placeholders.skips_file(ctx.filename):
+        return
+    reported: set[int] = set()
+    for node in walk(ctx.root):
+        if node.type != "comment":
+            continue
+        owner = None
+        for info in ctx.functions:
+            if info.node.start_byte < node.start_byte and node.end_byte <= info.node.end_byte and (
+                    owner is None or info.node.start_byte >= owner.node.start_byte):
+                owner = info
+        if owner is None or id(owner) in reported:
+            continue
+        phrase = placeholders.placeholder_phrase(text(node))
+        if phrase is None:
+            continue
+        reported.add(id(owner))
+        yield ctx.finding_at_line(spec, line_of(node), severity=Severity.MEDIUM,
+                                  message=placeholders.message(owner.qualified_name, phrase),
+                                  suggestion=placeholders.SUGGESTIONS[ctx.language], confidence=0.75,
+                                  symbol=owner.qualified_name)

@@ -11,8 +11,10 @@
    "clean": "clean.py",
    "why": "Comments such as 'In a real application, you would…' and 'For demonstration purposes' admit the function is a stub, yet it returns hard-coded mock data and reports success. Callers cannot tell the feature is missing.",
    "fix": "Implement the behaviour (here: take the database and mailer as parameters and use them), or fail loudly with NotImplementedError until it exists. Never return fake success.",
-   "rules": [],
-   "detection": "planned",
+   "rules": [
+    "CS031"
+   ],
+   "detection": "rule",
    "signals": [
     "placeholder-comment",
     "mock-data-return"
@@ -227,8 +229,10 @@
    "clean": "clean.js",
    "why": "'TODO: Replace with actual API call' and 'mock implementation for demonstration purposes': the function returns invented data and a fake transaction id.",
    "fix": "Call the real client (injected, so it can be tested), or throw until it exists.",
-   "rules": [],
-   "detection": "planned",
+   "rules": [
+    "CS031"
+   ],
+   "detection": "rule",
    "signals": [
     "placeholder-comment",
     "mock-data-return"
@@ -457,8 +461,10 @@
    "clean": "clean.c",
    "why": "The comments say the logic is not implemented; the function returns a constant and reports success.",
    "fix": "Implement it against the real device/file, returning an error code on failure.",
-   "rules": [],
-   "detection": "planned",
+   "rules": [
+    "CS031"
+   ],
+   "detection": "rule",
    "signals": [
     "placeholder-comment"
    ]

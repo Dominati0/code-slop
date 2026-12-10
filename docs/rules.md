@@ -27,6 +27,7 @@ evidence, a confidence between 0 and 1, and a suggested improvement.
 | CS020 | `collapsible-if` | simplicity | An `if` without `else` whose only statement is another `if` without `else` (as ruff's SIM102 and Sonar's S1066). A chain is reported once. |
 | CS021 | `banner-comments` | readability | Decorative banners (a run of 8 or more `=`, `-`, `*`, `#`, …) above nearly every definition: at least three banners, at least half of them heading a single definition, and at least one banner for every two definitions. Reported once per file. |
 | CS022–CS030 | | | C and C++ only; see below. |
+| CS031– | | | Taught by the slop corpus; see [below](#rules-taught-by-the-slop-corpus). |
 
 ## JavaScript and TypeScript
 
@@ -143,6 +144,19 @@ and those functions get an `unknown` complexity estimate. A file whose
 unreadable spots cover more than a quarter of its text is reported as a syntax
 error. A macro used like a statement (`FOR_EACH(x, list) { … }`) is an unknown
 call.
+
+## Rules taught by the slop corpus
+
+These rules come from the [slop corpus](../tests/fixtures/slop-corpus/README.md): annotated examples of the
+code coding assistants tend to write, each next to a clean rewrite. A pattern became a rule only when it could
+be told apart from legitimate code by reading one file; each rule was run over CPython, Django, Flask,
+requests, Express, lodash, axios, Next.js, VS Code, Redis, curl, Lua, fmt and nlohmann/json (about 25,000
+files) and its hits there were read one by one. The patterns that could not are left to the AI-style
+heuristic, never scored, and are listed in the corpus as `heuristic`.
+
+| ID | Name | Dimension | Languages | What it detects |
+|----|------|-----------|-----------|-----------------|
+| CS031 | `placeholder-code` | reliability | all | A comment inside a function admitting its code is a stand-in: "In a real application, you would…", "for demonstration purposes", "replace with actual …", "placeholder implementation", "dummy data for now", "simulate API call". Comments outside functions (a deliberate null object's documentation) are not read, and test, example and documentation files (`tests/`, `examples/`, `docs/`, `test_*.py`, `*.test.ts`, `*.spec.js`, …) are skipped. One finding per function (medium, 0.75). Real-world check: 5 hits in 24,893 files, among them a genuine "Simplified patch generation - in a real implementation this would…" in VS Code. |
 
 ## Thresholds
 
