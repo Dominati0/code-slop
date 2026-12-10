@@ -173,3 +173,57 @@ def test_cs032_reports_handlers_that_only_rethrow(source, filename, expected):
 ])
 def test_cs032_ignores_handlers_that_do_something(source, filename):
     assert lines(source, filename, "CS032") == []
+
+
+# CS033 strlen-in-loop-condition ----------------------------------------------------------------------------
+
+def test_cs033_languages():
+    assert rule_languages("CS033") == ["c", "cpp"]
+
+
+@pytest.mark.parametrize(("source", "filename", "expected"), [
+    ("int f(const char *s) {\n  int n = 0;\n  for (size_t i = 0; i < strlen(s); i++) n += s[i] == 'a';\n"
+     "  return n;\n}\n", "a.c", [3]),
+    ("void f(char *s) {\n  for (int i = 0; i < (int)strlen(s); i++)\n    s[i] = toupper(s[i]);\n}\n", "a.c", [2]),
+    ("void f(char *s) {\n  int i = 0;\n  while (i < strlen(s)) { putchar(s[i]); i++; }\n}\n", "a.c", [3]),
+    ("void f(const char *s) {\n  for (size_t i = 0; i < std::strlen(s); ++i) log(s);\n}\n", "a.cpp", [2]),
+    ("int f(struct S *p) {\n  int n = 0;\n  for (int i = 0; i < strlen(p->name); i++) n++;\n  return n;\n}\n",
+     "a.c", [3]),
+])
+def test_cs033_reports_strlen_in_condition(source, filename, expected):
+    assert lines(source, filename, "CS033") == expected
+
+
+@pytest.mark.parametrize(("body", "severity", "confidence"), [
+    ("s[i] = 'x';", "medium", 0.9),  # a write: the compiler cannot hoist strlen
+    ("g(s[i]);", "medium", 0.9),  # an opaque call: neither
+    ("n += isdigit(s[i]);", "low", 0.6),  # read-only with pure calls: -O2 hoists it
+])
+def test_cs033_severity_follows_whether_a_compiler_can_hoist_the_call(body, severity, confidence):
+    report = code(f"void f(char *s) {{\n  int n = 0;\n  for (int i = 0; i < strlen(s); i++) {body}\n}}\n", "a.c")
+    (finding,) = [f for f in report.findings if f.rule_id == "CS033"]
+    assert (finding.severity.value, finding.confidence) == (severity, confidence)
+
+
+@pytest.mark.parametrize("source", [
+    # the loop truncates the string
+    "void f(char *s) {\n  for (int i = 0; i < strlen(s); i++) if (s[i] == ',') s[i] = '\\0';\n}\n",
+    # the string is replaced
+    "void f(char *s) {\n  while (strlen(s) > 3) s = s + 1;\n}\n",
+    "void f(char *s) {\n  while (strlen(s) > 3) s++;\n}\n",
+    # passed to a function that may change it
+    "void f(char *s) {\n  for (int i = 0; i < strlen(s); i++) trim(s);\n}\n",
+    "void f(char *s) {\n  while (strlen(s) > 0) strcpy(s, s + 1);\n}\n",
+    # a field, and a call that may reach it
+    "void f(struct S *p) {\n  for (int i = 0; i < strlen(p->name); i++) refresh();\n}\n",
+    # the length is computed once
+    "void f(const char *s) {\n  for (size_t i = 0, n = strlen(s); i < n; i++) g(s[i]);\n}\n",
+    "void f(const char *s) {\n  size_t n = strlen(s);\n  for (size_t i = 0; i < n; i++) g(s[i]);\n}\n",
+])
+def test_cs033_ignores_loops_that_may_change_the_length(source):
+    assert lines(source, "a.c", "CS033") == []
+
+
+def test_cs033_const_string_passed_to_unknown_function_is_still_reported():
+    source = "void f(const char *mode) {\n  for (int i = 0; i < strlen(mode); i++) report(mode, i);\n}\n"
+    assert lines(source, "a.c", "CS033") == [2]

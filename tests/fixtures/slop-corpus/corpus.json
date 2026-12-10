@@ -443,8 +443,10 @@
    "clean": "clean.c",
    "why": "strlen walks the whole string on every iteration, so a loop over a string of length n costs O(n²).",
    "fix": "Loop until the terminating '\\0' (or compute the length once before the loop).",
-   "rules": [],
-   "detection": "planned",
+   "rules": [
+    "CS033"
+   ],
+   "detection": "rule",
    "signals": []
   },
   {
