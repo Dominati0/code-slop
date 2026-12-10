@@ -22,6 +22,7 @@ class Settings:
     bench_rate_limit_per_minute: int = 5
     bench_concurrency: int = 1
     bench_max_n: int = 100_000
+    web_dist: str | None = None  # path to the web app's `dist/`; when set, the API also serves the web app
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> Settings:
@@ -39,4 +40,5 @@ class Settings:
             bench_rate_limit_per_minute=int(env.get("CODESLOP_BENCH_RATE_LIMIT_PER_MINUTE", 5)),
             bench_concurrency=int(env.get("CODESLOP_BENCH_CONCURRENCY", 1)),
             bench_max_n=int(env.get("CODESLOP_BENCH_MAX_N", 100_000)),
+            web_dist=env.get("CODESLOP_WEB_DIST") or None,
         )

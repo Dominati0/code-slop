@@ -1,7 +1,7 @@
 {
  "status": "ok",
- "api_version": "0.1.0.dev0",
- "engine_version": "0.1.0.dev0",
+ "api_version": "0.1.0",
+ "engine_version": "0.1.0",
  "supported_languages": [
   "python"
  ],

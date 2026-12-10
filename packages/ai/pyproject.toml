@@ -1,15 +1,31 @@
 [project]
 name = "codeslop-ai"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Code Slop AI reasoning: provider-independent explanations and optimization proposals grounded in engine findings."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = ["codeslop-engine", "pydantic>=2.7"]
+keywords = ["static-analysis", "code-quality", "complexity", "big-o", "linter"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = ["codeslop-engine>=0.1.0,<0.2", "pydantic>=2.7"]
 
 [project.optional-dependencies]
 anthropic = ["anthropic>=2.19"]
 openai = ["openai>=3.0"]
+
+[project.urls]
+Homepage = "https://github.com/Dominati0/code-slop"
+Documentation = "https://github.com/Dominati0/code-slop/tree/main/docs"
+Issues = "https://github.com/Dominati0/code-slop/issues"
+Changelog = "https://github.com/Dominati0/code-slop/blob/main/CHANGELOG.md"
 
 [build-system]
 requires = ["hatchling"]

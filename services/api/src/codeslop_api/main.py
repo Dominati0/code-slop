@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from pathlib import Path
 from typing import Any
 
 import codeslop_ai
@@ -37,7 +38,7 @@ from codeslop_engine.complexity import BASE_ASSUMPTION, SPACE_ASSUMPTION
 from codeslop_engine.scoring import FORMULA, LIMITATIONS, SEVERITY_POINTS, WEIGHTS
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from . import __version__
 from .ratelimit import RateLimiter
@@ -243,7 +244,26 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
             bench_slots.release()
 
     app.include_router(v1)
+    if settings.web_dist:
+        _serve_web(app, Path(settings.web_dist))
     return app
+
+
+def _serve_web(app: FastAPI, dist: Path) -> None:
+    """Serve the built web app from the same origin as the API, with client-side routing."""
+    index = dist / "index.html"
+    if not index.is_file():
+        raise RuntimeError(f"CODESLOP_WEB_DIST={dist} does not contain index.html. Run `npm run build` first.")
+    root = dist.resolve()
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def web(path: str) -> FileResponse:
+        if path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not Found")
+        candidate = (root / path).resolve()
+        if path and candidate.is_file() and candidate.is_relative_to(root):
+            return FileResponse(candidate)
+        return FileResponse(index)  # every other path is a client-side route
 
 
 def _client_ip(request: Request, trust_proxy_headers: bool) -> str:

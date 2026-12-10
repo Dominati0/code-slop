@@ -5,7 +5,7 @@ or the web app. Every interface calls :func:`analyze` and serialises the result
 with :meth:`AnalysisReport.to_dict`.
 """
 
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0"
 
 from .analyzer import SourceTooLargeError, analyze
 from .compare import Comparison, ValidationStatus, compare

@@ -1,11 +1,27 @@
 [project]
 name = "codeslop-bench"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Code Slop benchmarking: runs a function in a resource-limited, network-isolated subprocess and measures time, memory and output."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
+keywords = ["static-analysis", "code-quality", "complexity", "big-o", "linter"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Quality Assurance",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/Dominati0/code-slop"
+Documentation = "https://github.com/Dominati0/code-slop/tree/main/docs"
+Issues = "https://github.com/Dominati0/code-slop/issues"
+Changelog = "https://github.com/Dominati0/code-slop/blob/main/CHANGELOG.md"
 
 [build-system]
 requires = ["hatchling"]

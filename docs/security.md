@@ -39,8 +39,10 @@
   shared store.
 * Behind a reverse proxy, set `CODESLOP_TRUST_PROXY_HEADERS=true` so the limiter
   uses `X-Forwarded-For`. Leave it off otherwise, because clients can forge the header.
-* Serve the web build and the API from the same origin (proxying `/api`), so no
-  CORS configuration is needed in production.
+* Serve the web build and the API from the same origin, so no CORS
+  configuration is needed in production. Either set `CODESLOP_WEB_DIST` so the
+  API serves the build itself, or proxy `/api` from your web server. The static
+  handler only serves files inside that directory.
 
 ## Reporting a vulnerability
 

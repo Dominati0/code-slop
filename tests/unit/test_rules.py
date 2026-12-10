@@ -107,6 +107,16 @@ def test_duplicate_expression_ignores_impure_calls():
     """)
 
 
+def test_duplicate_expression_ignored_when_operand_mutated_in_place():
+    # Found by running Code Slop on itself: `hits` changes between the two `now - hits[0]`.
+    assert "CS003" not in ids("""
+        def f(hits, now, window):
+            while hits and now - hits[0] >= window:
+                hits.popleft()
+            return window - (now - hits[0])
+    """)
+
+
 # CS004 excessive-nesting
 def test_excessive_nesting_detected():
     report = run("""
@@ -221,6 +231,17 @@ def test_membership_in_comprehension_condition_is_flagged():
         def f(items, other):
             allowed = list(other)
             return [i for i in items if i in allowed]
+    """)
+
+
+def test_list_rebuilt_each_iteration_not_flagged():
+    # Found by running Code Slop on itself: the list does not grow with the loop.
+    assert "CS008" not in ids("""
+        def f(classes):
+            for cls in classes:
+                names = [m.name for m in cls.methods]
+                if "__init__" in names:
+                    yield cls
     """)
 
 

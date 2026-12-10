@@ -147,12 +147,13 @@ def stored_names(nodes) -> set[str]:
     return names
 
 
-def mutated_names(nodes) -> set[str]:
+def mutated_names(nodes, *, include_rebinding: bool = True) -> set[str]:
     """Names that are reassigned or whose methods / items / attributes are written in ``nodes``.
 
-    Conservative: any method call on a name counts as a possible mutation.
+    Conservative: any method call on a name counts as a possible mutation. With ``include_rebinding=False``,
+    only in-place changes count (method calls, item / attribute writes, augmented assignment).
     """
-    names = stored_names(nodes)
+    names = stored_names(nodes) if include_rebinding else set()
     for node in nodes:
         for child in ast.walk(node):
             if isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute):

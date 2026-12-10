@@ -1,0 +1,62 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write  # create the GitHub release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Check the tag matches the package versions
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for f in packages/engine/src/codeslop_engine/__init__.py apps/cli/src/codeslop_cli/__init__.py; do
+            grep -q "__version__ = \"$version\"" "$f" || { echo "$f does not say $version"; exit 1; }
+          done
+
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run pytest
+
+      - name: Build wheels and sdists
+        run: |
+          for p in packages/engine packages/ai packages/bench services/api apps/cli; do
+            uv build --out-dir dist "$p"
+          done
+
+      - name: Build the web app
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm test
+          npm run build
+          tar -czf "../../dist/codeslop-web-${GITHUB_REF_NAME}.tar.gz" -C dist .
+
+      - name: Smoke-test the CLI wheel in a clean environment
+        run: |
+          uv venv /tmp/smoke
+          uv pip install -p /tmp/smoke/bin/python --find-links dist codeslop
+          /tmp/smoke/bin/codeslop --version
+          /tmp/smoke/bin/codeslop analyze examples/sloppy.py --format json > /dev/null
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="docs/releases/${GITHUB_REF_NAME}.md"
+          gh release create "$GITHUB_REF_NAME" dist/* --title "Code Slop ${GITHUB_REF_NAME}" \
+            --notes-file "$notes" --verify-tag

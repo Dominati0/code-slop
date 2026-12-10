@@ -9,9 +9,10 @@ Code Slop combines deterministic static analysis, AI reasoning grounded in
 those findings, and measured benchmarks. Static analysis always works on its
 own, without an AI API key.
 
-**Status: early development (Phase 6 of 7).** The Python analysis engine, the
-CLI, the API, the web app, the optional AI features and sandboxed benchmarking
-work and are tested. The v0.1.0 release is next; see the roadmap.
+**Status: v0.1.0, the first release.** Python is supported today. The analysis
+engine, CLI, API, web app, optional AI features and sandboxed benchmarking all
+work and are tested. See the [release notes](docs/releases/v0.1.0.md) and
+[CHANGELOG.md](CHANGELOG.md).
 
 ## What it finds today (Python)
 
@@ -86,6 +87,23 @@ report median time, peak memory, whether both versions return the same output,
 and the observed growth rate. The API ships with benchmarking off because it
 runs submitted code. See [docs/benchmarking.md](docs/benchmarking.md).
 
+## Deploy
+
+Build the web app once. The API then serves it and the `/api` routes from a
+single origin:
+
+```bash
+cd apps/web && npm ci && npm run build && cd ../..
+CODESLOP_ENV=production CODESLOP_WEB_DIST=apps/web/dist \
+  uv run uvicorn codeslop_api.main:app --host 0.0.0.0 --port 8000
+```
+
+Put a reverse proxy with TLS in front, and set
+`CODESLOP_TRUST_PROXY_HEADERS=true` so rate limits apply per client. AI and
+benchmarks stay off unless you enable them. Every setting is listed in
+[.env.example](.env.example), and the security notes are in
+[docs/security.md](docs/security.md).
+
 ## Development
 
 ```bash
@@ -107,7 +125,10 @@ Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 | 4 | Web app: landing page, Monaco analyzer, dashboard, reports | done |
 | 5 | AI integration: provider adapter, explanations, optimization proposals | done |
 | 6 | Benchmarking: sandboxed runtime and memory comparison | done |
-| 7 | Release v0.1.0 | planned |
+| 7 | Release v0.1.0 | done |
+
+Next: JavaScript and TypeScript support through Tree-sitter, then C and C++
+through Clang tooling. Publishing to PyPI is also planned.
 
 ## Principles
 
