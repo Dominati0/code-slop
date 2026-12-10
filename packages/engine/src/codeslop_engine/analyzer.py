@@ -14,6 +14,7 @@ from .parser import detect_language, parse
 from .rules import SPECS, RuleContext, rules_for
 from .scoring import score
 from .strengths import find_strengths
+from .style import assess as assess_style
 from .treesitter.context import TreeRuleContext
 
 _SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2, "info": 3}
@@ -106,4 +107,5 @@ def analyze(
         metrics=metrics,
         score=score(findings, metrics, source, extra_limitations=limitations),
         strengths=strengths,
+        ai_style=assess_style(language, source, parsed.tree, findings, metrics.code_lines),  # never scored
     )

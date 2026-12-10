@@ -66,7 +66,8 @@ AI output never changes the quality score.
 
 ## AI-style pattern assessment
 
-The model lists observable stylistic signals sometimes associated with
+The engine computes deterministic AI-style signals for every report, with no AI involved
+([ai-style.md](ai-style.md)); they are passed to the model as evidence. The model lists observable stylistic signals sometimes associated with
 generated code (comments that restate code, needless defensive checks, generic
 names, single-use abstractions) and picks one of `insufficient_evidence`,
 `few_signals`, `some_signals`, `many_signals`. Every response carries a fixed
