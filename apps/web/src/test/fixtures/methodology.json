@@ -119,7 +119,7 @@
    "rule_id": "CS008",
    "name": "list-membership-in-loop",
    "dimension": "efficiency",
-   "description": "A membership test against a list runs inside a loop, making the loop quadratic.",
+   "description": "A membership test (`x in xs`) or a scan (`xs.count(x)`, `xs.index(x)`) against a list runs inside a loop, making the loop quadratic.",
    "rationale": "Each `in` on a list scans it from the start, so a loop doing lookups becomes quadratic; sets answer in O(1) on average.",
    "languages": [
     "python",
@@ -312,6 +312,9 @@
    "description": "A local only relays a value: a copy of a variable that never changes, or a value assigned and returned on the next line.",
    "rationale": "Every extra name is one more thing to track; a temporary that only relays a value adds a name and a line without adding meaning.",
    "languages": [
+    "python",
+    "javascript",
+    "typescript",
     "c",
     "cpp"
    ]
@@ -363,11 +366,153 @@
    "rule_id": "CS028",
    "name": "unbounded-string-write",
    "dimension": "reliability",
-   "description": "`gets`, `sprintf` / `vsprintf`, or `strcpy` / `strcat` from a non-literal source: none of them can limit the write to the destination's size.",
+   "description": "`gets`, `sprintf` / `vsprintf`, `strcpy` / `strcat` from a non-literal source, or a `scanf`-family `%s` / `%[` without a width: none of them can limit the write to the destination's size.",
    "rationale": "These functions write until the source ends, whatever the destination's size, so a long input overflows the buffer (CERT STR31-C). Bounded versions take the size.",
    "languages": [
     "c",
     "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS029",
+   "name": "buffer-size-mismatch",
+   "dimension": "reliability",
+   "description": "A `scanf` width, or the size given to `fgets` / `snprintf`, is larger than the buffer declared in the file, or is `sizeof` of a pointer.",
+   "rationale": "The size argument is the only thing that stops these calls at the end of the buffer; when it is larger than the buffer, long input writes past it (CERT ARR38-C).",
+   "languages": [
+    "c",
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS030",
+   "name": "unchecked-result",
+   "dimension": "reliability",
+   "description": "The result of `malloc`, `calloc`, `realloc`, `strdup` or `fopen` is dereferenced before it is tested for NULL, or `p = realloc(p, n)` overwrites the only pointer to the block.",
+   "rationale": "These functions return NULL on failure; using the result without a test turns an out-of-memory or missing-file condition into a crash (CERT ERR33-C, MEM32-C).",
+   "languages": [
+    "c",
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS031",
+   "name": "placeholder-code",
+   "dimension": "reliability",
+   "description": "A comment inside a function admitting its code is a stand-in: \"In a real application, you would\u2026\", \"for demonstration purposes\", \"replace with actual \u2026\", \"mock data for now\".",
+   "rationale": "A stub that returns invented data or reports success it did not earn looks finished to every caller. Either do the work or fail loudly until it exists.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript",
+    "c",
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS032",
+   "name": "useless-catch",
+   "dimension": "redundancy",
+   "description": "A try statement whose every handler only re-raises what it caught (`except Exception as e: raise e`, `catch (e) { throw e; }`, `catch (...) { throw; }`).",
+   "rationale": "A handler that rethrows unchanged handles nothing: the exception would propagate the same way without it. It adds a block and an indentation level, and suggests error handling that is not there.",
+   "languages": [
+    "python",
+    "javascript",
+    "typescript",
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS033",
+   "name": "strlen-in-loop-condition",
+   "dimension": "efficiency",
+   "description": "`strlen(s)` in a loop condition, re-walking the whole string on every iteration, when the loop does not change `s`'s length.",
+   "rationale": "A loop condition runs once per iteration and strlen walks the string to its end each time, so a loop over the string is O(n\u00b2) in its length. Compilers hoist the call only when the loop writes no memory and calls nothing opaque: a loop that uppercases a 100,000-character string this way took 71 ms instead of 0.06 ms with GCC 13 -O2 (Clang 18 alike).",
+   "languages": [
+    "c",
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS034",
+   "name": "list-as-queue",
+   "dimension": "efficiency",
+   "description": "`xs.pop(0)` or `xs.insert(0, v)` inside a loop, on a list: each call shifts every other element.",
+   "rationale": "Removing or inserting at the front of a Python list moves all the other elements, so draining or filling a list from the front in a loop is O(n\u00b2). `collections.deque` does both ends in O(1).",
+   "languages": [
+    "python"
+   ]
+  },
+  {
+   "rule_id": "CS035",
+   "name": "sort-for-min-max",
+   "dimension": "efficiency",
+   "description": "`sorted(xs)[0]` or `sorted(xs)[-1]` (with or without `key=` / `reverse=`): a full sort to read one end.",
+   "rationale": "Sorting is O(n log n) and copies the whole sequence; `min` and `max` find the same element in one O(n) pass without a copy.",
+   "languages": [
+    "python"
+   ]
+  },
+  {
+   "rule_id": "CS036",
+   "name": "spread-accumulator",
+   "dimension": "efficiency",
+   "description": "A `reduce` callback that returns a copy of its accumulator: `({ ...acc, [k]: v })` or `[...acc, x]`.",
+   "rationale": "Spreading the accumulator copies everything gathered so far on every step, so building an object or array of n items this way is O(n\u00b2) time and leaves n discarded copies for the garbage collector.",
+   "languages": [
+    "javascript",
+    "typescript"
+   ]
+  },
+  {
+   "rule_id": "CS037",
+   "name": "needless-copy",
+   "dimension": "efficiency",
+   "description": "A `std::string` or standard container taken by value (a parameter, or a range-for variable) and only read: every call or iteration copies it for nothing.",
+   "rationale": "Copying a string or a container allocates and copies all its elements. When the copy is only read, a `const&` gives the same behaviour without the allocation (clang-tidy's performance-unnecessary-value-param and performance-for-range-copy).",
+   "languages": [
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS038",
+   "name": "endl-in-loop",
+   "dimension": "efficiency",
+   "description": "`std::endl` written inside a loop: it ends the line and flushes the stream on every iteration.",
+   "rationale": "`std::endl` is `'\\n'` plus a flush. On a file, a pipe or a redirected `std::cout`, each flush is a system call, so a loop writing n lines makes n of them instead of a few.",
+   "languages": [
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS039",
+   "name": "redundant-null-check",
+   "dimension": "redundancy",
+   "description": "`if (p) free(p);` or `if (p != nullptr) delete p;`: a NULL test before an operation that already accepts NULL.",
+   "rationale": "`free(NULL)` does nothing (C89 onwards) and so does `delete` of a null pointer (C++98 onwards). The test adds a branch and a nesting level, and suggests the call would be unsafe without it.",
+   "languages": [
+    "c",
+    "cpp"
+   ]
+  },
+  {
+   "rule_id": "CS040",
+   "name": "unused-import",
+   "dimension": "redundancy",
+   "description": "A module-level import whose name is never used in the file (as pyflakes' F401).",
+   "rationale": "Imports nobody uses slow start-up, suggest dependencies that are not there and hide the ones that matter; generated code often imports a standard set of modules 'just in case'.",
+   "languages": [
+    "python"
+   ]
+  },
+  {
+   "rule_id": "CS041",
+   "name": "redundant-conversion",
+   "dimension": "simplicity",
+   "description": "A builtin conversion applied to a value that already has that type (`int(len(x))`, `str(f\"\u2026\")`, `list(sorted(x))`, `bool(x in y)`), or an inner copy the outer call makes anyway (`sorted(list(x))`).",
+   "rationale": "A conversion to the type a value already has does nothing but cost a call, and `list` / `tuple` around a fresh list copies it again. It also suggests the author was not sure what the inner expression returns.",
+   "languages": [
+    "python"
    ]
   }
  ]

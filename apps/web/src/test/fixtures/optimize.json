@@ -158,10 +158,16 @@
      "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
      "The maintainability index is an empirical formula calibrated on other codebases.",
      "AI-style pattern assessment is never part of this score.",
-     "21 of 28 rules are implemented for Python; the others are specific to other languages (see docs/rules.md)."
+     "28 of 41 rules are implemented for Python; the others are specific to other languages (see docs/rules.md)."
     ],
     "dimension_average": 97.28,
     "issue_density": 9.6
+   },
+   "strengths": [],
+   "ai_style": {
+    "assessment": "insufficient_evidence",
+    "signals": [],
+    "disclaimer": "A heuristic reading of stylistic signals, not a determination of authorship: people write these patterns too, and Code Slop cannot tell who or what wrote a file. It never affects the quality score."
    }
   },
   "proposed": {
@@ -274,10 +280,16 @@
      "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
      "The maintainability index is an empirical formula calibrated on other codebases.",
      "AI-style pattern assessment is never part of this score.",
-     "21 of 28 rules are implemented for Python; the others are specific to other languages (see docs/rules.md)."
+     "28 of 41 rules are implemented for Python; the others are specific to other languages (see docs/rules.md)."
     ],
     "dimension_average": 100.0,
     "issue_density": 0.0
+   },
+   "strengths": [],
+   "ai_style": {
+    "assessment": "insufficient_evidence",
+    "signals": [],
+    "disclaimer": "A heuristic reading of stylistic signals, not a determination of authorship: people write these patterns too, and Code Slop cannot tell who or what wrote a file. It never affects the quality score."
    }
   },
   "validation": {

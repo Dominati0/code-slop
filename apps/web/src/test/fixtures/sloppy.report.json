@@ -737,9 +737,24 @@
    "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
    "The maintainability index is an empirical formula calibrated on other codebases.",
    "AI-style pattern assessment is never part of this score.",
-   "21 of 28 rules are implemented for Python; the others are specific to other languages (see docs/rules.md)."
+   "28 of 41 rules are implemented for Python; the others are specific to other languages (see docs/rules.md)."
   ],
   "dimension_average": 82.49,
   "issue_density": 120.9
+ },
+ "strengths": [],
+ "ai_style": {
+  "assessment": "few_signals",
+  "signals": [
+   {
+    "signal_id": "AIS003",
+    "name": "generic-class-names",
+    "message": "Manager / Service / Handler / Processor classes with one or two methods.",
+    "lines": [
+     1
+    ]
+   }
+  ],
+  "disclaimer": "A heuristic reading of stylistic signals, not a determination of authorship: people write these patterns too, and Code Slop cannot tell who or what wrote a file. It never affects the quality score."
  }
 }

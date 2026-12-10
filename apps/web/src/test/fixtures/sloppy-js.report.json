@@ -658,9 +658,15 @@
    "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
    "The maintainability index is an empirical formula calibrated on other codebases.",
    "AI-style pattern assessment is never part of this score.",
-   "16 of 28 rules are implemented for JavaScript/TypeScript; the others rest on Python-specific semantics (see docs/rules.md)."
+   "20 of 41 rules are implemented for JavaScript/TypeScript; the others rest on Python-specific semantics (see docs/rules.md)."
   ],
   "dimension_average": 86.58,
   "issue_density": 82.2
+ },
+ "strengths": [],
+ "ai_style": {
+  "assessment": "insufficient_evidence",
+  "signals": [],
+  "disclaimer": "A heuristic reading of stylistic signals, not a determination of authorship: people write these patterns too, and Code Slop cannot tell who or what wrote a file. It never affects the quality score."
  }
 }

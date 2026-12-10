@@ -403,10 +403,95 @@
    "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
    "The maintainability index is an empirical formula calibrated on other codebases.",
    "AI-style pattern assessment is never part of this score.",
-   "20 of 28 rules are implemented for C++; the others rest on semantics that do not carry over (see docs/rules.md).",
+   "28 of 41 rules are implemented for C++; the others rest on semantics that do not carry over (see docs/rules.md).",
    "The file was read without the preprocessor: macros are not expanded, so calls to macros count as unknown calls and every `#if` branch is analysed."
   ],
   "dimension_average": 94.19,
   "issue_density": 28.5
+ },
+ "strengths": [
+  {
+   "check_id": "GP004",
+   "name": "const-pointer-parameter",
+   "message": "`a` and `b` are passed by const reference (no copy): `common` promises not to change the caller's data.",
+   "location": {
+    "line": 8,
+    "column": 25,
+    "end_line": 8,
+    "end_column": 50
+   },
+   "evidence": "std::vector<int> common(const std::vector<int>& a, const std::vector<int>& b) {",
+   "symbol": "common"
+  },
+  {
+   "check_id": "GP004",
+   "name": "const-pointer-parameter",
+   "message": "`prices` is passed by const reference (no copy): `total` promises not to change the caller's data.",
+   "location": {
+    "line": 18,
+    "column": 12,
+    "end_line": 18,
+    "end_column": 42
+   },
+   "evidence": "long total(const std::vector<int>& prices) {",
+   "symbol": "total"
+  },
+  {
+   "check_id": "GP004",
+   "name": "const-pointer-parameter",
+   "message": "`items` is passed by const reference (no copy): `has_duplicates` promises not to change the caller's data.",
+   "location": {
+    "line": 26,
+    "column": 21,
+    "end_line": 26,
+    "end_column": 50
+   },
+   "evidence": "bool has_duplicates(const std::vector<int>& items) {",
+   "symbol": "has_duplicates"
+  },
+  {
+   "check_id": "GP004",
+   "name": "const-pointer-parameter",
+   "message": "`name` is passed by const reference (no copy): `is_valid` promises not to change the caller's data.",
+   "location": {
+    "line": 37,
+    "column": 15,
+    "end_line": 37,
+    "end_column": 38
+   },
+   "evidence": "bool is_valid(const std::string& name) {",
+   "symbol": "is_valid"
+  },
+  {
+   "check_id": "GP004",
+   "name": "const-pointer-parameter",
+   "message": "`text` is passed by const reference (no copy): `parse_port` promises not to change the caller's data.",
+   "location": {
+    "line": 41,
+    "column": 16,
+    "end_line": 41,
+    "end_column": 39
+   },
+   "evidence": "int parse_port(const std::string& text) {",
+   "symbol": "parse_port"
+  },
+  {
+   "check_id": "GP004",
+   "name": "const-pointer-parameter",
+   "message": "`path` is passed by const reference (no copy): `save` promises not to change the caller's data.",
+   "location": {
+    "line": 50,
+    "column": 11,
+    "end_line": 50,
+    "end_column": 34
+   },
+   "evidence": "void save(const std::string& path) {",
+   "symbol": "save"
+  }
+ ],
+ "ai_style": {
+  "assessment": "insufficient_evidence",
+  "signals": [],
+  "disclaimer": "A heuristic reading of stylistic signals, not a determination of authorship: people write these patterns too, and Code Slop cannot tell who or what wrote a file. It never affects the quality score."
  }
 }
