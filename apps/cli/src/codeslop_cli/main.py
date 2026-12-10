@@ -88,7 +88,8 @@ def analyze_command(
         OutputFormat.text
     ),
     explain: Annotated[
-        bool, typer.Option("--explain", help="Show evidence, rationale, suggestions and complexity reasoning.")
+        bool, typer.Option("--explain", help="Show your annotated code (as --show-code), plus evidence, rationale, "
+                           "suggestions and complexity reasoning.")
     ] = False,
     show_code: Annotated[
         bool, typer.Option("--show-code", "-c", help="Show your code with the lines to fix marked, the fix under "
@@ -134,9 +135,9 @@ def analyze_command(
         sys.stdout.write(json.dumps(payload, indent=2) + "\n")
     else:
         console = Console()
+        listing = show_code or full_code or explain
         for report, source in zip(reports, sources, strict=True):
-            render_report(console, report, explain=explain, source=source if show_code or full_code else None,
-                          full_code=full_code)
+            render_report(console, report, explain=explain, source=source if listing else None, full_code=full_code)
         if len(reports) > 1:
             render_summary(console, reports)
         if output is not None:

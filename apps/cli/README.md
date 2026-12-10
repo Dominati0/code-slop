@@ -14,7 +14,7 @@ uv run codeslop --version
 
 ```bash
 codeslop analyze main.py                 # terminal report
-codeslop analyze main.py --explain       # + evidence, rationale, fixes, complexity reasoning
+codeslop analyze main.py --explain       # annotated code + evidence, rationale, fixes, complexity reasoning
 codeslop analyze main.py --show-code     # your code, with the lines to fix marked and the fix under each
 codeslop analyze big.py --full-code      # the same, without hiding clean stretches of long files
 codeslop analyze main.py --format json   # JSON report on stdout
@@ -31,7 +31,7 @@ codeslop --version
 the rule matters, the suggested fix, the confidence, and exactly how many points
 it cost. AI-generated explanations are a separate, later feature.
 
-`--show-code` (`-c`) prints the file itself with line numbers and syntax
+`--show-code` (`-c`) prints the file itself (`--explain` includes this listing too) with line numbers and syntax
 highlighting. Each line where a finding starts is marked `▶` in its severity
 colour, with the rule ID, the message and a `fix:` line underneath; a one-line
 finding also gets `^^^` under the exact columns, and the rest of a multi-line
