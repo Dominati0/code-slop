@@ -1,6 +1,6 @@
 # Panduan Code Slop untuk Pemula
 
-Panduan berbahasa Indonesia untuk memasang, memakai, dan memahami Code Slop. Semua perintah sudah dicoba pada repo versi `main` per 10 Desember 2026.
+Panduan berbahasa Indonesia untuk memasang, memakai, dan memahami Code Slop. Semua perintah sudah dicoba pada repo versi `main` per 11 Desember 2026.
 
 ## 1. Apa itu Code Slop
 
@@ -213,6 +213,8 @@ Urutan bacanya:
 4. **Findings:** tingkat keparahan (`low`, `medium`, `high`), nomor baris, kode aturan (misalnya `CS018`), dan pesannya. Daftar semua aturan: `codeslop rules`.
 5. **Done right:** hal yang sudah benar (khusus C/C++), tidak memengaruhi skor.
 
+Kalau ada, laporan ditutup dengan tabel **AI-style signals**: pola gaya yang sering muncul di kode buatan AI, misalnya `AIS003` untuk struct atau class bernama "Manager" yang isinya sedikit. Tabel ini heuristik, tidak memengaruhi skor, dan selalu disertai penegasan bahwa Code Slop tidak bisa tahu siapa atau apa yang menulis kodenya. Penjelasan lengkapnya ada di bagian 5.
+
 ### Tanda ▶ dan ✓ di kode beranotasi
 
 Dengan `--explain` atau `-c`, kodemu ditampilkan dengan nomor baris:
@@ -291,7 +293,7 @@ Code Slop dibangun di sekitar satu **mesin analisis bersama** (`codeslop_engine`
 ### Alur kerja mesin
 
 1. **Parsing.** Bahasa dikenali dari ekstensi file. Python dibaca dengan modul `ast` bawaan Python, yang persis dan gratis. JavaScript, TypeScript, C, dan C++ dibaca dengan **Tree-sitter**, parser yang mengubah teks kode menjadi pohon sintaks. Syntax error dilaporkan rapi, bukan membuat program crash. C/C++ dibaca tanpa preprocessor, jadi makro yang tidak terbaca dilewati dan dicatat, bukan ditebak.
-2. **Aturan (rules).** Ada 30 aturan, `CS001` sampai `CS030`. Setiap aturan didefinisikan sekali (id, nama, dimensi, alasan), lalu tiap bahasa hanya menerapkan aturan yang masuk akal untuknya: 21 aturan untuk Python, 16 untuk JS/TS, 20 untuk C, 22 untuk C++.
+2. **Aturan (rules).** Ada 43 aturan, `CS001` sampai `CS043`. Setiap aturan didefinisikan sekali (id, nama, dimensi, alasan), lalu tiap bahasa hanya menerapkan aturan yang masuk akal untuknya: 29 aturan untuk Python, 21 untuk JS/TS, 23 untuk C, 28 untuk C++.
 3. **Metrik.** Jumlah baris, cyclomatic complexity (McCabe), kedalaman nesting, Halstead volume, maintainability index, dan perkiraan Big-O.
 4. **Skor.** Temuan dan metrik diubah menjadi tujuh skor dimensi dan satu skor total. Setiap poin yang dipotong dicatat penyebabnya.
 5. **Laporan.** Hasil akhirnya satu `AnalysisReport`. Bentuk JSON-nya sama persis di CLI dan API.
@@ -328,6 +330,8 @@ Perkiraan Big-O hanya diberikan kalau ada bukti statis. Code Slop menulis `unkno
 | 8 | JavaScript, TypeScript, C, dan C++ lewat Tree-sitter (v0.2.0) | selesai |
 
 Setelah v0.2.0 ditambahkan: laporan "Done right" untuk C/C++, kode beranotasi di `--explain` dan `--show-code`, aturan baru untuk kode yang "tidak melakukan apa-apa" (CS018–CS030), dan issue_bound pada skor. Rilis v0.1.0 dan v0.2.0 sudah ada di halaman Releases GitHub. Yang direncanakan berikutnya: Optimization Lab, fitur AI, dan benchmark untuk bahasa selain Python, serta publikasi ke PyPI.
+
+Pada 11 Desember 2026 masuk tambahan besar: **korpus slop** berisi 39 pasangan kode slop dan versi bersihnya, 13 aturan baru (`CS031`–`CS043`), dan 13 **sinyal gaya AI** (`AIS001`–`AIS013`) yang tampil di CLI tanpa butuh AI. Semuanya dijelaskan di bagian 5.
 
 ### Menjalankan web app di laptop sendiri
 
@@ -397,12 +401,12 @@ Belasan baris untuk `a + b`. Sebelum aturan CS018–CS030 ditambahkan, file ini 
 
 | Pola | Contoh di enterprise.c | Code Slop | Status |
 | --- | --- | --- | --- |
-| Banner "enterprise" di atas tiap fungsi | `/* ===== VALIDATION ENGINE ===== */`, 10 banner | CS021 `banner-comments` | Terdeteksi |
-| Nama megah (Manager, Engine, Orchestrator, VERSION 9000) | `ConfigurationManager`, `UNIVERSAL ORCHESTRATOR` | — | Tidak dideteksi; soal selera |
+| Banner "enterprise" di atas tiap fungsi | `/* ===== VALIDATION ENGINE ===== */`, 10 banner | CS021 `banner-comments` | Terdeteksi (juga tampil sebagai sinyal) |
+| Nama generik atau megah (Manager, Engine, Enterprise, Universal) | struct `ConfigurationManager`, `HistoryManager` | AIS003 `generic-class-names`, AIS012 `grandiose-names` | Sinyal heuristik, tidak masuk skor |
 | Kerangka yang tidak dipakai (*overengineering*) | struct `NumberData`, makro `SYSTEM_VERSION`, `ENTERPRISE_MODE`, fungsi `format_result` | CS026 `unused-definition` | Terdeteksi (fungsi non-static: confidence 0,6) |
 | Konfigurasi dibuat lalu tidak dibaca | `configuration = initialize_configuration();` | CS001 `unused-variable` | Terdeteksi |
 | `#include` berlebih | `<math.h>`, `<stdlib.h>` | CS025 `unused-include` | Terdeteksi (C) |
-| Variabel perantara bertele-tele | `temporary_value_one = a`, `final_result` lalu `return` | CS023 `redundant-temporary` | Terdeteksi (C/C++) |
+| Variabel perantara bertele-tele | `temporary_value_one = a`, `final_result` lalu `return` | CS023 `redundant-temporary` | Terdeteksi (semua bahasa) |
 | Loop palsu yang jalan sekali | `for (iteration = 0; iteration < 1; ...)`, `while (counter < 1)` | CS018 `single-iteration-loop` | Terdeteksi |
 | Pertahanan berlapis yang mubazir | `if (number == number)`, `is_valid = 0` di tiap `else` | CS019, CS022 | Terdeteksi |
 | `if` bersarang yang bisa digabung | `if (validate_number(a)) { if (validate_number(b)) ...` | CS020 `collapsible-if` | Terdeteksi |
@@ -413,9 +417,60 @@ Belasan baris untuk `a + b`. Sebelum aturan CS018–CS030 ditambahkan, file ini 
 | Fungsi "orchestrator" raksasa | `execute_operation` 70 baris, `main` 78 baris | CS015 `long-function` (CS004 dan CS005 bila nesting atau percabangan melewati batas) | Terdeteksi |
 | Wrapper yang hanya meneruskan parameter | `def add(a, b): return plus(a, b)` | CS011 `trivial-wrapper` | Terdeteksi untuk Python dan JS/TS |
 | Kode duplikat hasil copy-paste | blok yang diulang di beberapa tempat | CS003 (ekspresi duplikat, Python) | Sebagian |
-| Komentar yang mengulang isi kode, nama generik | `// increment counter` di atas `i++` | AI-style assessment (opsional, web app) | Heuristik AI, tidak masuk skor |
+| Komentar yang mengulang isi kode | `# Increment the count` di atas `count += 1` | AIS001 `restating-comments` | Sinyal heuristik, tidak masuk skor |
 
-**Terdeteksi** artinya aturan statis dengan bukti di kode dan confidence yang tercatat. **Heuristik** artinya penilaian gaya oleh model AI di web app, yang memilih salah satu dari `insufficient_evidence`, `few_signals`, `some_signals`, atau `many_signals`, selalu disertai penegasan bahwa itu bukan penentuan penulis dan tidak memengaruhi skor. Daftar lengkap aturan: [rules.md](rules.md).
+**Terdeteksi** artinya aturan statis (`CSxxx`) dengan bukti di kode dan confidence yang tercatat; aturan inilah yang memotong skor. **Sinyal heuristik** (`AISxxx`) adalah pola gaya yang tidak bisa dibedakan dengan pasti dari kode yang wajar, jadi hanya ditampilkan di tabel "AI-style signals" dan tidak pernah memotong skor. Untuk `enterprise.c`, tabel itu menulis `some signals` dari AIS003, CS021, dan CS023. Daftar lengkap aturan: [rules.md](rules.md); sinyal: [ai-style.md](ai-style.md).
+
+### Korpus slop: 39 contoh berpasangan
+
+Folder `tests/fixtures/slop-corpus/` berisi 39 pasangan file: versi slop dan versi bersihnya, untuk Python (15), JavaScript (9), C (7), C++ (5), dan TypeScript (3). Setiap entri di `corpus.json` mencatat kenapa kodenya slop, cara memperbaikinya, dan cara Code Slop mendeteksinya: 29 lewat aturan, 8 hanya lewat sinyal heuristik, dan 2 hanya terlihat di perkiraan Big-O. Daftarnya yang mudah dibaca ada di [README korpus](../tests/fixtures/slop-corpus/README.md). Untuk menilai seluruh korpus sekaligus:
+
+```bash
+cd ~/code-slop
+uv run python benchmarks/slop_corpus.py
+```
+
+Hasil saat ini: rata-rata skor versi slop 87,1 dan versi bersih 99,9. Sebanyak 32 dari 39 versi slop punya minimal satu temuan; sisanya adalah pola yang memang hanya bisa jadi sinyal.
+
+### Aturan baru dari korpus (CS031–CS043)
+
+| Aturan | Nama | Bahasa | Yang ditangkap |
+| --- | --- | --- | --- |
+| CS031 | `placeholder-code` | semua | Komentar yang mengaku kodenya cuma contoh: "In a real application, you would…", "for demonstration purposes", "replace with actual…" |
+| CS032 | `useless-catch` | Python, JS/TS, C++ | `try` yang semua handler-nya hanya melempar ulang error yang sama |
+| CS033 | `strlen-in-loop-condition` | C, C++ | `strlen(s)` di kondisi loop, sehingga panjang string dihitung ulang tiap putaran |
+| CS034 | `list-as-queue` | Python | `xs.pop(0)` atau `xs.insert(0, v)` di dalam loop; pakai `collections.deque` |
+| CS035 | `sort-for-min-max` | Python | `sorted(xs)[0]` atau `sorted(xs)[-1]`; cukup `min` atau `max` |
+| CS036 | `spread-accumulator` | JS/TS | `reduce` yang menyalin accumulator tiap langkah (`{ ...acc, [k]: v }`) |
+| CS037 | `needless-copy` | C++ | `std::string` atau container diterima by value padahal hanya dibaca |
+| CS038 | `endl-in-loop` | C++ | `std::endl` di dalam loop, yang mem-flush output tiap baris; pakai `'\n'` |
+| CS039 | `redundant-null-check` | C, C++ | `if (p) free(p);` atau `if (p != nullptr) delete p;`: `free` dan `delete` sudah aman untuk NULL |
+| CS040 | `unused-import` | Python | Import di tingkat modul yang tidak pernah dipakai |
+| CS041 | `redundant-conversion` | Python | Konversi ke tipe yang sudah dimiliki: `int(len(x))`, `list(sorted(x))`, `str(f"…")` |
+| CS042 | `async-callback-not-awaited` | JS/TS | Fungsi `async` di dalam `.forEach(...)`, yang tidak menunggu hasilnya |
+| CS043 | `request-without-timeout` | Python | `requests.get(...)` dan sejenisnya tanpa `timeout=`, sehingga bisa menggantung selamanya |
+
+Selain itu, CS023 (variabel yang hanya disimpan untuk di-`return`) kini juga berlaku untuk Python dan JS/TS, dan CS008 juga menangkap `.count()` dan `.index()` pada list di dalam loop.
+
+### Sinyal gaya AI (AIS001–AIS013)
+
+| Sinyal | Yang terlihat |
+| --- | --- |
+| AIS001 | Banyak komentar yang hanya mengulang baris di bawahnya |
+| AIS002 | Docstring atau JSDoc yang hanya mengulang nama dan tipe parameter |
+| AIS003 | Class atau struct bernama …Manager, …Service, …Handler, …Engine dengan satu atau dua method |
+| AIS004 | Emoji di string output (✅, ❌, 🚀) |
+| AIS005 | Komentar "Step 1:", "Step 2:" yang menarasikan kode |
+| AIS006 | Data contoh seperti "John Doe", "example.com", "123 Main St" |
+| AIS007 | `await` di dalam loop untuk request yang sebenarnya bisa jalan bersamaan (JS/TS) |
+| AIS008 | Banyak anotasi `any` ditambah cast `as any` (TS) |
+| AIS009 | `realloc` yang menambah buffer satu elemen per putaran (C) |
+| AIS010 | Struct hasil yang punya flag sukses sekaligus kode error (C/C++) |
+| AIS011 | `isinstance` untuk nilai yang tipenya sudah dianotasi (Python) |
+| AIS012 | Nama megah: Enterprise, Universal, Ultimate, Advanced, Robust |
+| AIS013 | `except Exception` yang hanya mencetak error lalu diam (Python) |
+
+Jumlah sinyal berbeda menentukan levelnya: tidak ada (atau file di bawah 8 baris kode) berarti `insufficient_evidence`, satu berarti `few_signals`, dua atau tiga `some_signals`, empat ke atas `many_signals`. Pengembang mengukurnya pada 2.927 file nyata dari proyek seperti CPython, Django, Redis, dan VS Code: 92,9% `insufficient_evidence`, 6,6% `few_signals`, 0,5% `some_signals`, dan tidak ada yang `many_signals`. Sinyal ini tidak pernah memotong skor dan bukan penentuan penulis.
 
 ### Versi bersih
 
@@ -467,7 +522,7 @@ int main(void) {
 
 **Apakah Code Slop menjalankan kodeku?** Tidak. `analyze` hanya membaca kode. Satu-satunya yang menjalankan kode adalah `codeslop bench`, dan itu pun di proses terpisah yang dibatasi.
 
-**Apakah skor rendah berarti kodenya buatan AI?** Tidak. Skor mengukur kualitas, bukan penulis. Banyak kode manusia yang slop, dan banyak kode AI yang bersih.
+**Apakah skor rendah berarti kodenya buatan AI?** Tidak. Skor mengukur kualitas, bukan penulis. Banyak kode manusia yang slop, dan banyak kode AI yang bersih. Tabel "AI-style signals" pun hanya sinyal gaya, bukan bukti siapa penulisnya.
 
 **Skor berapa yang "bagus"?** Tidak ada batas resmi. Sebagai patokan, median kode asli yang diuji pengembang sekitar 91–94. Lebih penting dari angkanya: baca setiap temuan dan putuskan apakah layak diperbaiki.
 
@@ -479,7 +534,7 @@ int main(void) {
 
 ## Sumber
 
-- Repo Code Slop: [README.md](../README.md), [apps/cli/README.md](../apps/cli/README.md), [architecture.md](architecture.md), [scoring.md](scoring.md), [rules.md](rules.md), [strengths.md](strengths.md)
+- Repo Code Slop: [README.md](../README.md), [apps/cli/README.md](../apps/cli/README.md), [architecture.md](architecture.md), [scoring.md](scoring.md), [rules.md](rules.md), [strengths.md](strengths.md), [ai-style.md](ai-style.md), [korpus slop](../tests/fixtures/slop-corpus/README.md)
 - [Dokumentasi pemasangan uv](https://docs.astral.sh/uv/getting-started/installation/)
 - [DevClass: laporan GitClear 2025 tentang kualitas kode dan AI](https://www.devclass.com/ai-ml/2025/02/20/ai-is-eroding-code-quality-states-new-in-depth-report/1626250)
 - [Zhu, Tsantalis, Rigby: AI-Generated Smells (arXiv 2605.02741)](https://arxiv.org/html/2605.02741v1)
