@@ -160,6 +160,14 @@ Untuk setiap jenis temuan, Code Slop menjelaskan konsepnya dalam 2–3 kalimat d
 
 `--fix` hanya memperbaiki hal yang pasti aman, misalnya `scanf("%s", nama)` menjadi `scanf("%49s", nama)` untuk `char nama[50]`. Sebelum menulis, Code Slop menunjukkan perubahannya (baris `-` yang lama, `+` yang baru) dan bertanya dulu. Daftar lengkapnya ada di [fixes.md](fixes.md).
 
+Mau bukti bahwa perbaikannya memang lebih cepat? Tambahkan `--prove`. Untuk program C, beri input yang cukup besar lewat file, supaya perbedaannya terlihat:
+
+```bash
+codeslop analyze tugas.c --fix --prove --prove-input input_besar.txt
+```
+
+Code Slop akan meng-compile versi lama dan versi yang sudah diperbaiki, menjalankan keduanya dengan input yang sama, lalu menunjukkan berapa kali lebih cepat dan apakah outputnya tetap sama.
+
 Bahasanya dikenali dari ekstensi file: `.py`, `.js`, `.ts`, `.c`, `.h`, `.cpp`, `.hpp`, dan sejenisnya. Kalau file ada di folder lain, tulis path-nya (`codeslop analyze ~/Documents/kuliah/tugas.c`) atau seret file dari Finder ke Terminal.
 
 ### Menganalisis satu folder

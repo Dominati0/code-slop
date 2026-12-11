@@ -429,3 +429,15 @@ def test_learn_in_json_lists_lessons(cli, tmp_path):
     payload = json.loads(cli("analyze", lab, "--learn", "--lang", "en", "-f", "json").stdout)
     assert payload["lessons"][0]["rule_id"] == "CS028"
     assert payload["lessons"][0]["exercise_language"] == "c" and "buffer" in payload["lessons"][0]["concept"]
+
+
+def test_fix_prove_reports_a_measured_speedup(cli, tmp_path):
+    slow = tmp_path / "slow.py"
+    slow.write_text("def smallest(xs):\n    return sorted(xs)[0]\n")
+    result = cli("analyze", slow, "--fix", "--prove")
+    assert result.exit_code == 0
+    assert "Measured speedup" in result.stdout and "smallest:" in result.stdout and "same output" in result.stdout
+
+
+def test_prove_needs_fix(cli):
+    assert cli("analyze", SLOPPY, "--prove").exit_code == 2

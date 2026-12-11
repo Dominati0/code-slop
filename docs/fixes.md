@@ -36,11 +36,32 @@ added.
 Before this shipped, the fixer ran over Lua, jq, cJSON, kilo, tiny-regex-c, TheAlgorithms/C, Flask and requests:
 123 fixes, every one of which removed its finding; every C file that compiled before still compiled after.
 
+## Measuring the effect (`--prove`)
+
+```bash
+codeslop analyze slow.py --fix --prove                         # Python: each function a speed fix touched
+codeslop analyze lab.c --fix --prove --prove-input big.txt     # C/C++: the whole program, on this input
+```
+
+`--prove` runs the original and the fixed code on the same input and prints the speedup and whether the output
+stayed the same. It runs only for fixes about speed (efficiency rules, and CS041).
+
+- **Python**: each top-level function a fix touched that takes one argument is benchmarked in the sandbox
+  (the same one as `codeslop bench`), with the first generated input it accepts (`list[int]`, `sorted
+  list[int]`, `list[str]`, `str`, `int`) at n = 1,000, 10,000 and 100,000. Other functions are listed as not
+  measured, with the reason; `codeslop bench` can measure them with an input you choose.
+- **C and C++**: both versions are built with `-O0` (as a lab build usually is) and run 5 times each on the
+  `--prove-input` file as standard input (empty by default), under a CPU, memory and 10-second limit. Runs under
+  20 ms are mostly process start-up, so they are reported as too fast to tell apart: give a larger input.
+
+Example: `strlen` in the loop condition of a program that counts spaces in a 90 KB line went from 61.7 ms to
+3.05 ms (20×) with the same output. A measurement is evidence on one machine and one input, not a proof.
+
 ## In JSON
 
 With `--fix` each report gets a `fixes` object: `applied` lists each fix with its `rule_id`, `line`, `title`,
 `note`, `resolved` (its finding is gone after re-analysis) and `edits`, each a replacement of the text between
 `start` and `end` (1-based line and column, counted in characters, in the original file) by `text`.
-`score_before` and `score_after` give the effect on the score; `rejected` says why nothing was applied.
+`score_before` and `score_after` give the effect on the score; `rejected` says why nothing was applied. With `--prove`, `proofs` lists each measurement (`target`, `ok`, `speedup`, `same_output`, `original_ns`, `fixed_ns`, `detail`).
 
 From Python: `codeslop_engine.fixes.fix_source(source, filename=...)` returns the same result.

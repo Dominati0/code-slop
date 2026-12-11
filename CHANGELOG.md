@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format follows
   constructors). CS012 in C/C++ also reports `if (c) return 1; else return 0;`.
 
 ### Added
+- **`--fix --prove`**: runs the original and the fixed code on the same input and reports the measured speedup and
+  whether the output stayed the same (Python functions in the sandbox with generated inputs; C/C++ programs
+  built with `-O0` on `--prove-input`). See `docs/fixes.md`.
 - **Buffer sizes across functions** (C/C++): when a pointer parameter receives declared arrays at every call in
   the file, CS029 checks `scanf` widths and `fgets` / `snprintf` sizes inside the function against the smallest
   of them, CS028's suggestion names the right width, `--fix` can bound the read, and `strcpy(dst, src)` is no

@@ -135,6 +135,15 @@ def analyze_command(
     yes: Annotated[
         bool, typer.Option("--yes", "-y", help="With --fix, write the fixes without asking.")
     ] = False,
+    prove: Annotated[
+        bool, typer.Option("--prove", help="With --fix, run the original and the fixed code on the same input and "
+                           "report the measured speedup (Python functions in the sandbox; C/C++ programs built "
+                           "with -O0).")
+    ] = False,
+    prove_input: Annotated[
+        Path | None, typer.Option("--prove-input", help="With --prove, the standard input to run a C/C++ program "
+                                  "on (default: empty).")
+    ] = None,
 ) -> None:
     """Analyse source files and report findings, metrics and a quality score."""
     err = Console(stderr=True)
@@ -145,8 +154,20 @@ def analyze_command(
         err.print(f"[bold red]error:[/] {exc}", highlight=False)
         raise typer.Exit(EXIT_INPUT_ERROR) from None
 
+    if (prove or prove_input) and not fix:
+        err.print("[bold red]error:[/] --prove needs --fix", highlight=False)
+        raise typer.Exit(EXIT_INPUT_ERROR)
     fixes = [fixing.plan(src, r) if r.parsed else None for r, src in zip(reports, sources, strict=True)] \
         if fix else []
+    if prove:
+        try:
+            stdin = prove_input.read_bytes() if prove_input else b""
+        except OSError as exc:
+            err.print(f"[bold red]error:[/] cannot read {prove_input}: {exc.strerror}", highlight=False)
+            raise typer.Exit(EXIT_INPUT_ERROR) from None
+        for report, result in zip(reports, fixes, strict=True):
+            if result is not None:
+                fixing.prove(report, result, stdin)
     payload = _json_payload(reports)
     if fix:
         _add_fixes(payload, fixes)
@@ -187,6 +208,8 @@ def _add_fixes(payload: dict[str, Any], fixes: list) -> None:
     entries = payload.get("reports", [payload])
     for entry, result in zip(entries, fixes, strict=True):
         entry["fixes"] = result.to_dict() if result is not None else None
+        if result is not None and result.proofs is not None:
+            entry["fixes"]["proofs"] = [p.to_dict() for p in fixing.proofs_of(result)]
 
 
 def _apply_fixes(reports: list[AnalysisReport], fixes: list, *, yes: bool, quiet: bool) -> None:

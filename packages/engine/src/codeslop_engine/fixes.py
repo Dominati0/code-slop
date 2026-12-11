@@ -68,6 +68,7 @@ class FixResult:
     before: AnalysisReport | None = None
     after: AnalysisReport | None = None
     rejected: str | None = None  # why nothing was applied, when the fixed code did not parse
+    proofs: list[Any] | None = None  # measurements of original vs fixed, when an interface ran them (--prove)
 
     @property
     def changed(self) -> bool:
