@@ -6,6 +6,10 @@ from . import __version__
 from .cfamily import metrics as c_metrics
 from .cfamily.parser import C_LANGUAGES, describe_unreadable
 from .config import EngineConfig
+from .golang import metrics as go_metrics
+from .golang.parser import GO_LANGUAGES
+from .java import metrics as java_metrics
+from .java.parser import JAVA_LANGUAGES
 from .js import metrics as js_metrics
 from .js.parser import JS_LANGUAGES
 from .metrics import compute_metrics
@@ -85,6 +89,16 @@ def analyze(
         if unreadable:
             limitations.append(unreadable)
         strengths = find_strengths(ctx, language)  # informational only: never passed to score()
+    elif language in JAVA_LANGUAGES or language in GO_LANGUAGES:
+        lang_metrics = java_metrics if language in JAVA_LANGUAGES else go_metrics
+        ctx = TreeRuleContext(tree=parsed.tree, source=source, config=config, language=language, filename=filename,
+                              functions=list(lang_metrics.DIALECT.iter_functions(parsed.tree.root_node)))
+        metrics = lang_metrics.compute_metrics(parsed.tree, source)
+        limitations = [
+            f"{len(rules_for(language))} of {len(SPECS)} rules are implemented for "
+            f"{'Java' if language == 'java' else 'Go'}; the others rest on semantics that do not carry over, or "
+            "are already enforced by the compiler (see docs/rules.md).",
+        ]
     else:
         ctx = RuleContext(tree=parsed.tree, source=source, config=config, filename=filename)
         metrics = compute_metrics(parsed.tree, source)

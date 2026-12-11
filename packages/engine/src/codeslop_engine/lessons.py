@@ -3,7 +3,8 @@
 Written for students: the concept says, in two or three sentences, the idea behind the rule; the exercise is a
 few lines of code to rewrite, with the answer kept apart so it can be tried first. Every text exists in English
 (``en``) and Indonesian (``id``). Exercises come in the languages the rule covers (``c`` also serves C++,
-``javascript`` also TypeScript).
+``javascript`` also TypeScript); Java and Go fall back to the closest syntax when a rule has no exercise of
+their own.
 """
 
 from __future__ import annotations
@@ -23,7 +24,8 @@ class Lesson:
 
 
 _FAMILY = {"cpp": ("cpp", "c"), "c": ("c", "cpp"), "typescript": ("javascript", "python"),
-           "javascript": ("javascript", "python"), "python": ("python",)}
+           "javascript": ("javascript", "python"), "python": ("python",), "java": ("java", "c", "javascript"),
+           "go": ("go", "c", "python")}
 
 
 def exercise_for(lesson: Lesson, language: str) -> tuple[str, str, str]:
@@ -460,3 +462,88 @@ _l("CS043",
    *_FIX,
    python=("r = requests.get(url)", "try:\n    r = requests.get(url, timeout=10)\nexcept requests.Timeout:\n"
                                     "    print(\"server did not answer\")"))
+
+
+# --------------------------------------------------------------------------------------------- Java and Go
+
+
+def _more(rule_id: str, **exercises: tuple[str, str]) -> None:
+    """Add Java / Go exercises to a lesson defined above."""
+    old = LESSONS[rule_id]
+    LESSONS[rule_id] = Lesson(rule_id, old.concept, old.task, {**old.code, **{k: v[0] for k, v in exercises.items()}},
+                              {**old.answer, **{k: v[1] for k, v in exercises.items()}})
+
+
+_more("CS002",
+      go=('func twice(x int) int {\n\treturn x * 2\n\tfmt.Println("done")\n}',
+          'func twice(x int) int {\n\tfmt.Println("done") // if it should print\n\treturn x * 2\n}'))
+_more("CS008",
+      java=("for (String name : names) {\n    if (banned.contains(name)) {  // banned is an ArrayList\n"
+            "        count++;\n    }\n}",
+            "Set<String> bannedSet = new HashSet<>(banned);\nfor (String name : names) {\n"
+            "    if (bannedSet.contains(name)) {\n        count++;\n    }\n}"),
+      go=("for _, name := range names {\n\tif slices.Contains(banned, name) {\n\t\tcount++\n\t}\n}",
+          "bannedSet := make(map[string]struct{}, len(banned))\nfor _, b := range banned {\n"
+          "\tbannedSet[b] = struct{}{}\n}\nfor _, name := range names {\n\tif _, ok := bannedSet[name]; ok {\n"
+          "\t\tcount++\n\t}\n}"))
+_more("CS010",
+      java=('String csv = "";\nfor (String item : items) {\n    csv += item + ",";\n}',
+            'StringBuilder csv = new StringBuilder();\nfor (String item : items) {\n'
+            '    csv.append(item).append(",");\n}\nString result = csv.toString();'),
+      go=('csv := ""\nfor _, item := range items {\n\tcsv += item + ","\n}',
+          'var b strings.Builder\nfor _, item := range items {\n\tb.WriteString(item)\n\tb.WriteString(",")\n}\n'
+          'csv := b.String()'))
+_more("CS012",
+      java=("boolean isAdult(int age) {\n    if (age >= 18) {\n        return true;\n    } else {\n"
+            "        return false;\n    }\n}",
+            "boolean isAdult(int age) {\n    return age >= 18;\n}"),
+      go=("func isAdult(age int) bool {\n\tif age >= 18 {\n\t\treturn true\n\t} else {\n\t\treturn false\n\t}\n}",
+          "func isAdult(age int) bool {\n\treturn age >= 18\n}"))
+_more("CS017",
+      java=("try {\n    save(file);\n} catch (IOException e) {\n}",
+            "try {\n    save(file);\n} catch (IOException e) {\n"
+            "    throw new UncheckedIOException(\"could not save \" + file, e);\n}"))
+
+_l("CS060",
+   "In Java, `==` on two objects asks \"is this the very same object?\", not \"is the text the same?\". "
+   "`name == \"admin\"` can work in a quick test (the compiler reuses literals) and then fail for text typed by "
+   "the user. Compare text with `.equals`.",
+   "Di Java, `==` pada dua objek bertanya \"apakah ini objek yang sama persis?\", bukan \"apakah teksnya "
+   "sama?\". `name == \"admin\"` bisa berhasil saat dicoba sebentar (compiler memakai ulang literal) lalu gagal "
+   "untuk teks yang diketik pengguna. Bandingkan teks dengan `.equals`.",
+   *_FIX,
+   java=('if (input == "yes") {\n    proceed();\n}', 'if ("yes".equals(input)) {\n    proceed();\n}'))
+_l("CS061",
+   "`e.printStackTrace()` is the placeholder an IDE writes for you. It prints the error and then carries on as "
+   "if nothing happened, so the next line works with missing data. Decide what the failure means: tell the "
+   "caller (rethrow), or recover on purpose.",
+   "`e.printStackTrace()` adalah isian sementara yang dibuat otomatis oleh IDE. Ia mencetak error lalu jalan "
+   "terus seolah tidak terjadi apa-apa, jadi baris berikutnya bekerja dengan data yang hilang. Putuskan apa arti "
+   "kegagalan itu: beri tahu pemanggil (lempar ulang), atau pulihkan dengan sengaja.",
+   *_FIX,
+   java=("Config load(Path path) {\n    Config config = null;\n    try {\n        config = parse(path);\n"
+         "    } catch (IOException e) {\n        e.printStackTrace();\n    }\n    return config;\n}",
+         "Config load(Path path) {\n    try {\n        return parse(path);\n    } catch (IOException e) {\n"
+         "        throw new UncheckedIOException(\"cannot read \" + path, e);\n    }\n}"))
+_l("CS062",
+   "`defer` runs when the whole function returns, not at the end of a loop iteration. Deferring `Close` inside "
+   "a loop keeps every file open until the loop ends; with many files the program runs out of them. Put the "
+   "body in its own function so each `defer` runs in time.",
+   "`defer` dijalankan saat seluruh fungsi selesai, bukan di akhir setiap putaran perulangan. Menaruh "
+   "`defer f.Close()` di dalam perulangan membuat semua file tetap terbuka sampai perulangan selesai; dengan "
+   "banyak file, program kehabisan jatah file. Pindahkan isi perulangan ke fungsi sendiri supaya setiap `defer` "
+   "jalan tepat waktu.",
+   *_FIX,
+   go=("for _, p := range paths {\n\tf, err := os.Open(p)\n\tif err != nil {\n\t\treturn err\n\t}\n"
+       "\tdefer f.Close()\n\tprocess(f)\n}",
+       "for _, p := range paths {\n\tif err := processFile(p); err != nil {\n\t\treturn err\n\t}\n}\n\n"
+       "func processFile(p string) error {\n\tf, err := os.Open(p)\n\tif err != nil {\n\t\treturn err\n\t}\n"
+       "\tdefer f.Close()\n\treturn process(f)\n}"))
+_l("CS063",
+   "`errors.New(fmt.Sprintf(...))` does in two calls what `fmt.Errorf(...)` does in one. `fmt.Errorf` can also "
+   "wrap the original error with `%w`, so callers can still check it with `errors.Is`.",
+   "`errors.New(fmt.Sprintf(...))` melakukan dalam dua pemanggilan apa yang dilakukan `fmt.Errorf(...)` dalam "
+   "satu. `fmt.Errorf` juga bisa membungkus error aslinya dengan `%w`, jadi pemanggil tetap bisa memeriksanya "
+   "dengan `errors.Is`.",
+   *_FIX,
+   go=('return errors.New(fmt.Sprintf("open %s: %v", path, err))', 'return fmt.Errorf("open %s: %w", path, err)'))

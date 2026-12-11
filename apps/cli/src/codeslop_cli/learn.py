@@ -23,7 +23,7 @@ _WORDS = {
            "yours": "Lalu perbaiki juga di kodemu: baris", "none": "Tidak ada temuan, jadi tidak ada yang perlu "
                                                                    "dipelajari dari file ini. Bagus!"},
 }
-_LEXER = {"c": "c", "cpp": "cpp", "python": "python", "javascript": "javascript"}
+_LEXER = {"c": "c", "cpp": "cpp", "python": "python", "javascript": "javascript", "java": "java", "go": "go"}
 
 
 def default_language() -> str:
