@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format follows
   constructors). CS012 in C/C++ also reports `if (c) return 1; else return 0;`.
 
 ### Added
+- **Learning mode, `codeslop analyze --learn`**: for each kind of finding, the concept behind the rule and a small
+  exercise, answers at the end. Every rule (CS001–CS043) has a lesson in English and Bahasa Indonesia
+  (`--lang en|id`). The lessons are in `codeslop_engine.lessons`; JSON reports get a `lessons` list.
 - **`codeslop analyze --fix`**: repairs the findings whose fix is mechanical and safe (unbounded `scanf` /
   `gets` / `sprintf` / `strcpy` into declared arrays, oversized widths, `strlen` in loop conditions, `std::endl`
   in loops, NULL tests before `free`, unused includes and imports, bare `except:`, `sorted(xs)[0]`, redundant

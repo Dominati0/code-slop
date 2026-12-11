@@ -407,3 +407,25 @@ def test_fix_json_lists_the_edits(cli, tmp_path):
     assert applied[0]["edits"] == [{"start": {"line": 5, "column": 13}, "end": {"line": 5, "column": 13},
                                     "text": "49"}]
     assert lab.read_text() == LAB
+
+
+# ── --learn ──────────────────────────────────────────────────────────────────────────────────────────────
+
+
+def test_learn_teaches_each_kind_of_finding_with_answers_last(cli, tmp_path):
+    lab = tmp_path / "a.c"
+    lab.write_text(LAB)
+    result = cli("analyze", lab, "--learn", "--lang", "id")
+    assert result.exit_code == 0
+    out = result.stdout
+    assert "Belajar" in out and "Konsep" in out and "Latihan 1" in out
+    assert out.index("Latihan 1") < out.index("Kunci jawaban")
+    assert 'scanf("%29s", city);' in out[out.index("Kunci jawaban"):]
+
+
+def test_learn_in_json_lists_lessons(cli, tmp_path):
+    lab = tmp_path / "a.c"
+    lab.write_text(LAB)
+    payload = json.loads(cli("analyze", lab, "--learn", "--lang", "en", "-f", "json").stdout)
+    assert payload["lessons"][0]["rule_id"] == "CS028"
+    assert payload["lessons"][0]["exercise_language"] == "c" and "buffer" in payload["lessons"][0]["concept"]

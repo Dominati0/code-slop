@@ -143,9 +143,20 @@ codeslop analyze tugas.c                 # laporan ringkas
 codeslop analyze tugas.c --explain       # kode beranotasi + alasan + saran perbaikan
 codeslop analyze tugas.c -c              # (--show-code) kodemu dengan baris bermasalah ditandai
 codeslop analyze tugas.c -c --full-code  # tampilkan semua baris, tanpa menyembunyikan bagian bersih
+codeslop analyze tugas.c --learn         # mode belajar: konsep + latihan untuk tiap jenis temuan
 codeslop analyze tugas.c --fix           # perbaiki otomatis yang aman (tampilkan diff, lalu tanya dulu)
 codeslop analyze tugas.c --fix --yes     # langsung tulis perbaikannya tanpa bertanya
 ```
+
+### Mode belajar
+
+```bash
+codeslop analyze tugas.c --learn --lang id
+```
+
+Untuk setiap jenis temuan, Code Slop menjelaskan konsepnya dalam 2–3 kalimat dan memberi satu latihan kecil (kode untuk ditulis ulang). Kunci jawabannya dikumpulkan di bagian paling akhir, jadi coba kerjakan dulu sebelum melihatnya. Supaya tidak perlu mengetik `--lang id` setiap kali, tambahkan `export CODESLOP_LANG=id` ke file `~/.zshrc` (macOS) atau `~/.bashrc` (Linux).
+
+### Perbaikan otomatis
 
 `--fix` hanya memperbaiki hal yang pasti aman, misalnya `scanf("%s", nama)` menjadi `scanf("%49s", nama)` untuk `char nama[50]`. Sebelum menulis, Code Slop menunjukkan perubahannya (baris `-` yang lama, `+` yang baru) dan bertanya dulu. Daftar lengkapnya ada di [fixes.md](fixes.md).
 

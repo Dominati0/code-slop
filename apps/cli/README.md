@@ -19,6 +19,8 @@ codeslop analyze main.py --show-code     # your code, with the lines to fix mark
 codeslop analyze big.py --full-code      # the same, without hiding clean stretches of long files
 codeslop analyze lab.c --fix             # repair what is safe to repair: shows a diff, asks before writing
 codeslop analyze lab.c --fix --yes       # ...and writes without asking
+codeslop analyze lab.c --learn           # learning mode: the idea and an exercise per kind of finding
+codeslop analyze lab.c --learn --lang id # ...in Bahasa Indonesia
 codeslop analyze main.py --format json   # JSON report on stdout
 codeslop analyze src/ -o report.json     # analyse a directory, also write JSON to a file
 cat main.py | codeslop analyze -         # read from stdin (Python by default)
@@ -55,6 +57,11 @@ an unused import goes). It prints each fix and a diff, re-analyses the result (a
 installed compiler with `-fsyntax-only`), and writes the file only after a `y` at the prompt or with `--yes`.
 Without a terminal and without `--yes`, nothing is written. The list of fixes and their conditions:
 [docs/fixes.md](../../docs/fixes.md).
+
+`--learn` adds, for each kind of finding in the file, the idea behind the rule in two or three sentences and a
+small exercise to rewrite, with the answers collected at the end so they can be tried first. Every rule has a
+lesson in English and Bahasa Indonesia (`--lang en|id`; by default `$CODESLOP_LANG`, else Indonesian when the
+system locale is, else English). With `--format json`, each report gets a `lessons` list.
 
 Directories are searched recursively for Python, JavaScript, TypeScript, C and
 C++ files (`.py`, `.pyi`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts`,

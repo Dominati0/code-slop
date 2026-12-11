@@ -32,6 +32,7 @@ from codeslop_engine.strengths import all_checks
 from rich.console import Console
 
 from . import __version__, fixing
+from . import learn as learning
 from .files import InputError, collect_files, read_source
 from .render import FULL_LISTING_MAX_LINES, render_benchmark, render_report, render_rules, render_summary
 
@@ -58,6 +59,11 @@ class Language(StrEnum):
     typescript = "typescript"
     c = "c"
     cpp = "cpp"
+
+
+class TextLanguage(StrEnum):
+    en = "en"
+    id = "id"
 
 
 class GateSeverity(StrEnum):
@@ -114,6 +120,14 @@ def analyze_command(
         typer.Option("--language", "-l", help="Language of stdin input (default python). Files are detected by "
                      "extension."),
     ] = None,
+    learn: Annotated[
+        bool, typer.Option("--learn", help="Learning mode: for each kind of finding, the idea behind it and a "
+                           "small exercise, with the answers at the end.")
+    ] = False,
+    lang: Annotated[
+        TextLanguage | None, typer.Option("--lang", help="Language of --learn: en or id (Bahasa Indonesia). "
+                                          "Default: $CODESLOP_LANG, else id on an Indonesian system, else en.")
+    ] = None,
     fix: Annotated[
         bool, typer.Option("--fix", help="Show the findings Code Slop can repair automatically as a diff, then "
                            "ask before writing them to the file.")
@@ -136,6 +150,8 @@ def analyze_command(
     payload = _json_payload(reports)
     if fix:
         _add_fixes(payload, fixes)
+    if learn and output_format is OutputFormat.json:
+        _add_lessons(payload, lang.value if lang else learning.default_language())
     if output is not None:
         try:
             output.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -150,6 +166,8 @@ def analyze_command(
         listing = show_code or full_code or explain
         for report, source in zip(reports, sources, strict=True):
             render_report(console, report, explain=explain, source=source if listing else None, full_code=full_code)
+            if learn and report.parsed:
+                learning.render(console, report, lang.value if lang else learning.default_language())
         if len(reports) > 1:
             render_summary(console, reports)
         if output is not None:
@@ -158,6 +176,11 @@ def analyze_command(
         _apply_fixes(reports, fixes, yes=yes, quiet=output_format is OutputFormat.json)
 
     raise typer.Exit(_exit_code(reports, fail_under, fail_on))
+
+
+def _add_lessons(payload: dict[str, Any], lang: str) -> None:
+    for entry in payload.get("reports", [payload]):
+        entry["lessons"] = learning.lessons_json(entry, lang)
 
 
 def _add_fixes(payload: dict[str, Any], fixes: list) -> None:

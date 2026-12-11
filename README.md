@@ -99,6 +99,7 @@ uv sync
 uv run codeslop analyze examples/sloppy.py             # terminal report
 uv run codeslop analyze examples/sloppy.py --explain   # with evidence, rationale and fixes
 uv run codeslop analyze examples/sloppy.c --fix        # repair what can be repaired safely (shows a diff first)
+uv run codeslop analyze examples/sloppy.c --learn      # learning mode: the idea + an exercise per finding
 uv run codeslop analyze src/ --format json             # JSON for tooling
 uv run codeslop analyze src/ --fail-under 80           # quality gate for CI
 uv run codeslop bench slow.py -F dedupe --against fast.py  # measure two versions in a sandbox
