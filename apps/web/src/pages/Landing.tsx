@@ -10,7 +10,7 @@ import { Link, navigate } from "../lib/router";
 import type { AnalysisReport } from "../lib/types";
 
 const CAPABILITIES = [
-  ["Static analysis", "17 deterministic rules for dead code, duplicated work, deep nesting, loop inefficiencies, needless abstractions and risky error handling."],
+  ["Static analysis", "43 deterministic rules for dead code, duplicated work, deep nesting, loop inefficiencies, needless abstractions and risky error handling, in Python, JavaScript, TypeScript, C and C++."],
   ["Complexity metrics", "Cyclomatic complexity, nesting, Halstead volume and maintainability, plus Big-O estimates that say “unknown” when the evidence is not there."],
   ["Transparent score", "Seven quality dimensions and a 0–100 score where every deducted point is traced to a finding or a metric. No model invents it."],
   ["CLI and API", "The same engine runs in your terminal, your CI pipeline and this web app, with identical results."],

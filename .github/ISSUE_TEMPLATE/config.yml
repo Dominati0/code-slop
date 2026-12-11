@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Try Code Slop in your browser
+    url: https://dominati0.github.io/code-slop/
+    about: Check whether the web version shows the same result before reporting.
+  - name: Panduan Bahasa Indonesia
+    url: https://github.com/Dominati0/code-slop/blob/main/docs/panduan.md
+    about: Install guide, daily use and FAQ in Indonesian.
