@@ -12,6 +12,7 @@ A measurement is evidence on this machine and these inputs, never a proof of com
 from __future__ import annotations
 
 import ast
+import contextlib
 import os
 import shutil
 import statistics
@@ -165,10 +166,8 @@ def _limit() -> None:  # pragma: no cover - runs in the child
     import resource
 
     for limit, value in ((resource.RLIMIT_CPU, int(C_TIMEOUT_SECONDS) + 1), (resource.RLIMIT_AS, C_MEMORY_BYTES)):
-        try:
+        with contextlib.suppress(ValueError, OSError):  # macOS refuses RLIMIT_AS; the timeout still applies
             resource.setrlimit(limit, (value, value))
-        except (ValueError, OSError):  # macOS refuses RLIMIT_AS; the wall-clock timeout still applies
-            pass
 
 
 def _timed_runs(binary: str, stdin: bytes) -> tuple[list[float], bytes]:
