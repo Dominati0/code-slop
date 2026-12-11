@@ -359,7 +359,14 @@ class _CPlanner(_Planner):
     def size_of(self, name: str, at: Any) -> int | None:
         """The declared element count of array `name` at `at`, when the file states it."""
         size = self.buffers.array_size(self.ctx, name, at, self.defines)
-        return size.value if size is not None else None
+        if size is not None:
+            return size.value
+        via = self.buffers.caller_size(self.ctx, name, at, self.defines)  # a parameter: what every caller passes
+        return via.value if via is not None else None
+
+    def is_array(self, name: str, at: Any) -> bool:
+        size = self.buffers.array_size(self.ctx, name, at, self.defines)
+        return size is not None and size.value is not None
 
     def args(self, call: Any) -> list[Any]:
         from .cfamily import syntax
@@ -429,8 +436,8 @@ class _CPlanner(_Planner):
         if not args or args[0].type != "identifier":
             return None
         dest = self.text(args[0])
-        if self.size_of(dest, call) is None:
-            return None
+        if not self.is_array(dest, call):
+            return None  # `sizeof dest` below must be the array's size, not a pointer's
         start, end = self.span(call)
         if name == "gets" and len(args) == 1 and self.is_statement(call):
             statement = call.parent
@@ -481,8 +488,15 @@ class _CPlanner(_Planner):
                 return None
             buf = self.text(args[buf_index])
             start, end = self.span(args[size_index])
-            return Fix("CS029", finding.location.line, f"`{self.text(args[size_index])}` → `sizeof {buf}`",
-                       (Edit(start, end, f"sizeof {buf}"),))
+            if self.is_array(buf, call):
+                size = f"sizeof {buf}"
+            else:  # a pointer parameter: the smallest buffer its callers pass
+                limit = self.size_of(buf, call)
+                if limit is None:
+                    return None
+                size = str(limit)
+            return Fix("CS029", finding.location.line, f"`{self.text(args[size_index])}` → `{size}`",
+                       (Edit(start, end, size),))
         return None
 
     def fix_CS039(self, finding: Finding) -> Fix | None:  # if (p) free(p);

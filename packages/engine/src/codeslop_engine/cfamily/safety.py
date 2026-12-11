@@ -92,7 +92,22 @@ def _scanf_widths(ctx, spec, call: Node, name: str, defines: dict[str, int]):
         if dest is None or dest.type != "identifier":
             continue
         size = buffers.array_size(ctx, text(dest), call, defines)
-        if size is None or size.value is None or int(width) <= size.value - 1:
+        if size is None:
+            via = buffers.caller_size(ctx, text(dest), call, defines)
+            if via is not None and int(width) > via.value - 1:
+                yield ctx.finding(
+                    spec, call,
+                    severity=Severity.HIGH,
+                    message=f"`{name}` may store {int(width) + 1} bytes ({width} characters and `\\0`) through "
+                            f"`{text(dest)}`, but {via.describe()}.",
+                    suggestion=f"Use a width of at most {via.value - 1}: `%{via.value - 1}"
+                               f"{'s' if conversion == 's' else conversion}`, or pass the buffer's size to "
+                               "the function.",
+                    confidence=0.9,
+                    evidence=_evidence(call),
+                )
+            continue
+        if size.value is None or int(width) <= size.value - 1:
             continue
         yield ctx.finding(
             spec, call,
@@ -133,6 +148,19 @@ def _sized_call(ctx, spec, call: Node, name: str, defines: dict[str, int]):
             yield _too_large(ctx, spec, call, name, f"`{text(size_arg)}` ({other.value})", buf, declared)
         return
     limit = buffers.const_value(size_arg, defines)
+    if declared is None and limit is not None:
+        via = buffers.caller_size(ctx, buf, call, defines)
+        if via is not None and limit > via.value:
+            yield ctx.finding(
+                spec, call,
+                severity=Severity.HIGH,
+                message=f"`{name}` is told `{buf}` holds {limit} bytes, but {via.describe()}.",
+                suggestion=f"Pass the buffer's real size to the function (`sizeof` of the array at the call), "
+                           f"or use at most {via.value} here.",
+                confidence=0.9,
+                evidence=_evidence(call),
+            )
+        return
     if declared is not None and declared.value is not None and limit is not None and limit > declared.value:
         yield _too_large(ctx, spec, call, name, f"`{text(size_arg)}`" + (f" ({limit})" if text(size_arg).strip()
                                                                         != str(limit) else ""), buf, declared)

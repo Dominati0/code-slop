@@ -17,6 +17,10 @@ All notable changes to this project are documented here. The format follows
   constructors). CS012 in C/C++ also reports `if (c) return 1; else return 0;`.
 
 ### Added
+- **Buffer sizes across functions** (C/C++): when a pointer parameter receives declared arrays at every call in
+  the file, CS029 checks `scanf` widths and `fgets` / `snprintf` sizes inside the function against the smallest
+  of them, CS028's suggestion names the right width, `--fix` can bound the read, and `strcpy(dst, src)` is no
+  longer reported when `src` provably fits `dst`.
 - **Learning mode, `codeslop analyze --learn`**: for each kind of finding, the concept behind the rule and a small
   exercise, answers at the end. Every rule (CS001–CS043) has a lesson in English and Bahasa Indonesia
   (`--lang en|id`). The lessons are in `codeslop_engine.lessons`; JSON reports get a `lessons` list.

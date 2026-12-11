@@ -178,3 +178,91 @@ def assigned_name(call: Node) -> tuple[str | None, Node | None]:
     return None, None
 
 
+
+
+# ── Across functions ──────────────────────────────────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class CallerSize:
+    """What every call in the file passes for a pointer parameter: arrays whose sizes are declared."""
+
+    value: int  # the smallest of them
+    largest: int
+    callers: tuple[tuple[int, str], ...]  # (line of the call, `name[50]`) for each call
+
+    def describe(self) -> str:
+        """"the call on line 12 passes `name[50]`" or "the 3 calls (lines …) pass arrays of at least 20 bytes"."""
+        if len(self.callers) == 1:
+            line, shown = self.callers[0]
+            return f"the call on line {line} passes {shown}"
+        lines = ", ".join(str(line) for line, _ in self.callers[:5]) + (" …" if len(self.callers) > 5 else "")
+        return f"the {len(self.callers)} calls (lines {lines}) pass arrays of at least {self.value} bytes"
+
+
+MAX_CALL_DEPTH = 3
+
+
+def caller_size(ctx: TreeRuleContext, name: str, at: Node, defines: dict[str, int],
+                _depth: int = 0) -> CallerSize | None:
+    """For a parameter `name` of the function around `at`: the smallest declared array size that the calls in this
+    file pass for it, when every call passes one (directly, or through the same parameter of another function in
+    the file, up to three levels).
+
+    No claim when the function is never called here, when its address is taken (it may be called through a
+    pointer), when it has several definitions (overloads), or when the parameter is reassigned in its body."""
+    func = enclosing_function(at)
+    if func is None or _depth > MAX_CALL_DEPTH:
+        return None
+    params = [syntax.parameter_name(p) for p in syntax.parameters(func)]
+    if name not in params or _reassigned(func, name):
+        return None
+    index = params.index(name)
+    fname, scope = syntax.function_name(func)
+    if not fname or scope:
+        return None
+    calls, definitions = [], 0
+    for node in syntax.walk(ctx.root):
+        if node.type == "function_definition" and syntax.function_name(node)[0] == fname:
+            definitions += 1
+        if node.type != "identifier" or text(node) != fname:
+            continue
+        parent = node.parent
+        if parent is not None and parent.type == "call_expression" and parent.child_by_field_name("function") == node:
+            calls.append(parent)
+        elif parent is None or parent.type != "function_declarator":
+            return None  # its address is taken, or it is shadowed: calls may come from anywhere
+    if definitions != 1 or not calls:
+        return None
+    found: list[tuple[int, str, int]] = []
+    for call in calls:
+        args = syntax.arguments(call)
+        if len(args) <= index or args[index].type != "identifier":
+            return None
+        arg = text(args[index])
+        size = array_size(ctx, arg, call, defines)
+        if size is not None and size.value is not None:
+            found.append((syntax.line_of(call), f"`{arg}[{size.text}]`", size.value))
+            continue
+        through = caller_size(ctx, arg, call, defines, _depth + 1)
+        if through is None:
+            return None
+        if through.value != through.largest:
+            return None  # sizes that differ along the way: keep the claim simple
+        found.append((syntax.line_of(call), f"`{arg}` ({through.value} bytes from its own callers)",
+                      through.value))
+    values = [v for _, _, v in found]
+    return CallerSize(min(values), max(values), tuple((line, shown) for line, shown, _ in found))
+
+
+def _reassigned(func: Node, name: str) -> bool:
+    for node in syntax.walk(func):
+        if node.type == "assignment_expression":
+            left = node.child_by_field_name("left")
+            if left is not None and left.type == "identifier" and text(left) == name:
+                return True
+        elif node.type == "update_expression":
+            arg = node.child_by_field_name("argument")
+            if arg is not None and arg.type == "identifier" and text(arg) == name:
+                return True
+    return False
