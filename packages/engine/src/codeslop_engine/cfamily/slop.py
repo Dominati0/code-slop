@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 from ..models import Dimension, Severity
 from ..rules.base import RuleSpec, define, implements
 from ..treesitter import loops
-from . import headers, syntax
+from . import buffers, headers, syntax
 from .complexity import LOOP_SYNTAX
 from .patterns import address_taken
 from .syntax import Node, line_of, text
@@ -795,8 +795,57 @@ def _unbounded_scanf(call: Node, name: str) -> str | None:
     return match.group(0) if match else None
 
 
+def _scanf_width_hint(ctx: TreeRuleContext, call: Node, name: str, defines: dict[str, int]) -> str | None:
+    """`%49s` and why, for the first unbounded string conversion, when its buffer's size is known in this file
+    (declared, or passed by every caller of the enclosing function)."""
+    args = syntax.arguments(call)
+    index = _SCANF_FORMAT_ARG[name]
+    position = index + 1
+    for match in buffers.CONVERSION.finditer(text(args[index])[1:-1]):
+        suppressed, width, conversion = match.groups()
+        if conversion is None or suppressed:
+            continue
+        dest = args[position] if position < len(args) else None
+        position += 1
+        if width is not None or not (conversion == "s" or conversion.startswith("[")):
+            continue
+        if dest is None or dest.type != "identifier":
+            return None
+        spelled = "s" if conversion == "s" else conversion
+        size = buffers.array_size(ctx, text(dest), call, defines)
+        if size is not None and size.value is not None and size.value > 1:
+            return f"Use `%{size.value - 1}{spelled}` for `{text(dest)}[{size.text}]` (one byte stays for `\\0`)."
+        via = buffers.caller_size(ctx, text(dest), call, defines) if size is None else None
+        if via is not None and via.value > 1:
+            return (f"`{text(dest)}` is a pointer, but {via.describe()}: use `%{via.value - 1}{spelled}`, or pass "
+                    "the size to the function.")
+        return None
+    return None
+
+
+def _source_fits(ctx: TreeRuleContext, call: Node, dest: Node, src: Node, defines: dict[str, int]) -> bool:
+    """`strcpy(dest, src)` cannot overflow: `src` is an array (or a parameter every caller fills with arrays) no
+    larger than the array `dest`."""
+    if dest.type != "identifier" or src.type != "identifier":
+        return False
+    declared = buffers.array_size(ctx, text(dest), call, defines)
+    if declared is not None:
+        room = declared.value
+    else:
+        smallest = buffers.caller_size(ctx, text(dest), call, defines)
+        room = smallest.value if smallest is not None else None
+    if room is None:
+        return False
+    size = buffers.array_size(ctx, text(src), call, defines)
+    if size is not None:
+        return size.value is not None and size.value <= room
+    via = buffers.caller_size(ctx, text(src), call, defines)
+    return via is not None and via.largest <= room
+
+
 @implements("CS028", *C_FAMILY)
 def unbounded_string_write(ctx: TreeRuleContext, spec: RuleSpec):
+    defines = buffers.numeric_defines(ctx.root)
     for node in syntax.walk(ctx.root):
         if node.type != "call_expression" or node.has_error:
             continue
@@ -809,8 +858,9 @@ def unbounded_string_write(ctx: TreeRuleContext, spec: RuleSpec):
                 spec, node,
                 severity=Severity.MEDIUM,
                 message=f"`{name}` reads `{conversion}` without a width, so a long word overflows the buffer.",
-                suggestion="Give the conversion a width one less than the buffer's size, e.g. `%49s` for "
-                           "`char s[50]`, or read the line with `fgets` and parse it.",
+                suggestion=_scanf_width_hint(ctx, node, name, defines) or (
+                    "Give the conversion a width one less than the buffer's size, e.g. `%49s` for `char s[50]`, "
+                    "or read the line with `fgets` and parse it."),
                 confidence=0.9,
                 evidence=" ".join(text(node).split()),
             )
@@ -832,7 +882,8 @@ def unbounded_string_write(ctx: TreeRuleContext, spec: RuleSpec):
                 evidence=" ".join(text(node).split()),
             )
         elif name in {"strcpy", "strcat"} and len(args) == 2 and args[1].type not in {"string_literal",
-                                                                                         "concatenated_string"}:
+                                                                                         "concatenated_string"} \
+                and not (name == "strcpy" and _source_fits(ctx, node, args[0], args[1], defines)):
             dest, src = (" ".join(text(a).split()) for a in args)
             yield ctx.finding(
                 spec, node,

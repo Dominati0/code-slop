@@ -31,7 +31,8 @@ from codeslop_engine import AnalysisReport, SourceTooLargeError, UnsupportedLang
 from codeslop_engine.strengths import all_checks
 from rich.console import Console
 
-from . import __version__
+from . import __version__, fixing
+from . import learn as learning
 from .files import InputError, collect_files, read_source
 from .render import FULL_LISTING_MAX_LINES, render_benchmark, render_report, render_rules, render_summary
 
@@ -58,6 +59,11 @@ class Language(StrEnum):
     typescript = "typescript"
     c = "c"
     cpp = "cpp"
+
+
+class TextLanguage(StrEnum):
+    en = "en"
+    id = "id"
 
 
 class GateSeverity(StrEnum):
@@ -114,6 +120,30 @@ def analyze_command(
         typer.Option("--language", "-l", help="Language of stdin input (default python). Files are detected by "
                      "extension."),
     ] = None,
+    learn: Annotated[
+        bool, typer.Option("--learn", help="Learning mode: for each kind of finding, the idea behind it and a "
+                           "small exercise, with the answers at the end.")
+    ] = False,
+    lang: Annotated[
+        TextLanguage | None, typer.Option("--lang", help="Language of --learn: en or id (Bahasa Indonesia). "
+                                          "Default: $CODESLOP_LANG, else id on an Indonesian system, else en.")
+    ] = None,
+    fix: Annotated[
+        bool, typer.Option("--fix", help="Show the findings Code Slop can repair automatically as a diff, then "
+                           "ask before writing them to the file.")
+    ] = False,
+    yes: Annotated[
+        bool, typer.Option("--yes", "-y", help="With --fix, write the fixes without asking.")
+    ] = False,
+    prove: Annotated[
+        bool, typer.Option("--prove", help="With --fix, run the original and the fixed code on the same input and "
+                           "report the measured speedup (Python functions in the sandbox; C/C++ programs built "
+                           "with -O0).")
+    ] = False,
+    prove_input: Annotated[
+        Path | None, typer.Option("--prove-input", help="With --prove, the standard input to run a C/C++ program "
+                                  "on (default: empty).")
+    ] = None,
 ) -> None:
     """Analyse source files and report findings, metrics and a quality score."""
     err = Console(stderr=True)
@@ -124,7 +154,25 @@ def analyze_command(
         err.print(f"[bold red]error:[/] {exc}", highlight=False)
         raise typer.Exit(EXIT_INPUT_ERROR) from None
 
+    if (prove or prove_input) and not fix:
+        err.print("[bold red]error:[/] --prove needs --fix", highlight=False)
+        raise typer.Exit(EXIT_INPUT_ERROR)
+    fixes = [fixing.plan(src, r) if r.parsed else None for r, src in zip(reports, sources, strict=True)] \
+        if fix else []
+    if prove:
+        try:
+            stdin = prove_input.read_bytes() if prove_input else b""
+        except OSError as exc:
+            err.print(f"[bold red]error:[/] cannot read {prove_input}: {exc.strerror}", highlight=False)
+            raise typer.Exit(EXIT_INPUT_ERROR) from None
+        for report, result in zip(reports, fixes, strict=True):
+            if result is not None:
+                fixing.prove(report, result, stdin)
     payload = _json_payload(reports)
+    if fix:
+        _add_fixes(payload, fixes)
+    if learn and output_format is OutputFormat.json:
+        _add_lessons(payload, lang.value if lang else learning.default_language())
     if output is not None:
         try:
             output.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -139,12 +187,57 @@ def analyze_command(
         listing = show_code or full_code or explain
         for report, source in zip(reports, sources, strict=True):
             render_report(console, report, explain=explain, source=source if listing else None, full_code=full_code)
+            if learn and report.parsed:
+                learning.render(console, report, lang.value if lang else learning.default_language())
         if len(reports) > 1:
             render_summary(console, reports)
         if output is not None:
             console.print(f"\nJSON report written to {output}", highlight=False)
+    if fix:
+        _apply_fixes(reports, fixes, yes=yes, quiet=output_format is OutputFormat.json)
 
     raise typer.Exit(_exit_code(reports, fail_under, fail_on))
+
+
+def _add_lessons(payload: dict[str, Any], lang: str) -> None:
+    for entry in payload.get("reports", [payload]):
+        entry["lessons"] = learning.lessons_json(entry, lang)
+
+
+def _add_fixes(payload: dict[str, Any], fixes: list) -> None:
+    entries = payload.get("reports", [payload])
+    for entry, result in zip(entries, fixes, strict=True):
+        entry["fixes"] = result.to_dict() if result is not None else None
+        if result is not None and result.proofs is not None:
+            entry["fixes"]["proofs"] = [p.to_dict() for p in fixing.proofs_of(result)]
+
+
+def _apply_fixes(reports: list[AnalysisReport], fixes: list, *, yes: bool, quiet: bool) -> None:
+    """Show each file's fixes and write them: with --yes, or after a yes at the prompt."""
+    console = Console(stderr=quiet)
+    for report, result in zip(reports, fixes, strict=True):
+        if result is None:
+            continue
+        name = report.filename or "<stdin>"
+        if not quiet:
+            fixing.render(console, result, name)
+        if not result.changed or report.filename is None:
+            continue
+        if not yes:
+            if quiet or not (sys.stdin.isatty() and sys.stdout.isatty()):
+                console.print(f"[dim]Nothing was written. Run again with --fix --yes to apply these fixes to "
+                              f"{name}.[/]", highlight=False)
+                continue
+            if not typer.confirm(f"Write these fixes to {name}?", default=False):
+                console.print("[dim]Nothing was written.[/]")
+                continue
+        try:
+            fixing.write(Path(report.filename), result)
+        except OSError as exc:
+            Console(stderr=True).print(f"[bold red]error:[/] cannot write {name}: {exc.strerror}", highlight=False)
+            continue
+        count = sum(not f.support for f in result.applied)
+        console.print(f"[bold green]Fixed {count} finding{'s' if count != 1 else ''} in {name}.[/]", highlight=False)
 
 
 @app.command("rules")

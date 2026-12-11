@@ -17,6 +17,24 @@ All notable changes to this project are documented here. The format follows
   constructors). CS012 in C/C++ also reports `if (c) return 1; else return 0;`.
 
 ### Added
+- **VS Code extension** (`apps/vscode`): ▶ and ✓ in the gutter as in `--show-code`, findings as diagnostics,
+  `--fix` repairs as quick fixes (and "apply every safe fix"), score in the status bar, optional learning-mode
+  hovers. It runs the `codeslop` CLI; `npm run package` builds the `.vsix`.
+- **`--fix --prove`**: runs the original and the fixed code on the same input and reports the measured speedup and
+  whether the output stayed the same (Python functions in the sandbox with generated inputs; C/C++ programs
+  built with `-O0` on `--prove-input`). See `docs/fixes.md`.
+- **Buffer sizes across functions** (C/C++): when a pointer parameter receives declared arrays at every call in
+  the file, CS029 checks `scanf` widths and `fgets` / `snprintf` sizes inside the function against the smallest
+  of them, CS028's suggestion names the right width, `--fix` can bound the read, and `strcpy(dst, src)` is no
+  longer reported when `src` provably fits `dst`.
+- **Learning mode, `codeslop analyze --learn`**: for each kind of finding, the concept behind the rule and a small
+  exercise, answers at the end. Every rule (CS001–CS043) has a lesson in English and Bahasa Indonesia
+  (`--lang en|id`). The lessons are in `codeslop_engine.lessons`; JSON reports get a `lessons` list.
+- **`codeslop analyze --fix`**: repairs the findings whose fix is mechanical and safe (unbounded `scanf` /
+  `gets` / `sprintf` / `strcpy` into declared arrays, oversized widths, `strlen` in loop conditions, `std::endl`
+  in loops, NULL tests before `free`, unused includes and imports, bare `except:`, `sorted(xs)[0]`, redundant
+  conversions). Shows a diff and writes only after confirmation or `--yes`; re-analyses (and for C/C++
+  compiles) the result first. JSON output carries the edits. See `docs/fixes.md`.
 - **Slop corpus** (`tests/fixtures/slop-corpus/`): 39 annotated slop/clean pairs in Python, JavaScript,
   TypeScript, C and C++, each with why it is slop, a clean rewrite and how Code Slop detects it; efficiency
   entries carry measurements. `benchmarks/slop_corpus.py` scores it and regenerates its README.
