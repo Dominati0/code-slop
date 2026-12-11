@@ -150,6 +150,22 @@ runs submitted code. See [docs/benchmarking.md](docs/benchmarking.md).
 
 ## Deploy
 
+### In the browser, on GitHub Pages (free, no server)
+
+**Try it: https://dominati0.github.io/code-slop/**
+
+The [Pages workflow](.github/workflows/pages.yml) publishes a static build of the web app on every push to
+`main`. The engine itself runs in the visitor's browser: Python through [Pyodide](https://pyodide.org)
+(CPython compiled to WebAssembly) and JavaScript, TypeScript, C and C++ through web-tree-sitter with the same
+grammar versions as the Python package. Code never leaves the page, and the results match the CLI and the API.
+The static build has no AI and no benchmarks, and the first analysis downloads the engine (about 13 MB, then
+cached). Build it locally with `cd apps/web && npm run build:pages`. One-time setup in a fork:
+**Settings → Pages → Source: GitHub Actions**.
+
+How it works: [apps/web/engine/codeslop_browser.py](apps/web/engine/codeslop_browser.py) provides the parts of
+py-tree-sitter the engine uses, built from a tree that the browser flattens in one pass;
+`apps/web/engine/check_shim.py` runs the whole engine test suite through that bridge in CI.
+
 ### One click, on Render (free plan)
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Dominati0/code-slop)

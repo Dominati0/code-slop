@@ -5,7 +5,10 @@ import { defineConfig } from "vite";
 
 // The dev server proxies /api to the FastAPI service so the browser never needs
 // to know the API origin, and no secrets ever reach frontend code.
-export default defineConfig({
+// `--mode pages` is the static GitHub Pages build, served from /code-slop/ with the engine in the browser.
+export default defineConfig(({ mode }) => ({
+  base: mode === "pages" ? "/code-slop/" : "/",
+  publicDir: mode === "pages" ? ".pages-public" : "public", // made by scripts/prepare_browser_engine.py
   plugins: [react(), tailwindcss()],
   server: {
     fs: { allow: ["../.."] }, // the example file lives in the repository's examples/ folder
@@ -26,4 +29,4 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
   },
-});
+}));

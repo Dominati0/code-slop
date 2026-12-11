@@ -1,7 +1,7 @@
 // Runs both Lab versions in the server's sandbox on identical generated inputs.
 // Every number shown is measured; nothing is extrapolated.
 import { useState } from "react";
-import { benchmarkSources } from "../lib/api";
+import { benchmarkSources, BROWSER_ENGINE } from "../lib/api";
 import type { BenchmarkComparison, BenchRun } from "../lib/types";
 import { useHealth } from "../lib/useHealth";
 import { ErrorMessage, Loading } from "./StatusMessage";
@@ -42,6 +42,14 @@ export function BenchmarkPanel({ original, proposed, functions }: Props) {
   >({ kind: "idle" });
 
   if (health.kind !== "ok" || !status) return null;
+  if (!status.enabled && BROWSER_ENGINE) {
+    return (
+      <p className="text-xs text-neutral-500">
+        Benchmarking runs code, so this in-browser version leaves it out. Run it locally with{" "}
+        <code className="font-mono">codeslop bench file.py -F name --against proposed.py</code>.
+      </p>
+    );
+  }
   if (!status.enabled) {
     return (
       <p className="text-xs text-neutral-500">

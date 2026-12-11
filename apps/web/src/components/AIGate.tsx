@@ -2,6 +2,7 @@
 // and the action stays disabled until the user agrees. Agreement lasts for the
 // browser session and is tied to the destination it was given for.
 import { useState, type ReactNode } from "react";
+import { BROWSER_ENGINE } from "../lib/api";
 import { useHealth } from "../lib/useHealth";
 import type { AIStatus } from "../lib/types";
 
@@ -40,12 +41,17 @@ export function AIGate({ children, unavailable }: Props) {
   if (!ai?.enabled || !ai.destination) {
     return (
       <>
-        {unavailable ?? (
+        {unavailable ?? (BROWSER_ENGINE ? (
+          <p className="text-xs text-neutral-500">
+            AI features need the Code Slop server; this in-browser version keeps your code on your computer and does
+            static analysis only.
+          </p>
+        ) : (
           <p className="text-xs text-neutral-500">
             AI features are off on this server. Static analysis does not need them. To enable them, set{" "}
             <code className="font-mono">CODESLOP_AI_PROVIDER</code> on the API (see the docs).
           </p>
-        )}
+        ))}
       </>
     );
   }

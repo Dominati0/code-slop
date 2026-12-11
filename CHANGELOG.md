@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **In-browser web app on GitHub Pages.** A static build (`npm run build:pages`) runs the unchanged engine in
+  the browser: Python via Pyodide, JavaScript/TypeScript/C/C++ via web-tree-sitter through a small py-tree-sitter
+  stand-in (`apps/web/engine/codeslop_browser.py`). No server, AI or benchmarks; code stays in the page. A Pages
+  workflow deploys it from `main`, and CI runs the engine test suite through the bridge.
+
 ### Changed
 - **The overall score is now the lower of the dimension average and an issue bound**, 100 minus the findings'
   points (severity × confidence) per 100 lines of code. Under the weighted average alone a file full of findings
