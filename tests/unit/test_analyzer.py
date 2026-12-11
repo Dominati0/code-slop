@@ -26,7 +26,7 @@ def test_report_is_json_serialisable_with_stable_top_level_keys(fixture_source):
     json.dumps(data)
     assert set(data) == {
         "schema_version", "engine_version", "language", "filename", "parsed",
-        "syntax_error", "findings", "metrics", "score", "strengths",
+        "syntax_error", "findings", "metrics", "score", "strengths", "ai_style",
     }
     assert data["findings"][0]["severity"] in {"info", "low", "medium", "high"}
 

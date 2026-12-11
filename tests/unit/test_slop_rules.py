@@ -21,8 +21,9 @@ def test_rule_coverage():
     every = {"python", "javascript", "typescript", "c", "cpp"}
     for rule_id in ("CS018", "CS019", "CS020", "CS021"):
         assert set(rule_languages(rule_id)) == every
-    for rule_id in ("CS022", "CS023", "CS024", "CS026", "CS027", "CS028"):
+    for rule_id in ("CS022", "CS024", "CS026", "CS027", "CS028"):
         assert set(rule_languages(rule_id)) == {"c", "cpp"}
+    assert set(rule_languages("CS023")) == every
     assert rule_languages("CS025") == ["c"]
 
 

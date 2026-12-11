@@ -26,6 +26,7 @@ class RuleContext:
     tree: ast.Module
     source: str
     config: EngineConfig
+    filename: str | None = None
     lines: list[str] = field(init=False)
     functions: list[FunctionInfo] = field(init=False)
     _parents: dict[int, ast.AST] = field(init=False, repr=False)

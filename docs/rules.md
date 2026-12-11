@@ -12,7 +12,7 @@ evidence, a confidence between 0 and 1, and a suggested improvement.
 | CS005 | `high-cyclomatic-complexity` | complexity | A function with more independent paths than the limit. |
 | CS006 | `loop-invariant-computation` | efficiency | A linear-time call (`sorted`, `sum`, `max`, …) whose inputs do not change inside the loop. |
 | CS007 | `single-method-class` | simplicity | A class with only `__init__` and one public method. |
-| CS008 | `list-membership-in-loop` | efficiency | `x in some_list` inside a loop, when `some_list` is provably a list. |
+| CS008 | `list-membership-in-loop` | efficiency | `x in some_list`, `some_list.count(x)` or `some_list.index(x)` inside a loop, when `some_list` is provably a list (and, for `count` / `index`, not changed in the loop). Suggests a set, `collections.Counter` or a position map built once. |
 | CS009 | `range-len-indexing` | readability | `for i in range(len(xs))` with `xs[i]` in the body. |
 | CS010 | `string-concatenation-in-loop` | efficiency | A string built with `+=` inside a loop. |
 | CS011 | `trivial-wrapper` | simplicity | A function that only forwards its parameters, unchanged, to another call. |
@@ -26,7 +26,8 @@ evidence, a confidence between 0 and 1, and a suggested improvement.
 | CS019 | `self-comparison` | readability | A value compared with itself (`x != x`, `x < x`): always true or false, or an obscure NaN test. Operands with calls are skipped. |
 | CS020 | `collapsible-if` | simplicity | An `if` without `else` whose only statement is another `if` without `else` (as ruff's SIM102 and Sonar's S1066). A chain is reported once. |
 | CS021 | `banner-comments` | readability | Decorative banners (a run of 8 or more `=`, `-`, `*`, `#`, …) above nearly every definition: at least three banners, at least half of them heading a single definition, and at least one banner for every two definitions. Reported once per file. |
-| CS022–CS030 | | | C and C++ only; see below. |
+| CS022–CS030 | | | C and C++ (CS023 also Python and JavaScript); see below. |
+| CS031– | | | Taught by the slop corpus; see [below](#rules-taught-by-the-slop-corpus). |
 
 ## JavaScript and TypeScript
 
@@ -49,8 +50,9 @@ semantics support, so some are adapted and five are not ported.
 | CS019 | `x !== x` and friends; suggests `Number.isNaN(x)`. |
 | CS020, CS021 | As for C. |
 
-CS022–CS030 are not ported: they rest on C's value semantics, headers and
-fixed-size buffers.
+CS022 and CS024–CS030 are not ported: they rest on C's value semantics, headers and
+fixed-size buffers. CS023 is, in its "assigned, then returned" form (see
+[below](#rules-taught-by-the-slop-corpus)), and so are CS031, CS032, CS036 and CS042.
 
 Not ported, because their premise does not hold in JavaScript:
 
@@ -77,7 +79,8 @@ reported as syntax errors rather than analysed from a partial tree.
 The same rule IDs apply to C (`.c`, `.h`) and C++ (`.cpp`, `.cc`, `.cxx`,
 `.c++`, `.hpp`, `.hh`, `.hxx`, `.h++`, `.ipp`), parsed with Tree-sitter. A
 `.h` header is read with the C grammar, or the C++ one when that reads it
-better. 20 rules are implemented for C and 22 for C++.
+better. 23 rules are implemented for C and 28 for C++ (including CS031–CS033 and
+CS037–CS039 [below](#rules-taught-by-the-slop-corpus)).
 
 | ID | In C / C++ |
 |----|------------|
@@ -143,6 +146,32 @@ and those functions get an `unknown` complexity estimate. A file whose
 unreadable spots cover more than a quarter of its text is reported as a syntax
 error. A macro used like a statement (`FOR_EACH(x, list) { … }`) is an unknown
 call.
+
+## Rules taught by the slop corpus
+
+These rules come from the [slop corpus](../tests/fixtures/slop-corpus/README.md): annotated examples of the
+code coding assistants tend to write, each next to a clean rewrite. A pattern became a rule only when it could
+be told apart from legitimate code by reading one file; each rule was run over CPython, Django, Flask,
+requests, Express, lodash, axios, Next.js, VS Code, Redis, curl, Lua, fmt and nlohmann/json (about 25,000
+files) and its hits there were read one by one (for the frequent ones, a sample). The patterns that could not are left to the AI-style
+heuristic, never scored, and are listed in the corpus as `heuristic`.
+
+| ID | Name | Dimension | Languages | What it detects |
+|----|------|-----------|-----------|-----------------|
+| CS023 | `redundant-temporary` | redundancy | Python, JS/TS (C/C++ above) | `x = expr` / `const x = expr;` directly followed by `return x` (ruff's RET504). Skipped when the value spans several lines (the name labels it), when `expr` mentions `x`, for annotated or typed declarations, `global` / `nonlocal` names, names captured by a nested function, destructuring, and `using` declarations. Low, 0.6. Real-world check: 229 hits in 7,220 files, read by sample: all relay a value as described; the rule is a style call, hence the low confidence. |
+| CS031 | `placeholder-code` | reliability | all | A comment inside a function admitting its code is a stand-in: "In a real application, you would…", "for demonstration purposes", "replace with actual …", "placeholder implementation", "dummy data for now", "simulate API call". Comments outside functions (a deliberate null object's documentation) are not read, and test, example and documentation files (`tests/`, `examples/`, `docs/`, `test_*.py`, `*.test.ts`, `*.spec.js`, …) are skipped. One finding per function (medium, 0.75). Real-world check: 5 hits in 24,893 files, among them a genuine "Simplified patch generation - in a real implementation this would…" in VS Code. |
+| CS032 | `useless-catch` | redundancy | Python, JS/TS, C++ | A `try` whose every handler only rethrows what it caught: `except …: raise`, `except … as e: raise e`, `catch (e) { throw e; }` (ESLint's no-useless-catch), `catch (...) { throw; }`. A re-raising handler next to one that does something is kept: it shields that exception from the broader handler. With `finally`, the suggestion keeps `try`/`finally`. In C++ `throw e;` is medium severity: it throws a sliced copy. Low, 0.9. Real-world check: 22 hits in 18,801 files, all handlers that only rethrow (16 in CPython's own tests, which build exception scenarios on purpose; the others in IDLE, `concurrent.interpreters`, Next.js and VS Code). |
+| CS033 | `strlen-in-loop-condition` | efficiency | C, C++ | `strlen(s)` / `wcslen(s)` in a `for` / `while` / `do` condition, where `s` is a variable or field the loop does not reassign, increment, truncate (store `'\0'` into) or pass as a pointer to a function that may write it (a `const char *` may be passed anywhere). Medium, 0.9 when the loop writes characters or calls functions the compiler cannot see into, because then the compiler cannot hoist the call (uppercasing a 100,000-character string this way: 71 ms against 0.06 ms with GCC 13 and Clang 18 at -O2); low, 0.6 when the loop only reads memory and calls pure library functions, which optimizing compilers hoist (unoptimized builds still pay O(n²)). Real-world check: 1 hit in 3,076 C/C++ files (CPython's `_io` mode parser), a genuine one. |
+| CS034 | `list-as-queue` | efficiency | Python | `xs.pop(0)` or `xs.insert(0, v)` inside a loop, when `xs` is provably a list and is not rebuilt in the loop: each call shifts every other element. Suggests `collections.deque` with `popleft()` / `appendleft()`. Medium, 0.8. Draining 10,000 items: 5.69 ms against 181 µs (`codeslop bench`). Real-world check: 11 hits in 5,473 CPython / Django / Flask / requests files, all front operations on growing lists (Django's alias-promotion queue, minidom's text gathering); most of those lists are short. |
+| CS035 | `sort-for-min-max` | efficiency | Python | `sorted(xs)[0]`, `sorted(xs)[-1]`, with `key=` and a literal `reverse=`, when `sorted` is the builtin. Suggests `min` / `max` with the same key, noting the different exception on an empty sequence and, for `[-1]` with a key, which tied item is returned. Low, 0.85. On 10,000 items: 2.06 ms against 153 µs. Real-world check: 6 hits in 5,473 files (Django's app registry, `ensurepip`, CPython tests of `min` / `max` themselves). |
+| CS036 | `spread-accumulator` | efficiency | JS/TS | A `reduce` / `reduceRight` callback that returns a copy of its accumulator: `({ ...acc, [k]: v })`, `[...acc, x]` or `Object.assign({}, acc, …)`. Suggests `Object.fromEntries(arr.map(…))` / `arr.map(…)` or mutating the accumulator, which is safe when the initial value is a fresh literal (the suggestion says so only then). Medium, 0.85. Indexing 10,000 objects: 11.9 s against 1.4 ms (Node.js 22). Real-world check: 17 hits in 20,222 Express / lodash / axios / Next.js / VS Code files, all accumulator copies (most over short lists). |
+| CS037 | `needless-copy` | efficiency | C++ | A `std::string` or standard container (`vector`, `map`, `unordered_map`, `set`, `list`, `deque`, …) taken by value and only read: a parameter, or a range-for variable over a container of strings or containers (`for (auto w : words)`). "Only read" means every mention is a const member call (`size`, `find`, `begin`, …), an element read (not on maps, whose `[]` inserts), a range-for over it, a comparison, `+` or `<<`, or an argument to such a const member call. Virtual functions and overrides (fixed signatures), `main`, and copies that are modified, moved, returned or passed to other functions are skipped; unqualified `string` / `vector` count only after `using namespace std`. Medium, 0.8 (clang-tidy: performance-unnecessary-value-param, performance-for-range-copy). 1,000 calls over 1,000 strings: 54.7 ms against 0.29 ms (GCC 13 -O2). Real-world check: 0 hits in fmt, nlohmann/json and VS Code's C++; 17 in 597 files of TheAlgorithms/C-Plus-Plus, LevelDB and Dear ImGui, all read-only copies (binary searches copying their vector, edit distances copying both strings). |
+| CS038 | `endl-in-loop` | efficiency | C++ | `std::endl` (or `endl` after `using namespace std`) inside a loop body, not inside a lambda in it; one finding per loop. Suggests `'\n'` and one flush after the loop. Low, 0.7: progress output may want each line flushed. 100,000 lines to a redirected `std::cout`: 27.3 ms against 3.35 ms. Real-world check: 77 hits in 1,344 files, 71 of them in TheAlgorithms' printing loops, 5 in nlohmann/json's macro generator (writing to a `stringstream`, where a flush is cheap but useless). |
+| CS039 | `redundant-null-check` | redundancy | C, C++ | `if (p) free(p);`, `if (p != NULL) { free(p); p = NULL; }`, `if (p != nullptr) delete p;` / `delete[] p;`: an `if` without `else` whose only work is releasing the pointer it tests (optionally resetting it to null). `free(NULL)` and deleting a null pointer do nothing. Other functions (`fclose(NULL)` is undefined) and guards that test anything else are not reported. Low, 0.9. Real-world check: 6 hits in 2,124 files (CPython, curl, Dear ImGui), all genuine. |
+| CS040 | `unused-import` | redundancy | Python | A module-level import whose name never appears in the file (pyflakes' F401). Uses in string annotations and `__all__` count; `import x as x`, `__future__` imports, imports inside `try` (availability checks), `from _accel import …` and `from . import _sub` (re-exports and side-effect imports), lines with `noqa` or "side effect", `__init__.py` and `compat.py` files, and files calling `eval` / `exec` / `globals` / `locals` are skipped. One finding per import statement. Low, 0.85. Real-world check: 47 hits in 3,127 CPython / Django / Flask / requests files, 39 of them in tests; the rest are requests' `compat.py`-style re-exports (now skipped by file name) and an IDLE test template. |
+| CS041 | `redundant-conversion` | simplicity | Python | A builtin conversion of a value that already has the type: `int(len(x))`, `str(f"…")`, `str(repr(x))`, `list(sorted(x))`, `bool(x in y)`, `bool(not x)`, `bool(isinstance(…))`; or an inner copy the outer call makes anyway: `sorted(list(x))`, `set(list(x))`, `tuple(list(x))`. `bool(a > b)` is not reported (comparisons may return non-bools in NumPy or SQLAlchemy), nor conversions of literals (tests use `str('x')` to defeat constant folding), nor calls to shadowed builtins. Low, 0.9. Real-world check: 20 hits in 5,473 files, 16 in CPython's tests of the builtins themselves, 4 `sorted(list(…))` in CPython's tools and profiler. |
+| CS042 | `async-callback-not-awaited` | reliability | JS/TS | An `async` function passed to `.forEach(…)`, which ignores the promises it returns (the loop ends before the work, steps race, failures become unhandled rejections), or used as a `new Promise(async …)` executor (ESLint's no-async-promise-executor). Suggests `for…of` with `await` or `await Promise.all(xs.map(…))`. Medium, 0.8 / 0.85. Real-world check: 15 hits in 20,222 files: VS Code's notebook multi-cursor undo and redo (`forEach(async element => await element.undo())`, so the undos are not sequenced), a Next.js test whose assertions run after it ends, and 7 async executors. |
+| CS043 | `request-without-timeout` | reliability | Python | A `requests.get/post/put/patch/delete/head/options/request(…)` call (module imported as `requests` or the functions imported from it) without `timeout=` and without `**kwargs` that could carry one. `requests` waits forever by default (Bandit B113, ruff S113). Test files are skipped. Medium, 0.85. Real-world check: 2 hits outside tests in 6,715 files (CPython's `PCbuild/urlretrieve.py`, Django's translation script), both genuine. |
 
 ## Thresholds
 

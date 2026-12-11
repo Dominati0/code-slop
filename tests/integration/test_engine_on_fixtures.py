@@ -56,7 +56,7 @@ def test_sloppy_js_scores_below_clean_js():
     assert sloppy.score.overall < clean.score.overall
 
 
-EXPECTED_C = {"CS001", "CS002", "CS004", "CS012", "CS020"}
+EXPECTED_C = {"CS001", "CS002", "CS004", "CS012", "CS020", "CS033"}
 EXPECTED_CPP = {"CS001", "CS008", "CS009", "CS012", "CS017"}
 
 

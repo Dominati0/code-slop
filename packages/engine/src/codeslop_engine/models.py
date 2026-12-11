@@ -155,6 +155,25 @@ class Strength:
 
 
 @dataclass(frozen=True)
+class StyleSignal:
+    """One stylistic pattern often seen in generated code, with the lines it was read from (docs/ai-style.md)."""
+
+    signal_id: str  # AISxxx, or the id of a rule whose findings double as a signal
+    name: str
+    message: str
+    lines: list[int]
+
+
+@dataclass(frozen=True)
+class StyleAssessment:
+    """The AI-style heuristic: uncertain by design, never a claim of authorship, never part of the score."""
+
+    assessment: str  # insufficient_evidence | few_signals | some_signals | many_signals
+    signals: list[StyleSignal]
+    disclaimer: str
+
+
+@dataclass(frozen=True)
 class AnalysisReport:
     schema_version: str
     engine_version: str
@@ -166,6 +185,7 @@ class AnalysisReport:
     metrics: FileMetrics | None
     score: QualityScore | None
     strengths: list[Strength] = field(default_factory=list)  # never part of the score
+    ai_style: StyleAssessment | None = None  # heuristic, never part of the score
 
     def to_dict(self) -> dict[str, Any]:
         return _jsonable(asdict(self))

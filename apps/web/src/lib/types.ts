@@ -113,6 +113,21 @@ export interface AnalysisReport {
   score: QualityScore | null;
   /** Good practices the engine verified (C and C++ so far). Never part of the score. */
   strengths?: Strength[];
+  /** Stylistic signals often seen in generated code. A heuristic: never authorship, never part of the score. */
+  ai_style?: StyleAssessment | null;
+}
+
+export interface StyleSignal {
+  signal_id: string;
+  name: string;
+  message: string;
+  lines: number[];
+}
+
+export interface StyleAssessment {
+  assessment: "insufficient_evidence" | "few_signals" | "some_signals" | "many_signals";
+  signals: StyleSignal[];
+  disclaimer: string;
 }
 
 export interface Strength {

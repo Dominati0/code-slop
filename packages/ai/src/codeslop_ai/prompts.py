@@ -23,10 +23,16 @@ complexity is not established statically rather than guessing.
 
 AI_STYLE_RULES = """\
 For the AI-style pattern assessment: you cannot know who or what wrote this code, and you must not claim it was \
-AI-generated. Report only observable stylistic signals that are commonly associated with machine-generated code \
-(for example: comments that restate the code, needless defensive checks, generic placeholder names, over-general \
-abstractions for a single use, uniform boilerplate docstrings). Choose "insufficient_evidence" when signals are weak \
-or the snippet is short. This assessment is separate from code quality."""
+AI-generated. Report only observable stylistic signals that are commonly associated with machine-generated code. \
+The engine has already detected some deterministically (engine_evidence.style_signals); confirm the ones the code \
+supports, cite their lines, and drop any you find unconvincing. Other signals worth checking, each only when you can \
+point to the line: comments that restate the next line; Args/@param docs that only repeat the parameter names; \
+"In a real application…" / "for demonstration purposes" comments over stub code returning mock data; isinstance \
+checks repeating a type annotation; Manager/Service/Handler classes or singletons wrapping one function; result \
+structs with both a success flag and an error code; "Step 1:" narration; emoji in log strings; names such as \
+"Enterprise" or "Ultimate"; values stored in a variable only to be returned; handlers that only rethrow; `any` \
+with casts. Efficiency problems are not authorship signals. Choose "insufficient_evidence" when signals are weak \
+or the snippet is short. This assessment is separate from code quality and never changes the score."""
 
 
 def numbered_source(source: str) -> str:
@@ -63,6 +69,10 @@ def engine_context(report: AnalysisReport) -> dict[str, Any]:
             for fn in (metrics.functions if metrics else [])
         ],
         "quality_score": round(report.score.overall, 1) if report.score else None,
+        "style_signals": [
+            {"id": s.signal_id, "name": s.name, "message": s.message, "lines": s.lines}
+            for s in (report.ai_style.signals if report.ai_style else [])
+        ],
     }
 
 
