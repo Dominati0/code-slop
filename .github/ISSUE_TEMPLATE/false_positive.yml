@@ -1,6 +1,6 @@
 name: Wrong finding (false positive or false negative)
 description: A rule flagged good code, missed real slop, or the Big-O estimate is wrong.
-labels: ["false positive"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
