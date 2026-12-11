@@ -9,6 +9,8 @@ import { defineConfig } from "vite";
 export default defineConfig(({ mode }) => ({
   base: mode === "pages" ? "/code-slop/" : "/",
   publicDir: mode === "pages" ? ".pages-public" : "public", // made by scripts/prepare_browser_engine.py
+  // The pages build always runs the engine in the browser (src/lib/engine/); there is no API server there.
+  define: mode === "pages" ? { "import.meta.env.VITE_ENGINE": JSON.stringify("browser") } : {},
   plugins: [react(), tailwindcss()],
   server: {
     fs: { allow: ["../.."] }, // the example file lives in the repository's examples/ folder
