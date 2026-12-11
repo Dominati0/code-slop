@@ -6,7 +6,7 @@ Panduan berbahasa Indonesia untuk memasang, memakai, dan memahami Code Slop. Sem
 
 Code Slop adalah alat gratis dan open-source yang membaca kodemu lalu menunjukkan bagian yang bertele-tele, mubazir, tidak efisien, atau berisiko, lengkap dengan saran perbaikannya. Slogannya: *"Your code works. But is it good?"* Kodemu jalan, tapi apakah kodenya bagus?
 
-Yang didukung saat ini: **Python, JavaScript, TypeScript, C, dan C++** (versi v0.2.0). Kode bisa diambil dari file, dari satu folder, atau langsung dari copy-paste.
+Yang didukung saat ini: **Python, JavaScript, TypeScript, C, dan C++** (versi v0.3.0). Kode bisa diambil dari file, dari satu folder, atau langsung dari copy-paste.
 
 **Istilah penting:**
 
@@ -361,8 +361,9 @@ Perkiraan Big-O hanya diberikan kalau ada bukti statis. Code Slop menulis `unkno
 | 6 | Benchmark: ukur waktu dan memori di sandbox | selesai |
 | 7 | Rilis v0.1.0 | selesai |
 | 8 | JavaScript, TypeScript, C, dan C++ lewat Tree-sitter (v0.2.0) | selesai |
+| 9 | `--fix`, `--prove`, mode belajar, ekstensi VS Code, web app di browser (v0.3.0) | selesai |
 
-Setelah v0.2.0 ditambahkan: laporan "Done right" untuk C/C++, kode beranotasi di `--explain` dan `--show-code`, aturan baru untuk kode yang "tidak melakukan apa-apa" (CS018–CS030), dan issue_bound pada skor. Rilis v0.1.0 dan v0.2.0 sudah ada di halaman Releases GitHub. Yang direncanakan berikutnya: Optimization Lab, fitur AI, dan benchmark untuk bahasa selain Python, serta publikasi ke PyPI.
+Setelah v0.2.0 ditambahkan: laporan "Done right" untuk C/C++, kode beranotasi di `--explain` dan `--show-code`, aturan baru untuk kode yang "tidak melakukan apa-apa" (CS018–CS030), dan issue_bound pada skor. Rilis v0.1.0, v0.2.0, dan v0.3.0 sudah ada di halaman Releases GitHub; v0.3.0 juga membawa file `.vsix` untuk VS Code. Yang direncanakan berikutnya: Optimization Lab, fitur AI, dan benchmark untuk bahasa selain Python, serta publikasi ke PyPI.
 
 Pada 11 Desember 2026 masuk tambahan besar: **korpus slop** berisi 39 pasangan kode slop dan versi bersihnya, 13 aturan baru (`CS031`–`CS043`), dan 13 **sinyal gaya AI** (`AIS001`–`AIS013`) yang tampil di CLI tanpa butuh AI. Semuanya dijelaskan di bagian 5.
 

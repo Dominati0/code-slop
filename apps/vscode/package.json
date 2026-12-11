@@ -2,7 +2,7 @@
   "name": "codeslop",
   "displayName": "Code Slop",
   "description": "Code Slop in the editor: ▶ marks lines to fix, ✓ marks what is done right, and safe fixes are one click away.",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "publisher": "codeslop",
   "license": "MIT",
   "private": true,
