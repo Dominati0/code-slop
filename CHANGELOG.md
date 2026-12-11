@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format follows
   constructors). CS012 in C/C++ also reports `if (c) return 1; else return 0;`.
 
 ### Added
+- **VS Code extension** (`apps/vscode`): ▶ and ✓ in the gutter as in `--show-code`, findings as diagnostics,
+  `--fix` repairs as quick fixes (and "apply every safe fix"), score in the status bar, optional learning-mode
+  hovers. It runs the `codeslop` CLI; `npm run package` builds the `.vsix`.
 - **`--fix --prove`**: runs the original and the fixed code on the same input and reports the measured speedup and
   whether the output stayed the same (Python functions in the sandbox with generated inputs; C/C++ programs
   built with `-O0` on `--prove-input`). See `docs/fixes.md`.

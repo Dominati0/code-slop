@@ -148,6 +148,16 @@ codeslop analyze tugas.c --fix           # perbaiki otomatis yang aman (tampilka
 codeslop analyze tugas.c --fix --yes     # langsung tulis perbaikannya tanpa bertanya
 ```
 
+### Di VS Code
+
+Ada ekstensi VS Code di folder `apps/vscode`: tanda ▶ dan ✓ muncul langsung di samping nomor baris, temuan diberi garis bergelombang, dan perbaikan otomatis bisa dipakai lewat ikon lampu (Cmd+. di macOS). Cara pasang:
+
+```bash
+code --install-extension codeslop-0.1.0.vsix
+```
+
+Kalau `codeslop` dipasang lewat `uv` dari folder repo, buka Settings VS Code, cari "codeslop", isi `codeslop.command` dengan `uv` dan `codeslop.commandArgs` dengan `["run", "--project", "/Users/NAMAMU/code-slop", "codeslop"]`. Untuk penjelasan konsep berbahasa Indonesia di setiap temuan, isi `codeslop.learn` dengan `id`.
+
 ### Mode belajar
 
 ```bash

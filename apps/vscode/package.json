@@ -1,0 +1,94 @@
+{
+  "name": "codeslop",
+  "displayName": "Code Slop",
+  "description": "Code Slop in the editor: ▶ marks lines to fix, ✓ marks what is done right, and safe fixes are one click away.",
+  "version": "0.1.0",
+  "publisher": "codeslop",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters"
+  ],
+  "activationEvents": [
+    "onLanguage:python",
+    "onLanguage:c",
+    "onLanguage:cpp",
+    "onLanguage:javascript",
+    "onLanguage:typescript"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "codeslop.analyze",
+        "title": "Code Slop: Analyze this file"
+      },
+      {
+        "command": "codeslop.fixAll",
+        "title": "Code Slop: Apply every safe fix"
+      },
+      {
+        "command": "codeslop.clear",
+        "title": "Code Slop: Clear marks"
+      }
+    ],
+    "configuration": {
+      "title": "Code Slop",
+      "properties": {
+        "codeslop.command": {
+          "type": "string",
+          "default": "codeslop",
+          "description": "The codeslop executable (for example `codeslop`, or `uv` with codeslop.extraArgs `run codeslop`)."
+        },
+        "codeslop.commandArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Arguments put before `analyze`, e.g. [\"run\", \"--project\", \"/path/to/code-slop\", \"codeslop\"] when codeslop.command is `uv`."
+        },
+        "codeslop.runOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Analyse a file when it is opened or saved."
+        },
+        "codeslop.showGood": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show ✓ in the gutter for good practices and functions with no findings."
+        },
+        "codeslop.learn": {
+          "type": "string",
+          "enum": [
+            "off",
+            "en",
+            "id"
+          ],
+          "default": "off",
+          "description": "Learning mode: add each rule's concept to its hover (en: English, id: Bahasa Indonesia)."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p .",
+    "test": "tsc -p . && node --test out/test/model.test.js",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "~1.85.0",
+    "typescript": "^5.4.0",
+    "@vscode/vsce": "^3.2.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Dominati0/code-slop",
+    "directory": "apps/vscode"
+  }
+}
