@@ -64,3 +64,8 @@ def collapsible_if(ctx: TreeRuleContext, spec: RuleSpec):
 @implements("CS021", *JS)
 def banner_comments(ctx: TreeRuleContext, spec: RuleSpec):
     return shared.banner_comments(ctx, spec, SYNTAX)
+
+
+@implements("CS031", *JS)
+def placeholder_code(ctx: TreeRuleContext, spec: RuleSpec):
+    return shared.placeholder_code(ctx, spec)

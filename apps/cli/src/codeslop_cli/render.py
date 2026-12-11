@@ -51,6 +51,7 @@ def render_report(console: Console, report: AnalysisReport, *, explain: bool = F
     _render_findings(console, report, explain=explain, table=source is None)
     if source is None:
         _render_strengths(console, report)
+    _render_ai_style(console, report)
 
 
 def _render_score(console: Console, report: AnalysisReport) -> None:
@@ -182,6 +183,25 @@ def _render_strengths(console: Console, report: AnalysisReport) -> None:
         table.add_row(str(s.location.line), Text(s.check_id, style="green"), Text(s.message))
     console.print(table)
     console.print(Text("Run with --show-code or --explain to see them in your code.", style="dim italic"))
+
+
+def _render_ai_style(console: Console, report: AnalysisReport) -> None:
+    """Stylistic signals often seen in generated code. Heuristic, never scored, never a claim of authorship."""
+    style = report.ai_style
+    if style is None or style.assessment == "insufficient_evidence":
+        return
+    console.print()
+    label = style.assessment.replace("_", " ")
+    console.print(Text(f"AI-style signals: {label} (heuristic, not part of the score)", style="bold magenta"))
+    table = Table(show_edge=False, pad_edge=False, show_header=True)
+    table.add_column("signal")
+    table.add_column("lines", overflow="fold")
+    table.add_column("what was seen", overflow="fold")
+    for s in style.signals:
+        shown = ", ".join(str(n) for n in s.lines[:8]) + (" …" if len(s.lines) > 8 else "")
+        table.add_row(Text(s.signal_id, style="magenta"), shown, Text(s.message))
+    console.print(table)
+    console.print(Text(style.disclaimer, style="dim italic"))
 
 
 def _explain_finding(f: Finding, spec: RuleSpec | None, points: float, language: str = "python") -> Panel:

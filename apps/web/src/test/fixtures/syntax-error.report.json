@@ -12,5 +12,7 @@
  },
  "findings": [],
  "metrics": null,
- "score": null
+ "score": null,
+ "strengths": [],
+ "ai_style": null
 }

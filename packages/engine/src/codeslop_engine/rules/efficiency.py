@@ -94,13 +94,41 @@ def loop_invariant_computation(ctx: RuleContext, spec: RuleSpec):
         )
 
 
+#: List methods that scan the whole list, with the suggested replacement (CS008).
+_SCANS = {
+    "count": "Count everything in one pass before the loop: `counts = collections.Counter({name})`, then "
+             "`counts[x]` is O(1).",
+    "index": "Build a position map once before the loop (first index of each value): "
+             "`pos = {{v: i for i, v in reversed(list(enumerate({name})))}}`, then `pos[x]` is O(1).",
+}
+
+
 @rule("CS008", "list-membership-in-loop", Dimension.EFFICIENCY,
-      "A membership test against a list runs inside a loop, making the loop quadratic.",
+      "A membership test (`x in xs`) or a scan (`xs.count(x)`, `xs.index(x)`) against a list runs inside a loop, "
+      "making the loop quadratic.",
       rationale=("Each `in` on a list scans it from the start, so a loop doing lookups becomes quadratic; sets "
                  "answer in O(1) on average."))
 def list_membership_in_loop(ctx: RuleContext, spec: RuleSpec):
     kinds_cache: dict[int, dict[str, str]] = {}
     for node in ast.walk(ctx.tree):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in _SCANS
+                and isinstance(node.func.value, ast.Name) and len(node.args) == 1 and not node.keywords):
+            name = node.func.value.id
+            scope = _scope_of(ctx, node)
+            kinds = kinds_cache.setdefault(id(scope), _container_kinds(scope))
+            loop = _innermost_loop(ctx, node, include_comprehensions=True)
+            if kinds.get(name) != "list" or loop is None or _rebound_in(loop, name) or _mutated_in(loop, name):
+                continue  # a list that changes in the loop cannot be counted or indexed once beforehand
+            yield ctx.finding(
+                spec, node,
+                severity=Severity.MEDIUM,
+                message=f"`{ast.unparse(node)}` scans the list `{name}` on every iteration (O(n) per call).",
+                suggestion=_SCANS[node.func.attr].format(name=name),
+                confidence=0.8,
+                evidence=f"`{name}` is assigned a list in this scope; the call is inside the loop on line "
+                         f"{loop.lineno}",
+            )
+            continue
         if not isinstance(node, ast.Compare):
             continue
         for op, right in zip(node.ops, node.comparators, strict=True):
@@ -124,6 +152,29 @@ def list_membership_in_loop(ctx: RuleContext, spec: RuleSpec):
                 evidence=f"`{right.id}` is assigned a list in this scope; "
                          f"lookup is inside the loop on line {loop.lineno}",
             )
+
+
+_MUTATORS = {"append", "extend", "insert", "remove", "pop", "sort", "reverse", "clear"}
+
+
+def _mutated_in(loop: ast.AST, name: str) -> bool:
+    """True when the list ``name`` is changed in place inside ``loop`` (method call, item or slice assignment)."""
+    for n in ast.walk(loop):
+        if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in _MUTATORS
+                and isinstance(n.func.value, ast.Name) and n.func.value.id == name):
+            return True
+        if isinstance(n, ast.Assign | ast.Delete):
+            targets = n.targets
+        elif isinstance(n, ast.AugAssign):
+            targets = [n.target]
+        else:
+            continue
+        for t in targets:
+            if isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name) and t.value.id == name:
+                return True
+            if isinstance(n, ast.AugAssign) and isinstance(t, ast.Name) and t.id == name:
+                return True
+    return False
 
 
 def _rebound_in(loop: ast.AST, name: str) -> bool:
