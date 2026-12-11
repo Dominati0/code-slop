@@ -1,6 +1,6 @@
 [project]
 name = "codeslop"
-version = "0.2.0"
+version = "0.3.0"
 description = "Code Slop command-line interface: analyse source files in the terminal or in CI."
 readme = "README.md"
 license = "MIT"
@@ -15,7 +15,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Quality Assurance",
 ]
-dependencies = ["codeslop-engine[javascript,cpp]>=0.2.0,<0.3", "codeslop-bench>=0.2.0,<0.3", "typer>=0.12", "rich>=13"]
+dependencies = ["codeslop-engine[javascript,cpp]>=0.3.0,<0.4", "codeslop-bench>=0.3.0,<0.4", "typer>=0.12", "rich>=13"]
 
 [project.scripts]
 codeslop = "codeslop_cli.main:app"

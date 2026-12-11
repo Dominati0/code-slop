@@ -6,21 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Added
-- **In-browser web app on GitHub Pages.** A static build (`npm run build:pages`) runs the unchanged engine in
-  the browser: Python via Pyodide, JavaScript/TypeScript/C/C++ via web-tree-sitter through a small py-tree-sitter
-  stand-in (`apps/web/engine/codeslop_browser.py`). No server, AI or benchmarks; code stays in the page. A Pages
-  workflow deploys it from `main`, and CI runs the engine test suite through the bridge.
+## [0.3.0] - 2026-12-11
 
-### Changed
-- **The overall score is now the lower of the dimension average and an issue bound**, 100 minus the findings'
-  points (severity × confidence) per 100 lines of code. Under the weighted average alone a file full of findings
-  could still score well, because each dimension can only cost its weight's share: an AI-written "maximum slop"
-  C file scored 97.4. Reports carry `score.dimension_average` and `score.issue_density`; the CLI and web report
-  show which one set the score. Clean files still score 100; on 157 real-world C/C++ files the median is 93.9.
-  See `docs/scoring.md`.
-- CS001 in C also reports unused locals of struct, union, enum and typedef'd types (C types have no
-  constructors). CS012 in C/C++ also reports `if (c) return 1; else return 0;`.
+Code Slop moves into the editor and the browser, learns to fix and teach, and scores honestly.
 
 ### Added
 - **VS Code extension** (`apps/vscode`): ▶ and ✓ in the gutter as in `--show-code`, findings as diagnostics,
@@ -77,6 +65,20 @@ All notable changes to this project are documented here. The format follows
   severity, rule ID, message and suggested fix, and functions with no findings ticked. Long files hide clean
   stretches unless `--full-code` is given. `--explain` includes the same listing before its per-finding panels.
 - `Dockerfile` and Render Blueprint (`render.yaml`) to deploy the web app and API as one free web service, with AI and benchmarks off and rate limiting on. CI builds the image and checks it serves the app.
+- **In-browser web app on GitHub Pages.** A static build (`npm run build:pages`) runs the unchanged engine in
+  the browser: Python via Pyodide, JavaScript/TypeScript/C/C++ via web-tree-sitter through a small py-tree-sitter
+  stand-in (`apps/web/engine/codeslop_browser.py`). No server, AI or benchmarks; code stays in the page. A Pages
+  workflow deploys it from `main`, and CI runs the engine test suite through the bridge.
+
+### Changed
+- **The overall score is now the lower of the dimension average and an issue bound**, 100 minus the findings'
+  points (severity × confidence) per 100 lines of code. Under the weighted average alone a file full of findings
+  could still score well, because each dimension can only cost its weight's share: an AI-written "maximum slop"
+  C file scored 97.4. Reports carry `score.dimension_average` and `score.issue_density`; the CLI and web report
+  show which one set the score. Clean files still score 100; on 157 real-world C/C++ files the median is 93.9.
+  See `docs/scoring.md`.
+- CS001 in C also reports unused locals of struct, union, enum and typedef'd types (C types have no
+  constructors). CS012 in C/C++ also reports `if (c) return 1; else return 0;`.
 
 ## [0.2.0] - 2026-12-10
 
@@ -161,6 +163,7 @@ First release. Python is the only supported language.
 - CS003 no longer reports an expression as duplicated when a name in it is changed in place between the two occurrences, for example by `hits.popleft()`.
 - CS008 no longer flags membership tests on a list that is rebuilt on every loop iteration, since such a list does not grow with the loop.
 
-[Unreleased]: https://github.com/Dominati0/code-slop/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Dominati0/code-slop/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Dominati0/code-slop/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Dominati0/code-slop/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Dominati0/code-slop/releases/tag/v0.1.0
