@@ -19,6 +19,8 @@ export const LANGUAGES: LanguageInfo[] = [
     extension: ".cpp",
     extensions: [".cpp", ".cc", ".cxx", ".c++", ".hpp", ".hh", ".hxx", ".h++", ".ipp"],
   },
+  { id: "java", label: "Java", extension: ".java", extensions: [".java"] },
+  { id: "go", label: "Go", extension: ".go", extensions: [".go"] },
 ];
 
 export const UPLOAD_EXTENSIONS = LANGUAGES.flatMap((l) => l.extensions);

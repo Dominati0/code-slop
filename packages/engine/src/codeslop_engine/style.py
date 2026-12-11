@@ -128,7 +128,7 @@ def _tree_comments(root: Node, lines: list[str]) -> list[_Comment]:
 
     out: list[_Comment] = []
     for node in walk(root):
-        if node.type != "comment":
+        if node.type not in {"comment", "line_comment", "block_comment"}:  # Java splits the two kinds
             continue
         line = node.start_point[0] + 1
         before = lines[line - 1][: node.start_point[1]] if line <= len(lines) else ""
@@ -314,9 +314,11 @@ def _jsdoc_echoes(text: str) -> bool:
 
 _JS_CLASS = {"class_declaration", "class", "abstract_class_declaration"}
 _C_CLASS = {"class_specifier", "struct_specifier"}
-_LOOPS = {"for_statement", "for_in_statement", "while_statement", "do_statement", "for_range_loop"}
+_LOOPS = {"for_statement", "for_in_statement", "while_statement", "do_statement", "for_range_loop",
+          "enhanced_for_statement"}
 _FUNCS = {"function_declaration", "function_expression", "arrow_function", "method_definition", "function",
-          "generator_function_declaration", "function_definition", "lambda_expression"}
+          "generator_function_declaration", "function_definition", "lambda_expression", "method_declaration",
+          "func_literal"}
 
 
 def _tree_signals(root: Node, source: str, lines: list[str], language: str) -> list[StyleSignal]:
@@ -325,12 +327,14 @@ def _tree_signals(root: Node, source: str, lines: list[str], language: str) -> l
     comments = _tree_comments(root, lines)
     signals = [_restating(comments, lines), _steps(comments)]
     strings = [(line_of(n), text(n)) for n in walk(root)
-               if n.type in {"string", "template_string", "string_literal", "raw_string_literal"}]
+               if n.type in {"string", "template_string", "string_literal", "raw_string_literal",
+                             "interpreted_string_literal", "text_block"}]
     signals += [_emoji(strings), _mock(strings)]
 
     classes, functions = [], []
     for n in walk(root):
-        if n.type in _JS_CLASS | _C_CLASS:
+        if n.type in _JS_CLASS | _C_CLASS and language != "java":
+            # Java is left out: `PaymentService` with one method is how dependency injection spells a component.
             name = n.child_by_field_name("name")
             body = n.child_by_field_name("body")
             if name is None and n.parent is not None and n.parent.type == "type_definition":

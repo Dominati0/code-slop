@@ -15,6 +15,8 @@ import pytest
 import tree_sitter
 import tree_sitter_c
 import tree_sitter_cpp
+import tree_sitter_go
+import tree_sitter_java
 import tree_sitter_javascript
 import tree_sitter_typescript
 
@@ -27,6 +29,8 @@ _CAPSULES = {
     "tsx": tree_sitter_typescript.language_tsx,
     "c": tree_sitter_c.language,
     "cpp": tree_sitter_cpp.language,
+    "java": tree_sitter_java.language,
+    "go": tree_sitter_go.language,
 }
 _PARSERS: dict[str, tree_sitter.Parser] = {}
 

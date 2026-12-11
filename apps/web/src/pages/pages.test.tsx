@@ -167,7 +167,7 @@ describe("analyzer", () => {
     );
     expect(screen.getByText("hello.py")).toBeTruthy();
     fireEvent.change(input, { target: { files: [new File(["x"], "notes.txt")] } });
-    expect((await screen.findByRole("alert")).textContent).toMatch(/only Python, JavaScript, TypeScript, C, C\+\+ files/);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/only Python, JavaScript, TypeScript, C, C\+\+, Java, Go files/);
   });
 });
 
@@ -200,8 +200,8 @@ describe("docs page", () => {
     stubApi();
     renderAt("/docs");
     expect(await screen.findByText("CS017")).toBeTruthy();
-    expect(screen.getByTestId("languages-CS004").textContent).toBe("py js ts c c++");
-    expect(screen.getByTestId("languages-CS009").textContent).toBe("py js ts c++");
+    expect(screen.getByTestId("languages-CS004").textContent).toBe("py js ts c c++ java go");
+    expect(screen.getByTestId("languages-CS009").textContent).toBe("py js ts c++ java go");
     expect(screen.getByTestId("languages-CS014").textContent).toBe("py");
     expect(screen.getByText("Dimension weights")).toBeTruthy();
     expect(screen.getAllByText(METHODOLOGY.limitations[0]).length).toBeGreaterThan(0);

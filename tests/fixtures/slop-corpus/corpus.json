@@ -768,6 +768,150 @@
     "single-use-class",
     "generic-name"
    ]
+  },
+  {
+   "id": "java/string-reference-comparison",
+   "language": "java",
+   "category": "reliability",
+   "title": "Strings compared with ==",
+   "path": "java/string-reference-comparison",
+   "slop": "slop.java",
+   "clean": "clean.java",
+   "why": "`answer == \"yes\"` compares object references. It passes a quick test with literals, which the compiler interns, and fails for the same text read from the user, so the menu never starts.",
+   "fix": "Compare contents with `\"yes\".equals(answer)` (literal first, so a null answer is simply false).",
+   "rules": [
+    "CS060"
+   ],
+   "detection": "rule",
+   "signals": []
+  },
+  {
+   "id": "java/print-stack-trace",
+   "language": "java",
+   "category": "reliability",
+   "title": "Exception printed and swallowed",
+   "path": "java/print-stack-trace",
+   "slop": "slop.java",
+   "clean": "clean.java",
+   "why": "The IDE-generated `e.printStackTrace()` prints the error and carries on: `load` returns null as if the file were empty, and the caller crashes later, far from the cause.",
+   "fix": "Decide what the failure means: return the result directly and rethrow the exception wrapped with context.",
+   "rules": [
+    "CS061"
+   ],
+   "detection": "rule",
+   "signals": []
+  },
+  {
+   "id": "java/string-concat-in-loop",
+   "language": "java",
+   "category": "efficiency",
+   "title": "String built with += in a loop",
+   "path": "java/string-concat-in-loop",
+   "slop": "slop.java",
+   "clean": "clean.java",
+   "why": "Each `+=` copies the whole line built so far into a new String, so joining n cells is O(n²) time and garbage.",
+   "fix": "Append to a `StringBuilder` and call `toString()` once.",
+   "rules": [
+    "CS010"
+   ],
+   "detection": "rule",
+   "signals": []
+  },
+  {
+   "id": "java/list-contains-in-loop",
+   "language": "java",
+   "category": "efficiency",
+   "title": "List.contains inside a loop",
+   "path": "java/list-contains-in-loop",
+   "slop": "slop.java",
+   "clean": "clean.java",
+   "why": "`banned.contains(user)` scans the whole list for every user: O(users × banned).",
+   "fix": "Build a `HashSet` from the list once, before the loop; each lookup is then O(1) on average.",
+   "rules": [
+    "CS008"
+   ],
+   "detection": "rule",
+   "signals": []
+  },
+  {
+   "id": "java/placeholder-implementation",
+   "language": "java",
+   "category": "slop",
+   "title": "Placeholder implementation shipped as real code",
+   "path": "java/placeholder-implementation",
+   "slop": "slop.java",
+   "clean": "clean.java",
+   "why": "The comments admit the method is a stand-in, yet it prints and reports a successful payment. Callers cannot tell that no money moved.",
+   "fix": "Inject the real gateway and use it, or throw `UnsupportedOperationException` until it exists.",
+   "rules": [
+    "CS031"
+   ],
+   "detection": "rule",
+   "signals": []
+  },
+  {
+   "id": "go/defer-in-loop",
+   "language": "go",
+   "category": "reliability",
+   "title": "defer inside a loop",
+   "path": "go/defer-in-loop",
+   "slop": "slop.go",
+   "clean": "clean.go",
+   "why": "`defer f.Close()` runs when `CountLines` returns, not after each file, so every file stays open until the loop ends; with enough paths the process runs out of file descriptors.",
+   "fix": "Move the per-file work into its own function, where `defer` closes each file in time (and the scanner's error is returned).",
+   "rules": [
+    "CS062"
+   ],
+   "detection": "rule",
+   "signals": []
+  },
+  {
+   "id": "go/errors-new-sprintf",
+   "language": "go",
+   "category": "slop",
+   "title": "errors.New(fmt.Sprintf(...))",
+   "path": "go/errors-new-sprintf",
+   "slop": "slop.go",
+   "clean": "clean.go",
+   "why": "Two calls for what `fmt.Errorf` does in one, and the `%v` flattens the cause into text, so callers can no longer test it with `errors.Is(err, fs.ErrNotExist)`.",
+   "fix": "Use `fmt.Errorf` with `%w` to wrap the cause.",
+   "rules": [
+    "CS063"
+   ],
+   "detection": "rule",
+   "signals": []
+  },
+  {
+   "id": "go/string-concat-in-loop",
+   "language": "go",
+   "category": "efficiency",
+   "title": "String built with += in a loop",
+   "path": "go/string-concat-in-loop",
+   "slop": "slop.go",
+   "clean": "clean.go",
+   "why": "Go strings are immutable: each `+=` allocates a new string and copies everything built so far, O(n²) for n cells.",
+   "fix": "Write to a `strings.Builder` and call `String()` once.",
+   "rules": [
+    "CS010"
+   ],
+   "detection": "rule",
+   "signals": []
+  },
+  {
+   "id": "go/slices-contains-in-loop",
+   "language": "go",
+   "category": "efficiency",
+   "title": "slices.Contains inside a loop",
+   "path": "go/slices-contains-in-loop",
+   "slop": "slop.go",
+   "clean": "clean.go",
+   "why": "`slices.Contains(banned, u)` scans the whole slice for every user: O(users × banned).",
+   "fix": "Build a `map[string]struct{}` once and test membership in O(1) on average.",
+   "rules": [
+    "CS008"
+   ],
+   "detection": "rule",
+   "signals": []
   }
  ]
 }

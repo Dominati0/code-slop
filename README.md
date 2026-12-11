@@ -9,8 +9,8 @@ Code Slop combines deterministic static analysis, AI reasoning grounded in
 those findings, and measured benchmarks. Static analysis always works on its
 own, without an AI API key.
 
-**Status: v0.2.0.** Static analysis covers Python, JavaScript, TypeScript, C
-and C++. The analysis engine, CLI, API, web app, optional AI features
+**Status: v0.2.0.** Static analysis covers Python, JavaScript, TypeScript, C,
+C++, Java and Go. The analysis engine, CLI, API, web app, optional AI features
 (Python) and sandboxed benchmarking (Python) all work and are tested. See the [release notes](docs/releases/v0.2.0.md) and
 [CHANGELOG.md](CHANGELOG.md).
 
@@ -86,9 +86,27 @@ than guessed at.
 uv run codeslop analyze examples/sloppy.c examples/sloppy.cpp
 ```
 
+## Java and Go
+
+`.java` and `.go` files are parsed with Tree-sitter. 19 rules are implemented
+for Java and 16 for Go (see [docs/rules.md](docs/rules.md#java)), including
+their own: comparing strings with `==` (CS060) and `catch` blocks that only
+print the stack trace (CS061) in Java, `defer` inside a loop (CS062) and
+`errors.New(fmt.Sprintf(…))` (CS063) in Go. Rules the compiler already enforces
+are left out (unreachable code in Java, unused variables and imports in Go).
+Big-O estimates use the documented costs of the JDK collections
+(`ArrayList.contains` O(n), `HashMap.get` O(1), `TreeMap` O(log n)) and of Go's
+built-ins and standard library (`append` amortised O(1), `sort.Ints`
+O(n log n)), and say `unknown` for calls into other files, `while` loops,
+`range` over a channel and recursion.
+
+```bash
+uv run codeslop analyze examples/Sloppy.java examples/sloppy.go
+```
+
 The engine's core stays dependency-free: Tree-sitter parsing comes from the
-optional extras `codeslop-engine[javascript]` and `codeslop-engine[cpp]`, which
-the CLI and API install.
+optional extras `codeslop-engine[javascript]`, `[cpp]`, `[java]` and `[go]`,
+which the CLI and API install.
 
 ## Quick start
 
@@ -161,7 +179,7 @@ runs submitted code. See [docs/benchmarking.md](docs/benchmarking.md).
 
 The [Pages workflow](.github/workflows/pages.yml) publishes a static build of the web app on every push to
 `main`. The engine itself runs in the visitor's browser: Python through [Pyodide](https://pyodide.org)
-(CPython compiled to WebAssembly) and JavaScript, TypeScript, C and C++ through web-tree-sitter with the same
+(CPython compiled to WebAssembly) and JavaScript, TypeScript, C, C++, Java and Go through web-tree-sitter with the same
 grammar versions as the Python package. Code never leaves the page, and the results match the CLI and the API.
 The static build has no AI and no benchmarks, and the first analysis downloads the engine (about 13 MB, then
 cached). Build it locally with `cd apps/web && npm run build:pages`. One-time setup in a fork:

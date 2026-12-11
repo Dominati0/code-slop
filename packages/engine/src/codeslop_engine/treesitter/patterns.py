@@ -20,6 +20,8 @@ if TYPE_CHECKING:
     from .context import TreeRuleContext
 
 _COMPARISONS = frozenset({"==", "!=", "===", "!==", "<", ">", "<=", ">="})
+#: Comment node types: "comment" (JavaScript, C, Go), "line_comment" / "block_comment" (Java).
+COMMENT_TYPES = frozenset({"comment", "line_comment", "block_comment"})
 
 
 @dataclass(frozen=True)
@@ -44,13 +46,17 @@ class PatternSyntax:
 
 
 def statements(block: Node) -> list[Node]:
-    return [c for c in block.named_children if c.type != "comment"]
+    """A block's statements without comments; Go wraps them in a `statement_list`, which is flattened."""
+    out = [c for c in block.named_children if c.type not in COMMENT_TYPES]
+    if len(out) == 1 and out[0].type == "statement_list":
+        return statements(out[0])
+    return out
 
 
 def _unwrap(node: Node | None) -> Node | None:
     while node is not None and node.type in {"parenthesized_expression", "condition_clause", "expression_statement"}:
         inner = node.child_by_field_name("value") if node.type == "condition_clause" else None
-        inner = inner or next((c for c in node.named_children if c.type != "comment"), None)
+        inner = inner or next((c for c in node.named_children if c.type not in COMMENT_TYPES), None)
         if inner is None:
             return node
         node = inner
@@ -61,7 +67,7 @@ def _int_literal(node: Node | None, syn: PatternSyntax) -> int | None:
     if node is None:
         return None
     if node.type == "unary_expression" and operator(node) == "-":
-        inner = _int_literal(node.child_by_field_name("argument"), syn)
+        inner = _int_literal(node.child_by_field_name("argument") or node.child_by_field_name("operand"), syn)
         return -inner if inner is not None else None
     raw = text(node).lower()
     if not raw.startswith("0x") and any(c in raw for c in ".e"):
@@ -76,10 +82,11 @@ def _unit_step(update: Node | None, index: str, syn: PatternSyntax) -> int | Non
     if update is None:
         return None
     update = _unwrap(update)
-    if update.type == "update_expression" and text(update.child_by_field_name("argument")) == index:
+    if update.type in syn.loop.update_types and (target := loops.update_target(update)) is not None \
+            and text(target) == index:
         return 1 if "++" in text(update) else -1
     if update.type in syn.loop.compound_assignment_types and text(update.child_by_field_name("left")) == index \
-            and _int_literal(update.child_by_field_name("right"), syn) == 1:
+            and _int_literal(loops.single(update.child_by_field_name("right")), syn) == 1:
         return {"+=": 1, "-=": -1}.get(operator(update) or "")
     return None
 
@@ -88,9 +95,10 @@ def _writes(scope: Node, name: str, syn: PatternSyntax) -> list[Node]:
     out = []
     for node in walk(scope):
         if node.type in syn.loop.compound_assignment_types or node.type == "assignment_expression":
-            if text(node.child_by_field_name("left")) == name:
+            if name in loops.assignment_targets(node.child_by_field_name("left")):
                 out.append(node)
-        elif node.type == "update_expression" and text(node.child_by_field_name("argument")) == name:
+        elif node.type in syn.loop.update_types and (target := loops.update_target(node)) is not None \
+                and text(target) == name:
             out.append(node)
     return out
 
@@ -107,16 +115,19 @@ def _enclosing_function(node: Node, syn: PatternSyntax) -> Node | None:
 
 
 def for_count(loop: Node, syn: PatternSyntax) -> int | None:
-    init = loop.child_by_field_name("initializer")
-    cond = _unwrap(next((c for c in loop.children_by_field_name("condition")
-                         if c.is_named and c.type not in {"empty_statement", "comment"}), None))
+    parts = loops.header_of(loop, syn.loop)
+    if parts is None:
+        return None
+    init = parts.child_by_field_name(syn.loop.init_field)
+    cond = _unwrap(next((c for c in parts.children_by_field_name("condition")
+                         if c.is_named and c.type not in {"empty_statement", *COMMENT_TYPES}), None))
     if init is None or cond is None or cond.type != "binary_expression":
         return None
     index, start_node = loops.loop_start(init, syn.loop)
     start, bound = _int_literal(start_node, syn), _int_literal(cond.child_by_field_name("right"), syn)
     if index is None or start is None or bound is None or text(cond.child_by_field_name("left")) != index:
         return None
-    step = _unit_step(loop.child_by_field_name(syn.loop.update_field), index, syn)
+    step = _unit_step(parts.child_by_field_name(syn.loop.update_field), index, syn)
     body = loop.child_by_field_name("body")
     if step is None or body is None or loops.assigns(body, index, syn.loop) or syn.address_taken(body, index):
         return None
@@ -246,7 +257,7 @@ def collapsible_ifs(ctx: TreeRuleContext, spec: RuleSpec, syn: PatternSyntax) ->
 def comment_blocks(root: Node) -> list[patterns.CommentBlock]:
     blocks: list[patterns.CommentBlock] = []
     for node in walk(root):
-        if node.type != "comment":
+        if node.type not in COMMENT_TYPES:
             continue
         start, end = line_of(node), node.end_point[0] + 1
         if blocks and blocks[-1].end_line == start - 1:
@@ -276,7 +287,7 @@ def placeholder_code(ctx: TreeRuleContext, spec: RuleSpec) -> Iterator[Finding]:
         return
     reported: set[int] = set()
     for node in walk(ctx.root):
-        if node.type != "comment":
+        if node.type not in COMMENT_TYPES:
             continue
         owner = None
         for info in ctx.functions:

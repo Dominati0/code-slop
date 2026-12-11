@@ -41,5 +41,5 @@ def test_js_syntax_error_is_a_normal_response(client):
 
 def test_methodology_lists_languages_per_rule(client):
     rules = {r["rule_id"]: r for r in client.get("/api/v1/methodology").json()["rules"]}
-    assert rules["CS004"]["languages"] == ["python", "javascript", "typescript", "c", "cpp"]
+    assert rules["CS004"]["languages"] == ["python", "javascript", "typescript", "c", "cpp", "java", "go"]
     assert rules["CS014"]["languages"] == ["python"]  # defaults are evaluated per call in JS

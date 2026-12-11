@@ -342,7 +342,8 @@ CODE_CONTEXT = 2  # clean lines kept around each flagged line in a collapsed lis
 MIN_COLLAPSE = 3  # never hide fewer lines than this
 TAB_SIZE = 4
 _SEVERITY_ORDER = ["info", "low", "medium", "high"]
-_LEXERS = {"python": "python", "javascript": "javascript", "typescript": "typescript", "c": "c", "cpp": "cpp"}
+_LEXERS = {"python": "python", "javascript": "javascript", "typescript": "typescript", "c": "c", "cpp": "cpp",
+           "java": "java", "go": "go"}
 
 
 def _worst(severities: list[str]) -> str:

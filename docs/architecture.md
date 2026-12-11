@@ -3,8 +3,9 @@
 ```
 code-slop/
 ├── packages/engine/        codeslop_engine: parsing, rules, metrics, scoring, compare (no core dependencies;
-│                            treesitter/ holds what the Tree-sitter languages share; js/ and cfamily/ hold the
-│                            JavaScript/TypeScript and C/C++ support, each behind an optional Tree-sitter extra)
+│                            treesitter/ holds what the Tree-sitter languages share; js/, cfamily/, java/ and
+│                            golang/ hold the JavaScript/TypeScript, C/C++, Java and Go support, each behind an
+│                            optional Tree-sitter extra)
 ├── packages/ai/            codeslop_ai: optional AI providers, prompts, output validation
 ├── services/api/           codeslop_api: FastAPI service that calls the engine
 ├── apps/cli/               codeslop CLI (Typer + Rich) that imports the engine directly
@@ -96,6 +97,16 @@ unreadable spots cover at most a quarter of it, the spots are listed as a
 limitation, rules skip them and any function containing one gets an `unknown`
 estimate. Clang-based analysis could later be added for projects that provide a
 compilation database.
+
+**ADR-11: Java and Go via Tree-sitter, with a shared estimator.** Java and Go follow ADR-9 and ADR-10: the
+grammars are the `codeslop-engine[java]` and `codeslop-engine[go]` extras (the CLI and API depend on them), a rule
+keeps its id and rationale, and a rule the compiler already enforces (unreachable code in Java, unused variables
+and imports in Go) is not ported. Neither language has a preprocessor, so as for JavaScript any ERROR node makes
+the file a syntax error. Their Big-O estimates share one estimator (`treesitter/estimate.py`): each language
+supplies where its loops keep their parts, the collection kinds its declarations reveal (`List<T>`, `[]T`,
+`map[K]V`) and the costs of the library calls it knows; anything else is `unknown`. The counted-loop and pattern
+code in `treesitter/` grew a few fields (`init_field`, `clause_type`, `update_types`) so Java's `init` and Go's
+`for_clause` / `i++` statements reuse it unchanged.
 
 **ADR-5: uv workspace for Python, npm for the web app.** The engine, API and
 CLI are workspace members with a single lockfile.
