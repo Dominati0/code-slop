@@ -1,6 +1,7 @@
 # Code Slop for VS Code
 
-Shows Code Slop's report inside the editor, the way `codeslop analyze --show-code` prints it:
+Code Slop finds the lines in your code that need fixing and shows you what you did right. This extension puts
+its report inside the editor, the way `codeslop analyze --show-code` prints it in the terminal:
 
 - **▶** in the gutter on every line where a finding starts (red high, amber medium, blue low), with the message and
   the fix as a squiggle and in the Problems panel;
@@ -10,17 +11,36 @@ Shows Code Slop's report inside the editor, the way `codeslop analyze --show-cod
 - the score, the number of findings and of fixable ones in the status bar;
 - optional learning mode: each finding's hover explains the idea behind the rule, in English or Bahasa Indonesia.
 
-The extension runs the `codeslop` command-line tool, so install that first (see the repository README). Files
-are analysed when opened and saved; nothing leaves your machine.
+It works on Python, C, C++, JavaScript and TypeScript files. Files are analysed when opened and saved, on your
+own computer: nothing leaves your machine.
 
-## Install
+## Install the codeslop tool
+
+The extension runs the `codeslop` command-line tool, version 0.3.0 or newer, so install that first. You need
+[Python](https://www.python.org/downloads/) 3.11 or newer. Then, in a terminal:
 
 ```bash
-cd apps/vscode
-npm install
-npm run package          # builds codeslop-0.1.0.vsix
-code --install-extension codeslop-0.1.0.vsix
+pip install --find-links https://github.com/Dominati0/code-slop/releases/expanded_assets/v0.3.0 codeslop
+codeslop --version
 ```
+
+On Windows, use `py -m pip` in place of `pip`. To get a newer version later, replace `v0.3.0` with the newest
+tag on the [releases page](https://github.com/Dominati0/code-slop/releases) and add `--upgrade`.
+
+If VS Code says it cannot find `codeslop`, the terminal where you installed it may know a folder VS Code does
+not. Run `where codeslop` (Windows) or `which codeslop` (macOS, Linux) and put the full path it prints in the
+`codeslop.command` setting.
+
+## Install the extension
+
+Search for **Code Slop** in the Extensions view (Ctrl+Shift+X / Cmd+Shift+X), or run:
+
+```bash
+code --install-extension dominati0.codeslop
+```
+
+It is also on [Open VSX](https://open-vsx.org/extension/dominati0/codeslop) for VSCodium and other editors that
+use it.
 
 ## Settings
 
@@ -34,7 +54,15 @@ code --install-extension codeslop-0.1.0.vsix
 
 Quick fixes apply to the saved file: save first if you have edited since the last analysis.
 
+The rules are described in [docs/rules.md](https://github.com/Dominati0/code-slop/blob/main/docs/rules.md).
+Problems and ideas go to the [issue tracker](https://github.com/Dominati0/code-slop/issues).
+
 ## Development
 
 `npm test` compiles and runs the unit tests of the report-to-marks translation (`src/model.ts`). Press F5 in VS
-Code with this folder open to try the extension in a development window.
+Code with this folder open to try the extension in a development window. `npm run package` builds
+`codeslop-<version>.vsix`, which `code --install-extension codeslop-<version>.vsix` installs. Each
+[release](https://github.com/Dominati0/code-slop/releases) also has the `.vsix` attached.
+
+Releases are published by the *Publish VS Code extension* workflow; see
+[docs/vscode-publish.md](https://github.com/Dominati0/code-slop/blob/main/docs/vscode-publish.md).

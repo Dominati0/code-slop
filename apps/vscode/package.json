@@ -2,15 +2,37 @@
   "name": "codeslop",
   "displayName": "Code Slop",
   "description": "Code Slop in the editor: ▶ marks lines to fix, ✓ marks what is done right, and safe fixes are one click away.",
-  "version": "0.1.0",
-  "publisher": "codeslop",
+  "version": "0.3.0",
+  "publisher": "dominati0",
   "license": "MIT",
-  "private": true,
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#000000",
+    "theme": "dark"
+  },
+  "homepage": "https://github.com/Dominati0/code-slop/tree/main/apps/vscode",
+  "bugs": {
+    "url": "https://github.com/Dominati0/code-slop/issues"
+  },
+  "keywords": [
+    "code quality",
+    "linter",
+    "complexity",
+    "big-o",
+    "python",
+    "c",
+    "cpp",
+    "javascript",
+    "typescript",
+    "education",
+    "bahasa indonesia"
+  ],
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": [
-    "Linters"
+    "Linters",
+    "Education"
   ],
   "activationEvents": [
     "onLanguage:python",
@@ -75,6 +97,7 @@
     }
   },
   "scripts": {
+    "vscode:prepublish": "npm run compile",
     "compile": "tsc -p .",
     "watch": "tsc -watch -p .",
     "test": "tsc -p . && node --test out/test/model.test.js",
@@ -83,8 +106,9 @@
   "devDependencies": {
     "@types/node": "^20.11.0",
     "@types/vscode": "~1.85.0",
-    "typescript": "^5.4.0",
-    "@vscode/vsce": "^3.2.0"
+    "@vscode/vsce": "^4.1.1",
+    "ovsx": "^1.5.0",
+    "typescript": "^5.4.0"
   },
   "repository": {
     "type": "git",
