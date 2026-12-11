@@ -61,7 +61,8 @@ Problems and ideas go to the [issue tracker](https://github.com/Dominati0/code-s
 
 `npm test` compiles and runs the unit tests of the report-to-marks translation (`src/model.ts`). Press F5 in VS
 Code with this folder open to try the extension in a development window. `npm run package` builds
-`codeslop.vsix`, which `code --install-extension codeslop.vsix` installs.
+`codeslop-<version>.vsix`, which `code --install-extension codeslop-<version>.vsix` installs. Each
+[release](https://github.com/Dominati0/code-slop/releases) also has the `.vsix` attached.
 
 Releases are published by the *Publish VS Code extension* workflow; see
 [docs/vscode-publish.md](https://github.com/Dominati0/code-slop/blob/main/docs/vscode-publish.md).
