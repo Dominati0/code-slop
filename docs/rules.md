@@ -27,7 +27,8 @@ evidence, a confidence between 0 and 1, and a suggested improvement.
 | CS020 | `collapsible-if` | simplicity | An `if` without `else` whose only statement is another `if` without `else` (as ruff's SIM102 and Sonar's S1066). A chain is reported once. |
 | CS021 | `banner-comments` | readability | Decorative banners (a run of 8 or more `=`, `-`, `*`, `#`, …) above nearly every definition: at least three banners, at least half of them heading a single definition, and at least one banner for every two definitions. Reported once per file. |
 | CS022–CS030 | | | C and C++ (CS023 also Python and JavaScript); see below. |
-| CS031– | | | Taught by the slop corpus; see [below](#rules-taught-by-the-slop-corpus). |
+| CS031–CS043 | | | Taught by the slop corpus; see [below](#rules-taught-by-the-slop-corpus). |
+| CS060–CS063 | | | Java and Go; see [Java](#java) and [Go](#go). |
 
 ## JavaScript and TypeScript
 
@@ -146,6 +147,79 @@ and those functions get an `unknown` complexity estimate. A file whose
 unreadable spots cover more than a quarter of its text is reported as a syntax
 error. A macro used like a statement (`FOR_EACH(x, list) { … }`) is an unknown
 call.
+
+## Java
+
+The same rule IDs apply to Java (`.java`), parsed with Tree-sitter (tree-sitter-java 0.23, Java 21: records,
+sealed types, pattern matching and switch expressions). As for JavaScript, a file the grammar cannot read is a
+syntax error rather than a guess. 19 rules are implemented, two of them Java's own.
+
+| ID | In Java |
+|----|---------|
+| CS001 | A local variable declared in a method, constructor or block lambda and never read (lambdas and anonymous classes that read it count). Locals with an annotation (`@SuppressWarnings("unused")`) and names that say the value is deliberately unused (`ignored`, `unused`, `expected`, `_`, …) are skipped. |
+| CS004, CS005, CS015, CS016 | As for Python. Cyclomatic complexity counts `if`, loops, `case` labels with a value (not `default`), `catch`, `?:`, `&&` and `\|\|`, as PMD and Checkstyle do. Methods, constructors, compact record constructors and lambdas with a block body are functions. |
+| CS008 | `xs.contains(x)` / `indexOf` / `lastIndexOf` inside a loop, when `xs` is a field, parameter or local declared `List`, `ArrayList`, `LinkedList` or `Vector` (not `Collection`, which may be a set) and the loop does not reassign it. Suggests a `HashSet`. |
+| CS009 | `for (int i = 0; i < xs.length; i++)` / `i < xs.size()` whose body uses `i` only to read `xs[i]` / `xs.get(i)`; suggests an enhanced `for`. Writes (`xs[i] = …`, `xs[i]++`) keep the loop. |
+| CS010 | A local or parameter declared `String`, grown with `+=` or `s = s + …` inside a loop and declared outside it. Medium, 0.85: every step copies the whole string. |
+| CS012 | `if (c) return true; else return false;`, `c ? true : false`, and `b == true` / `b != false` (Java's `boolean` makes them redundant; the suggestion mentions `Boolean.TRUE.equals` for a nullable `Boolean`). |
+| CS017 | An empty `catch` block. Lower confidence when it holds a comment; skipped when the variable's name says it is deliberate (`ignored`, `expected`, `tolerated`, `acceptable`, `success`, …), the convention IntelliJ and Guava use. |
+| CS018–CS021, CS031 | As for C. CS019 suggests `Double.isNaN(x)`. |
+| CS023 | `T x = expr; return x;` where `T` is `var` or the method's return type (a different declared type may be a deliberate conversion); declarations with an annotation are skipped. |
+| CS032 | A `try` whose every `catch` only rethrows what it caught (`catch (IOException e) { throw e; }`). With `finally` or resources, the suggestion keeps the `try`. |
+
+Rules specific to Java:
+
+| ID | Name | Dimension | What it detects |
+|----|------|-----------|-----------------|
+| CS060 | `string-reference-comparison` | reliability | `s == "literal"` / `s != "literal"`: `==` compares references, which works for interned literals and fails for the same text read at run time. Comparisons with `null` and between two literals are not reported. High, 0.95. Real-world check: 0 hits in the 5,613 files below. |
+| CS061 | `print-stack-trace-handler` | reliability | A `catch` block whose only statements are `e.printStackTrace()` (and `System.out` / `System.err` prints): the IDE's placeholder, after which the program carries on as if the call had worked. Not reported in `main` or in test, example and documentation files. Low, 0.7. Real-world check: 0 hits in the files below. |
+
+Not ported, because their premise does not hold or `javac` already enforces it:
+
+* **CS002 unreachable-code**: `javac` rejects a statement after `return`, `throw`, `break` or `continue`.
+* **CS003 duplicate-expression** and **CS006 loop-invariant-computation** need to know which calls are pure;
+  any method may be overridden.
+* **CS007 single-method-class** and **CS011 trivial-wrapper**: one-method classes and delegating methods are how
+  Java spells strategies, callbacks and interface implementations.
+* **CS013 bare-except** (an empty `catch (Exception e) {}` is still CS017) and **CS014 mutable-default-argument**
+  (Java has no default arguments).
+
+## Go
+
+The same rule IDs apply to Go (`.go`), parsed with Tree-sitter (tree-sitter-go 0.25, generics included). A
+file the grammar cannot read is a syntax error. 16 rules are implemented, two of them Go's own.
+
+| ID | In Go |
+|----|-------|
+| CS002 | Statements after `return`, `break`, `continue`, `goto` or `panic(…)` in the same block or `case` (go vet's unreachable check; the compiler accepts them). Scanning stops at a label. Files marked `// Code generated … DO NOT EDIT.` are skipped: lexer generators emit such code on purpose. |
+| CS004, CS005, CS015, CS016 | As for Python. Cyclomatic complexity counts `if`, `for`, each `case` (not `default`), `&&` and `\|\|`, as gocyclo does. `a, b int` is two parameters. Functions, methods (named `Type.Method`) and function literals are functions. |
+| CS008 | `slices.Contains(xs, v)` / `slices.Index(xs, v)` inside a loop when `xs` is declared as a slice and the loop does not reassign it. Suggests a `map[T]struct{}` built once. |
+| CS009 | `for i := 0; i < len(xs); i++` whose body uses `i` only to read `xs[i]`, when `xs` is declared as a slice or array. Strings are skipped: `range` over a string yields runes, not the bytes `s[i]` reads. Writes, `&xs[i]` and `xs[i].field` keep the loop. |
+| CS010 | A string variable (declared `string` or initialised with a string literal) grown with `+=` inside a loop and declared outside it. Medium, 0.85. |
+| CS012 | `if c { return true } else { return false }` (without an init statement) and `b == true` / `b != false`. |
+| CS019, CS020, CS021, CS031 | As for C. CS019 suggests `math.IsNaN(x)`; an `if` with an init statement (`if err := f(); err != nil`) is never merged. |
+| CS023 | `x := expr` directly followed by `return x` in a function with one unnamed result. |
+
+Rules specific to Go:
+
+| ID | Name | Dimension | What it detects |
+|----|------|-----------|-----------------|
+| CS062 | `defer-in-loop` | reliability | A `defer` inside a `for` body (not inside a function literal in it): it runs when the function returns, so every file or lock acquired in the loop is held until the loop ends. Not reported when a `break` or `return` follows the `defer` in the same block (it then runs once). Medium, 0.85 (go-critic's deferInLoop). Real-world check: 22 hits in the 1,413 files below, 19 of them in tests (`defer r.Body.Close()` in request loops) and 3 safety-net closes in Prometheus's tools. |
+| CS063 | `errors-new-sprintf` | simplicity | `errors.New(fmt.Sprintf(…))` (packages resolved through the file's imports): `fmt.Errorf` does it in one call and can wrap the cause with `%w`. Low, 0.95. Real-world check: 0 hits in the files below. |
+
+Not ported, because the compiler enforces them or Go has no such construct:
+
+* **CS001 unused-variable** and **CS040 unused-import**: the Go compiler rejects both.
+* **CS013**, **CS017** and **CS032**: Go has no exceptions; errors are values.
+* **CS003**, **CS006**, **CS007**, **CS011** and **CS014**, for the reasons given for Java.
+* **CS018 single-iteration-loop** is not ported yet.
+
+Real-world check for both languages: the rules were run over Guava, Apache Commons Lang, TheAlgorithms/Java,
+Spring PetClinic, Prometheus, Gin, Cobra and TheAlgorithms/Go (5,613 Java and 1,413 Go files) and their hits were
+read by sample; the false positives found (catch variables named `tolerated` in Guava, `Collection` treated as a
+list, index loops over strings, generated lexers, `defer` followed by `break`) were fixed before release. 14 Java
+files (0.25%) are reported as syntax errors because tree-sitter-java 0.23 does not read type annotations on
+varargs (`Object @Nullable ... args`).
 
 ## Rules taught by the slop corpus
 

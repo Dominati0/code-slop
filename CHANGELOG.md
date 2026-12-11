@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Java and Go.** `.java` and `.go` files are analysed with Tree-sitter (the new `codeslop-engine[java]` and
+  `[go]` extras, installed by the CLI and API): metrics, Big-O estimates with the JDK's and Go's library costs
+  (a new shared estimator, `treesitter/estimate.py`), 19 rules for Java and 16 for Go, and four new rules:
+  CS060 `string-reference-comparison` and CS061 `print-stack-trace-handler` (Java), CS062 `defer-in-loop` and
+  CS063 `errors-new-sprintf` (Go). Rules the compiler enforces are not ported. Checked on 5,613 Java and 1,413 Go
+  files from eight projects. Nine new slop-corpus pairs, Java/Go exercises in `--learn` (English and
+  Indonesian), and Java/Go in the web app (also the in-browser build), the API and the VS Code extension.
 - **In-browser web app on GitHub Pages.** A static build (`npm run build:pages`) runs the unchanged engine in
   the browser: Python via Pyodide, JavaScript/TypeScript/C/C++ via web-tree-sitter through a small py-tree-sitter
   stand-in (`apps/web/engine/codeslop_browser.py`). No server, AI or benchmarks; code stays in the page. A Pages

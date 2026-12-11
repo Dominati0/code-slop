@@ -63,10 +63,10 @@ small exercise to rewrite, with the answers collected at the end so they can be 
 lesson in English and Bahasa Indonesia (`--lang en|id`; by default `$CODESLOP_LANG`, else Indonesian when the
 system locale is, else English). With `--format json`, each report gets a `lessons` list.
 
-Directories are searched recursively for Python, JavaScript, TypeScript, C and
-C++ files (`.py`, `.pyi`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts`,
+Directories are searched recursively for Python, JavaScript, TypeScript, C,
+C++, Java and Go files (`.py`, `.pyi`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts`,
 `.cts`, `.c`, `.h`, `.cpp`, `.cc`, `.cxx`, `.c++`, `.hpp`, `.hh`, `.hxx`, `.h++`,
-`.ipp`). `.venv`, `node_modules`, `__pycache__`, `build`, `dist`, `coverage`,
+`.ipp`, `.java`, `.go`). `.venv`, `node_modules`, `__pycache__`, `build`, `dist`, `coverage`,
 `out`, `.next`, `.nuxt` and hidden directories are skipped, as are generated
 `*.min.js`, `*.bundle.js` and `*.d.ts` files (name a file explicitly to analyse
 it anyway). Files are detected by extension; `--language` applies to stdin only.
