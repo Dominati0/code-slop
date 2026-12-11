@@ -1,0 +1,44 @@
+name: Bug report
+description: Code Slop crashed, printed something wrong, or did not install.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting! Bahasa Indonesia juga boleh.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you ran, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Smallest code that shows it
+      description: Paste the shortest file that reproduces the problem. Remove anything private.
+      render: text
+  - type: textarea
+    id: output
+    attributes:
+      label: Command and output
+      description: The full command and its output (or the error message).
+      render: shell
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did you run it?
+      options:
+        - CLI (codeslop analyze)
+        - Web version (dominati0.github.io/code-slop)
+        - VS Code extension
+        - Self-hosted web app / API
+        - Python library
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Version and system
+      description: Output of `codeslop --version` (if available), your OS, and Python version.
+      placeholder: "v0.2.0, macOS 15, Python 3.12"

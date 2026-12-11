@@ -1,116 +1,98 @@
+<div align="center">
+
 # Code Slop
 
-> Your code works. But is it good?
+**Your code works. But is it good?**
 
-An open-source code intelligence tool that detects code bloat, analyzes
-algorithmic complexity, and helps developers write simpler, more efficient code.
+Code Slop finds the bloat, dead code and hidden O(n²) loops in your code,
+explains why they matter, and fixes the safe ones for you.
+Python · JavaScript · TypeScript · C · C++
 
-Code Slop combines deterministic static analysis, AI reasoning grounded in
-those findings, and measured benchmarks. Static analysis always works on its
-own, without an AI API key.
+[![CI](https://github.com/Dominati0/code-slop/actions/workflows/ci.yml/badge.svg)](https://github.com/Dominati0/code-slop/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Dominati0/code-slop?sort=semver)](https://github.com/Dominati0/code-slop/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab.svg)](https://www.python.org/)
+[![Try it in your browser](https://img.shields.io/badge/try%20it-in%20your%20browser-black.svg)](https://dominati0.github.io/code-slop/)
 
-**Status: v0.2.0.** Static analysis covers Python, JavaScript, TypeScript, C
-and C++. The analysis engine, CLI, API, web app, optional AI features
-(Python) and sandboxed benchmarking (Python) all work and are tested. See the [release notes](docs/releases/v0.2.0.md) and
-[CHANGELOG.md](CHANGELOG.md).
+[**Try it online**](https://dominati0.github.io/code-slop/) ·
+[Install](#install) ·
+[Usage](#usage) ·
+[Docs](#documentation) ·
+[🇮🇩 Panduan Bahasa Indonesia](docs/panduan.md)
 
-## What it finds today (Python)
+<img src="docs/images/web-analyzer.png" alt="The Code Slop web app analyzing a C file: quality score 49.3, seven dimension bars and six findings next to the code" width="900">
 
-43 rules across seven quality dimensions (29 of them apply to Python), including
-unused variables, unreachable code, duplicated expressions, excessive nesting,
-high cyclomatic complexity, loop-invariant work, list membership tests and
-`count` / `index` scans inside loops, lists used as queues, sorting to take a
-minimum, single-method classes, trivial wrappers, bare `except:`, mutable default
-arguments, loops that run once, values compared with themselves, nested `if`s
-that are one condition, unused imports, redundant conversions, handlers that
-only rethrow, HTTP calls without a timeout and placeholder code ("In a real application, you would…"). See
-[docs/rules.md](docs/rules.md).
+</div>
 
-## Teaching it what slop looks like
+## Why
 
-The [slop corpus](tests/fixtures/slop-corpus/README.md) is a set of annotated
-examples of the code coding assistants tend to write, each with why it is slop,
-a clean rewrite, and how Code Slop detects it. Patterns that can be told apart
-from legitimate code became rules (CS031–CS043, checked against about 25,000
-real-world files); efficiency rewrites are backed by measurements
-(`codeslop bench` and small C/C++/Node harnesses). The rest are
-[AI-style signals](docs/ai-style.md): a heuristic reported with every analysis,
-never a claim of authorship and never part of the score.
+Code that runs is not the same as code that is good. Code Slop reads your code
+(it never runs it) and points at the parts that are longer, slower or riskier
+than they need to be: unused variables, unreachable lines, `strlen()` in a loop
+condition, a list scanned on every iteration, an `if/else` that only returns
+`true` or `false`, a bare `except:`, five levels of nesting.
 
-Every finding has a rule ID, severity, location, evidence, a confidence score
-and a suggested fix. Every point deducted from the 0–100 quality score is
-traced to a finding or a metric, and the overall score can never hide a file
-full of findings behind dimensions that had none. See
-[docs/scoring.md](docs/scoring.md).
-For C and C++ the report also lists what is already done right (a `scanf`
-width that fits its buffer, a checked `malloc`, …); these strengths are never
-scored. See [docs/strengths.md](docs/strengths.md).
+* **43 rules, seven quality dimensions, one 0–100 score.** Every point deducted is traced to a finding. [How the score works](docs/scoring.md)
+* **Honest Big-O.** Time and space complexity are estimated only when the code proves it, and reported as `unknown` with a reason otherwise.
+* **Fixes you can trust.** `--fix` repairs what can be repaired safely, shows a diff first, and `--prove` measures the speedup.
+* **Built for learning.** `--learn` explains the idea behind each finding and gives you an exercise, in English or Bahasa Indonesia.
+* **No AI needed, nothing uploaded.** Static analysis works offline without an API key. The web version runs entirely in your browser.
 
-Time and space complexity are estimated only when static evidence supports it,
-and reported as `unknown` with a reason otherwise.
+## Install
 
-## JavaScript and TypeScript
-
-`.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts` and `.cts` files are parsed
-with Tree-sitter. 21 of the 43 rules are implemented for them; the others rest
-on Python or C semantics that JavaScript does not share and are skipped (see
-[docs/rules.md](docs/rules.md#javascript-and-typescript)). Metrics and scoring
-use the same definitions as for Python, and so do the conservative Big-O
-estimates: they model the usual costs of arrays, strings, `Set` and `Map`, and
-report `unknown` when a loop bound, a call or a value's type cannot be read
-from the code (TypeScript annotations help). The Optimization Lab, AI features
-and benchmarks remain Python only.
+You need [git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/getting-started/installation/)
+(uv downloads Python 3.11+ for you).
 
 ```bash
-uv run codeslop analyze examples/sloppy.js
-cat snippet.ts | uv run codeslop analyze - --language typescript
+git clone https://github.com/Dominati0/code-slop.git ~/code-slop
+cd ~/code-slop && uv sync
+echo "alias codeslop='uv run --project ~/code-slop codeslop'" >> ~/.zshrc   # ~/.bashrc on Linux
+source ~/.zshrc
+codeslop analyze examples/sloppy.py
 ```
 
-## C and C++
+Windows, step-by-step setup and troubleshooting: [docs/panduan.md](docs/panduan.md#2-memasang-code-slop-di-laptop-teman-dari-nol)
+(in Indonesian). Don't want to install anything? Use the [web version](https://dominati0.github.io/code-slop/).
 
-`.c`, `.h`, `.cpp`, `.cc`, `.cxx`, `.hpp` and the other usual C++ extensions
-are parsed with Tree-sitter, one file at a time and without the preprocessor.
-23 rules are implemented for C and 28 for C++ (see
-[docs/rules.md](docs/rules.md#c-and-c)), including C-specific ones for
-assignments that change nothing, temporaries that only relay a value, loops
-without an effect, unused includes and definitions, and unbounded string
-writes (`gets`, `sprintf`, `strcpy`, `scanf("%s")`), sizes larger than their buffer
-and allocations used before a NULL check. Big-O estimates use the specified
-costs of the C library and the C++ standard library (`strlen` is O(n),
-`push_back` O(1), `std::set` lookups O(log n), `std::sort` O(n log n)), and say
-`unknown` for macros, calls into other files, `while` loops and recursion.
-Macros the grammar cannot read are listed in the report and skipped rather
-than guessed at.
+## Usage
 
 ```bash
-uv run codeslop analyze examples/sloppy.c examples/sloppy.cpp
+codeslop analyze main.py                # score, functions, findings
+codeslop analyze main.c --show-code     # your code with ▶ on lines to fix and ✓ on what is done right
+codeslop analyze main.c --explain       # evidence, rationale and the fix for each finding
+codeslop analyze main.c --fix           # repair what is safe to repair (diff first; --yes to write)
+codeslop analyze main.c --fix --prove   # ...and measure the original against the fixed version
+codeslop analyze main.c --learn --lang id   # learning mode with exercises, in Bahasa Indonesia
+codeslop analyze src/ --format json     # JSON for tooling
+codeslop analyze src/ --fail-under 80   # quality gate for CI
 ```
 
-The engine's core stays dependency-free: Tree-sitter parsing comes from the
-optional extras `codeslop-engine[javascript]` and `codeslop-engine[cpp]`, which
-the CLI and API install.
+### See what to fix, right in your code
 
-## Quick start
+`--show-code` marks every line that needs fixing with **▶**, explains it underneath,
+and marks good practice with **✓**:
 
-Requirements: Python 3.11+ and [uv](https://docs.astral.sh/uv/).
+<img src="docs/images/terminal-show-code.svg" alt="Terminal output of codeslop analyze --show-code: annotated C code with ▶ markers, findings and fixes under each line, and a ✓ on a function that is done right" width="800">
 
-```bash
-uv sync
-uv run codeslop analyze examples/sloppy.py             # terminal report
-uv run codeslop analyze examples/sloppy.py --explain   # with evidence, rationale and fixes
-uv run codeslop analyze examples/sloppy.c --fix        # repair what can be repaired safely (shows a diff first)
-uv run codeslop analyze examples/sloppy.c --learn      # learning mode: the idea + an exercise per finding
-uv run codeslop analyze src/ --format json             # JSON for tooling
-uv run codeslop analyze src/ --fail-under 80           # quality gate for CI
-uv run codeslop bench slow.py -F dedupe --against fast.py  # measure two versions in a sandbox
-```
+### Fix it, then prove it
 
-In VS Code, [apps/vscode](apps/vscode/README.md) shows the same ▶ and ✓ marks in the gutter, the findings as
-squiggles and the safe fixes as quick fixes.
-What `--fix` repairs, and when it refuses: [docs/fixes.md](docs/fixes.md).
-Full CLI reference, exit codes and the JSON shape: [apps/cli/README.md](apps/cli/README.md).
+`--fix` applies only the fixes that keep the program's behaviour, and `--prove`
+runs both versions on the same input:
 
-The engine can also be used as a library:
+<img src="docs/images/terminal-fix-prove.svg" alt="Terminal output of codeslop analyze --fix --prove: a diff that moves strlen out of the loop, the score going from 96.4 to 99.3, and a measured 17x speedup with the same output" width="800">
+
+Try it yourself with `examples/count_spaces.c` and a large input:
+`python3 -c "print('abc ' * 25000)" > big.txt`. What `--fix` repairs and when it refuses: [docs/fixes.md](docs/fixes.md).
+Every option, exit code and the JSON shape: [apps/cli/README.md](apps/cli/README.md).
+
+## Other ways to use it
+
+| Where | What you get |
+|-------|--------------|
+| [**In the browser**](https://dominati0.github.io/code-slop/) | Paste or upload code and get the full report. The engine runs in your browser through WebAssembly: your code never leaves the page. |
+| [**VS Code**](apps/vscode/README.md) | The same ▶ and ✓ marks in the gutter, findings as squiggles, safe fixes as quick fixes. |
+| **Python library** | `from codeslop_engine import analyze` — see below. |
+| [**Web app + API**](docs/deploy.md) | Self-host with Docker, on Render's free plan, or on GitHub Pages. Includes the Optimization Lab, optional AI explanations and sandboxed benchmarks. |
 
 ```python
 from codeslop_engine import analyze
@@ -119,108 +101,47 @@ report = analyze(open("main.py").read(), filename="main.py")
 print(report.score.overall, [f.rule_id for f in report.findings])
 ```
 
-A full JSON report for that file is in
-[examples/sloppy.report.json](examples/sloppy.report.json).
+A full JSON report is in [examples/sloppy.report.json](examples/sloppy.report.json).
 
-Run the web app (two terminals):
+Run the web app locally (two terminals):
 
 ```bash
 uv run uvicorn codeslop_api.main:app --reload     # API on :8000, reference at /api/docs
 cd apps/web && npm install && npm run dev         # web app on http://localhost:5173
 ```
 
-The web app has a landing page with a live example analysis, an analyzer with a
-Monaco editor and results dashboard, a full report page with JSON export, and
-documentation rendered from the engine's own rule catalogue and scoring weights.
-The Optimization Lab compares the current code with a proposed version
-(written by you or by the AI) and reports syntax, interface, score, finding and
-complexity changes. Security and privacy details: [docs/security.md](docs/security.md).
+### Optional AI and benchmarks
 
-### Optional AI
+The API can use Claude or any OpenAI-compatible model (including local models
+through Ollama or LM Studio) to explain findings and propose rewrites. The AI
+receives the engine's findings, its claims are checked against them, and code is
+sent only after you agree. See [docs/ai.md](docs/ai.md).
+`codeslop bench` measures two versions of a Python function in a sandboxed,
+network-isolated process. See [docs/benchmarking.md](docs/benchmarking.md).
 
-Set a provider on the API to enable AI explanations and rewrite proposals:
-Claude (`CODESLOP_AI_PROVIDER=anthropic`, then `ant auth login` or set
-`ANTHROPIC_API_KEY`) or any OpenAI-compatible API, including local models
-through Ollama or LM Studio. The AI receives the engine's findings, its claims
-are checked against them, and proposals are validated by the engine. Code is
-sent to a provider only after the user agrees. See [docs/ai.md](docs/ai.md).
+## Teaching it what slop looks like
 
-### Benchmarks
+The [slop corpus](tests/fixtures/slop-corpus/README.md) is a set of annotated
+examples of the code coding assistants tend to write, each with why it is slop,
+a clean rewrite, and how Code Slop detects it. Patterns that can be told apart
+from legitimate code became rules (CS031–CS043, checked against about 25,000
+real-world files). The rest are [AI-style signals](docs/ai-style.md): a
+heuristic reported with every analysis, never a claim of authorship and never
+part of the score.
 
-`codeslop bench` and the Lab's **Measure it** panel run a function on
-generated inputs in a separate, resource-limited, network-isolated process and
-report median time, peak memory, whether both versions return the same output,
-and the observed growth rate. The API ships with benchmarking off because it
-runs submitted code. See [docs/benchmarking.md](docs/benchmarking.md).
+## Documentation
 
-## Deploy
-
-### In the browser, on GitHub Pages (free, no server)
-
-**Try it: https://dominati0.github.io/code-slop/**
-
-The [Pages workflow](.github/workflows/pages.yml) publishes a static build of the web app on every push to
-`main`. The engine itself runs in the visitor's browser: Python through [Pyodide](https://pyodide.org)
-(CPython compiled to WebAssembly) and JavaScript, TypeScript, C and C++ through web-tree-sitter with the same
-grammar versions as the Python package. Code never leaves the page, and the results match the CLI and the API.
-The static build has no AI and no benchmarks, and the first analysis downloads the engine (about 13 MB, then
-cached). Build it locally with `cd apps/web && npm run build:pages`. One-time setup in a fork:
-**Settings → Pages → Source: GitHub Actions**.
-
-How it works: [apps/web/engine/codeslop_browser.py](apps/web/engine/codeslop_browser.py) provides the parts of
-py-tree-sitter the engine uses, built from a tree that the browser flattens in one pass;
-`apps/web/engine/check_shim.py` runs the whole engine test suite through that bridge in CI.
-
-### One click, on Render (free plan)
-
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Dominati0/code-slop)
-
-[render.yaml](render.yaml) describes one free web service built from the
-[Dockerfile](Dockerfile): the API serves the web app and `/api` from one HTTPS
-URL. The public setup keeps AI off (no keys, no code sent to a third party),
-keeps benchmarks off (they run submitted code), and keeps rate limiting on.
-Free services sleep after 15 minutes without traffic, so the first visit after
-that takes about a minute.
-
-The same image runs anywhere Docker does:
-
-```bash
-docker build -t codeslop .
-docker run -p 8000:8000 codeslop   # then open http://localhost:8000
-```
-
-Rate limits are per client IP as the app sees it. Behind Render's proxy that is
-the proxy's address, so the limit is shared by all visitors; that is the safe
-default, because `X-Forwarded-For` can be forged by clients.
-
-### Manual
-
-Build the web app once. The API then serves it and the `/api` routes from a
-single origin:
-
-```bash
-cd apps/web && npm ci && npm run build && cd ../..
-CODESLOP_ENV=production CODESLOP_WEB_DIST=apps/web/dist \
-  uv run uvicorn codeslop_api.main:app --host 0.0.0.0 --port 8000
-```
-
-Put a reverse proxy with TLS in front, and set
-`CODESLOP_TRUST_PROXY_HEADERS=true` so rate limits apply per client. AI and
-benchmarks stay off unless you enable them. Every setting is listed in
-[.env.example](.env.example), and the security notes are in
-[docs/security.md](docs/security.md).
-
-## Development
-
-```bash
-uv run pytest            # engine + API tests
-uv run ruff check .      # lint
-cd apps/web && npm test  # web tests
-```
-
-Architecture and design decisions: [docs/architecture.md](docs/architecture.md).
-Panduan pemula berbahasa Indonesia: [docs/panduan.md](docs/panduan.md).
-Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
+| Guide | |
+|-------|---|
+| [Panduan pemula (Bahasa Indonesia)](docs/panduan.md) | Install from zero, daily use, reading the report, FAQ |
+| [Languages](docs/languages.md) | What is checked in Python, JavaScript, TypeScript, C and C++ |
+| [Rules](docs/rules.md) | Every rule with examples |
+| [Scoring](docs/scoring.md) | How the 0–100 score is computed |
+| [Automatic fixes](docs/fixes.md) | What `--fix` and `--prove` do |
+| [Done right](docs/strengths.md) | The good practices Code Slop recognises in C and C++ |
+| [AI-style signals](docs/ai-style.md) | Stylistic heuristics, not authorship claims |
+| [AI](docs/ai.md) · [Benchmarking](docs/benchmarking.md) · [Security](docs/security.md) | Optional features and how they are kept safe |
+| [Deploy](docs/deploy.md) · [Architecture](docs/architecture.md) | Hosting and how the code is organised |
 
 ## Roadmap
 
@@ -236,7 +157,7 @@ Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 | 8 | JavaScript, TypeScript, C and C++ through Tree-sitter (v0.2.0) | done |
 
 Next: the Optimization Lab, AI features and benchmarks for the new languages,
-and publishing to PyPI.
+and publishing to PyPI. Release notes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Principles
 
@@ -247,8 +168,19 @@ and publishing to PyPI.
 * AI output is checked by the engine and labelled; static analysis never needs it.
 * Your code is never executed by the analyzer. Benchmarks run it only on request, in a sandboxed process.
 
+## Contributing
+
+Bug reports, false positives and new rule ideas are all welcome. Start with
+[CONTRIBUTING.md](CONTRIBUTING.md), then [open an issue](https://github.com/Dominati0/code-slop/issues/new/choose).
+
+```bash
+uv run pytest            # engine + API tests
+uv run ruff check .      # lint
+cd apps/web && npm test  # web tests
+```
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[MIT](LICENSE) © 2026 Axel
 
-*Less code. Less complexity. Better engineering.*
+<div align="center"><i>Less code. Less complexity. Better engineering.</i></div>

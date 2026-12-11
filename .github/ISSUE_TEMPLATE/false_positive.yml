@@ -1,0 +1,36 @@
+name: Wrong finding (false positive or false negative)
+description: A rule flagged good code, missed real slop, or the Big-O estimate is wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Code Slop prefers silence to false positives, so these reports are especially valuable.
+  - type: input
+    id: rule
+    attributes:
+      label: Rule ID
+      description: The rule that fired (or should have fired), for example CS033. Leave empty for a complexity estimate.
+      placeholder: CS0xx
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options: [Python, JavaScript, TypeScript, C, C++]
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Code
+      description: The smallest snippet that shows the problem.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is the result wrong?
+      description: What Code Slop said, and why you think it should say something else.
+    validations:
+      required: true
