@@ -278,7 +278,8 @@ def test_show_code_marks_flagged_lines_with_rule_and_fix(cli):
 
 
 def test_show_code_works_for_every_language(cli):
-    for lang, name in (("javascript", "sloppy.js"), ("c", "sloppy.c"), ("cpp", "sloppy.cpp")):
+    for lang, name in (("javascript", "sloppy.js"), ("c", "sloppy.c"), ("cpp", "sloppy.cpp"), ("java", "Sloppy.java"),
+                       ("go", "sloppy.go")):
         path = FIXTURES.parent / lang / name
         result = cli("analyze", path, "-c")
         assert result.exit_code == 0, lang
@@ -441,3 +442,16 @@ def test_fix_prove_reports_a_measured_speedup(cli, tmp_path):
 
 def test_prove_needs_fix(cli):
     assert cli("analyze", SLOPPY, "--prove").exit_code == 2
+
+
+def test_java_and_go_files_json_match_engine_exactly(cli):
+    for path in (FIXTURES.parent / "java" / "Sloppy.java", FIXTURES.parent / "go" / "sloppy.go"):
+        result = cli("analyze", path, "--format", "json")
+        assert result.exit_code == 0
+        assert json.loads(result.stdout) == analyze(path.read_text(), filename=str(path)).to_dict()
+
+
+def test_learn_teaches_java_and_go_rules_in_indonesian(cli):
+    result = cli("analyze", FIXTURES.parent / "go" / "sloppy.go", "--learn", "--lang", "id")
+    assert result.exit_code == 0
+    assert "CS062" in result.stdout and "Latihan" in result.stdout

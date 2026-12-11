@@ -59,6 +59,8 @@ class Language(StrEnum):
     typescript = "typescript"
     c = "c"
     cpp = "cpp"
+    java = "java"
+    go = "go"
 
 
 class TextLanguage(StrEnum):

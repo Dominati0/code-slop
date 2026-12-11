@@ -2,6 +2,8 @@
 // (syntax colouring only: no TypeScript language service or worker).
 import * as monaco from "monaco-editor/editor/editor.api";
 import "monaco-editor/languages/definitions/cpp/register";
+import "monaco-editor/languages/definitions/go/register";
+import "monaco-editor/languages/definitions/java/register";
 import "monaco-editor/languages/definitions/javascript/register";
 import "monaco-editor/languages/definitions/python/register";
 import "monaco-editor/languages/definitions/typescript/register";

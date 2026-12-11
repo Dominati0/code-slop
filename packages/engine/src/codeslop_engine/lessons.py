@@ -486,6 +486,11 @@ _more("CS008",
           "bannedSet := make(map[string]struct{}, len(banned))\nfor _, b := range banned {\n"
           "\tbannedSet[b] = struct{}{}\n}\nfor _, name := range names {\n\tif _, ok := bannedSet[name]; ok {\n"
           "\t\tcount++\n\t}\n}"))
+_more("CS009",
+      java=("int total = 0;\nfor (int i = 0; i < prices.length; i++) {\n    total += prices[i];\n}",
+            "int total = 0;\nfor (int price : prices) {\n    total += price;\n}"),
+      go=("total := 0\nfor i := 0; i < len(prices); i++ {\n\ttotal += prices[i]\n}",
+          "total := 0\nfor _, price := range prices {\n\ttotal += price\n}"))
 _more("CS010",
       java=('String csv = "";\nfor (String item : items) {\n    csv += item + ",";\n}',
             'StringBuilder csv = new StringBuilder();\nfor (String item : items) {\n'

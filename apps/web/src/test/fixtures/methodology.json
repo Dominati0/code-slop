@@ -38,7 +38,8 @@
     "javascript",
     "typescript",
     "c",
-    "cpp"
+    "cpp",
+    "java"
    ]
   },
   {
@@ -52,7 +53,8 @@
     "javascript",
     "typescript",
     "c",
-    "cpp"
+    "cpp",
+    "go"
    ]
   },
   {
@@ -76,7 +78,9 @@
     "javascript",
     "typescript",
     "c",
-    "cpp"
+    "cpp",
+    "java",
+    "go"
    ]
   },
   {
@@ -90,7 +94,9 @@
     "javascript",
     "typescript",
     "c",
-    "cpp"
+    "cpp",
+    "java",
+    "go"
    ]
   },
   {
@@ -125,7 +131,9 @@
     "python",
     "javascript",
     "typescript",
-    "cpp"
+    "cpp",
+    "java",
+    "go"
    ]
   },
   {
@@ -138,7 +146,9 @@
     "python",
     "javascript",
     "typescript",
-    "cpp"
+    "cpp",
+    "java",
+    "go"
    ]
   },
   {
@@ -148,7 +158,9 @@
    "description": "A string is built with `+=` inside a loop.",
    "rationale": "Strings are immutable, so `+=` may copy the whole string each time; `''.join` builds it once.",
    "languages": [
-    "python"
+    "python",
+    "java",
+    "go"
    ]
   },
   {
@@ -174,7 +186,9 @@
     "javascript",
     "typescript",
     "c",
-    "cpp"
+    "cpp",
+    "java",
+    "go"
    ]
   },
   {
@@ -208,7 +222,9 @@
     "javascript",
     "typescript",
     "c",
-    "cpp"
+    "cpp",
+    "java",
+    "go"
    ]
   },
   {
@@ -222,7 +238,9 @@
     "javascript",
     "typescript",
     "c",
-    "cpp"
+    "cpp",
+    "java",
+    "go"
    ]
   },
   {
@@ -235,7 +253,8 @@
     "python",
     "javascript",
     "typescript",
-    "cpp"
+    "cpp",
+    "java"
    ]
   },
   {
@@ -249,7 +268,8 @@
     "javascript",
     "typescript",
     "c",
-    "cpp"
+    "cpp",
+    "java"
    ]
   },
   {
@@ -263,7 +283,9 @@
     "javascript",
     "typescript",
     "c",
-    "cpp"
+    "cpp",
+    "java",
+    "go"
    ]
   },
   {
@@ -277,7 +299,9 @@
     "javascript",
     "typescript",
     "c",
-    "cpp"
+    "cpp",
+    "java",
+    "go"
    ]
   },
   {
@@ -291,7 +315,9 @@
     "javascript",
     "typescript",
     "c",
-    "cpp"
+    "cpp",
+    "java",
+    "go"
    ]
   },
   {
@@ -316,7 +342,9 @@
     "javascript",
     "typescript",
     "c",
-    "cpp"
+    "cpp",
+    "java",
+    "go"
    ]
   },
   {
@@ -406,7 +434,9 @@
     "javascript",
     "typescript",
     "c",
-    "cpp"
+    "cpp",
+    "java",
+    "go"
    ]
   },
   {
@@ -419,7 +449,8 @@
     "python",
     "javascript",
     "typescript",
-    "cpp"
+    "cpp",
+    "java"
    ]
   },
   {
@@ -534,6 +565,46 @@
    "rationale": "`requests` waits forever by default: one unresponsive server hangs the caller (a worker, a cron job, a request handler) indefinitely. Bandit B113 and ruff S113 flag the same call.",
    "languages": [
     "python"
+   ]
+  },
+  {
+   "rule_id": "CS060",
+   "name": "string-reference-comparison",
+   "dimension": "reliability",
+   "description": "A `String` is compared with a string literal using `==` or `!=` (Java).",
+   "rationale": "`==` on objects compares references, not contents. It happens to work for literals the compiler interned, then fails for the same text read from input, built at run time or returned by `substring`, so the bug hides in tests and appears in production.",
+   "languages": [
+    "java"
+   ]
+  },
+  {
+   "rule_id": "CS061",
+   "name": "print-stack-trace-handler",
+   "dimension": "reliability",
+   "description": "A `catch` block whose only handling is `e.printStackTrace()` (Java).",
+   "rationale": "Printing the stack trace to standard error and carrying on is the IDE's generated placeholder: the program continues as if the call had worked, and the trace goes to a stream nobody collects in a server or a GUI.",
+   "languages": [
+    "java"
+   ]
+  },
+  {
+   "rule_id": "CS062",
+   "name": "defer-in-loop",
+   "dimension": "reliability",
+   "description": "A `defer` inside a loop body (Go).",
+   "rationale": "Deferred calls run when the function returns, not at the end of each iteration, so a loop that opens a file or takes a lock and defers the release keeps every one open until the loop finishes. With many iterations that exhausts file descriptors or deadlocks.",
+   "languages": [
+    "go"
+   ]
+  },
+  {
+   "rule_id": "CS063",
+   "name": "errors-new-sprintf",
+   "dimension": "simplicity",
+   "description": "`errors.New(fmt.Sprintf(\u2026))` builds an error from a formatted string in two steps (Go).",
+   "rationale": "`fmt.Errorf` does the same in one call, and with `%w` it can also wrap the cause so callers can test it with `errors.Is` / `errors.As`.",
+   "languages": [
+    "go"
    ]
   }
  ]

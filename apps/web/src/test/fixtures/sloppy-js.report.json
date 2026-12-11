@@ -658,7 +658,7 @@
    "Time-complexity deductions use static estimates, not measurements, and some quadratic algorithms are unavoidable.",
    "The maintainability index is an empirical formula calibrated on other codebases.",
    "AI-style pattern assessment is never part of this score.",
-   "21 of 43 rules are implemented for JavaScript/TypeScript; the others rest on Python-specific semantics (see docs/rules.md)."
+   "21 of 47 rules are implemented for JavaScript/TypeScript; the others rest on Python-specific semantics (see docs/rules.md)."
   ],
   "dimension_average": 86.58,
   "issue_density": 82.2
