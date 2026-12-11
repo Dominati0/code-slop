@@ -198,6 +198,7 @@ cd apps/web && npm test  # web tests
 ```
 
 Architecture and design decisions: [docs/architecture.md](docs/architecture.md).
+Panduan pemula berbahasa Indonesia: [docs/panduan.md](docs/panduan.md).
 Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Roadmap
