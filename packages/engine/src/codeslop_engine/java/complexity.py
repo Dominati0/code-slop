@@ -44,7 +44,7 @@ LOOP_SYNTAX = loops.LoopSyntax(
 
 #: Collection kinds by declared type name.
 _KINDS = {
-    **dict.fromkeys(("List", "ArrayList", "Vector", "Collection", "AbstractList", "CopyOnWriteArrayList"), "list"),
+    **dict.fromkeys(("List", "ArrayList", "Vector", "AbstractList", "CopyOnWriteArrayList"), "list"),
     "LinkedList": "linkedlist",
     **dict.fromkeys(("Set", "HashSet", "LinkedHashSet", "Map", "HashMap", "LinkedHashMap", "ConcurrentHashMap",
                      "EnumMap", "EnumSet", "Hashtable", "IdentityHashMap", "WeakHashMap"), "hash"),
@@ -96,6 +96,9 @@ _STATIC_SMALL = {("List", "of"), ("Set", "of"), ("Map", "of"), ("Map", "entry"),
                  ("Collections", "emptyMap"), ("Collections", "emptySet"), ("Collections", "singletonList"),
                  ("Collections", "unmodifiableList"), ("Collections", "unmodifiableMap"),
                  ("Collections", "unmodifiableSet"), ("Collections", "swap"), ("Map", "ofEntries")}
+#: Methods whose result is a String (for chained calls).
+_STRING_RESULTS = {"toString", "trim", "strip", "substring", "toLowerCase", "toUpperCase", "replace", "concat",
+                   "repeat", "getMessage", "nextLine", "readLine", "valueOf", "format", "join"}
 _GROWING = {"add", "put", "push", "offer", "addLast", "addFirst", "offerLast", "offerFirst", "append", "putIfAbsent",
             "computeIfAbsent", "merge", "insert"}
 _SMALL_CONSTRUCTORS = {"Object", "Random", "Scanner", "StringBuilder", "StringBuffer", "AtomicInteger",
@@ -209,12 +212,18 @@ def _kind(obj: Node | None, ctx: EstimateContext) -> str | None:
         return ctx.kinds.get(text(obj))
     if obj.type == "string_literal":
         return "string"
+    if obj.type == "method_invocation":  # a chain: `sb.append(a).append(b)`, `s.trim().toLowerCase()`
+        method = syntax.method_name(obj)
+        if method in _STRING_RESULTS:
+            return "string"
+        if method in _BUILDER_CONST and _kind(syntax.receiver(obj), ctx) == "builder":
+            return "builder"
     return None
 
 
 def _method_cost(kind: str | None, method: str, nargs: int) -> Cost | None:
     if kind == "list":
-        if method == "add" and nargs == 2 or method == "remove" or method in _LIST_LINEAR:
+        if (method == "add" and nargs == 2) or method == "remove" or method in _LIST_LINEAR:
             return LINEAR
         if method == "sort":
             return NLOGN
@@ -243,12 +252,12 @@ def _method_cost(kind: str | None, method: str, nargs: int) -> Cost | None:
                                              "computeIfAbsent"}:
             return LOG
     elif kind == "deque":
-        if method in _DEQUE_CONST or method == "remove" and nargs == 0:
+        if method in _DEQUE_CONST or (method == "remove" and nargs == 0):
             return CONST
         if method in {"contains", "remove", "search", "clear", "toString"}:
             return LINEAR
     elif kind == "heap":
-        if method in _HEAP_LOG or method == "remove" and nargs == 0:
+        if method in _HEAP_LOG or (method == "remove" and nargs == 0):
             return LOG
         if method in {"peek", "size", "isEmpty", "element"}:
             return CONST
@@ -279,8 +288,8 @@ def call_cost(call: Node, ctx: EstimateContext, classes: frozenset[str] = frozen
         args = syntax.arguments(call)
         kind = _KINDS.get(name)
         if kind in {"list", "linkedlist", "hash", "tree", "deque", "heap"}:
-            if not args or args[0].type in LOOP_SYNTAX.number_types or len(args) == 1 and args[0].type in {
-                    "identifier"} and ctx.kinds.get(text(args[0])) is None and name != "ArrayList":
+            if not args or args[0].type in LOOP_SYNTAX.number_types or (len(args) == 1 and args[0].type in {
+                    "identifier"} and ctx.kinds.get(text(args[0])) is None and name != "ArrayList"):
                 return CONST
             return NLOGN if kind in {"tree", "heap"} and args else LINEAR
         if name in _SMALL_CONSTRUCTORS or name.endswith(("Exception", "Error")):

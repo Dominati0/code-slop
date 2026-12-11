@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 JAVA = ("java",)
 
 #: Names that say an unused variable or an empty `catch` is deliberate (IntelliJ and Error Prone's convention).
-_INTENTIONAL = ("ignored", "ignore", "unused", "expected", "_")
+_INTENTIONAL = ("ignored", "ignore", "unused", "expected", "tolerated", "acceptable", "optional", "success", "_")
 
 
 def _short(node: Node | str, limit: int = 80) -> str:
@@ -276,7 +276,7 @@ def redundant_boolean(ctx: TreeRuleContext, spec: RuleSpec):
         elif node.type == "binary_expression" and syntax.operator(node) in {"==", "!="}:
             left, right = node.child_by_field_name("left"), node.child_by_field_name("right")
             literal = left if left.type in {"true", "false"} else right if right.type in {"true", "false"} else None
-            if literal is None or left.type in {"true", "false"} and right.type in {"true", "false"}:
+            if literal is None or (left.type in {"true", "false"} and right.type in {"true", "false"}):
                 continue
             other = right if literal is left else left
             positive = (literal.type == "true") == (syntax.operator(node) == "==")

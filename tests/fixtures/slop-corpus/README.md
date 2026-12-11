@@ -104,6 +104,25 @@ uv run python benchmarks/slop_corpus.py
 | [std::find inside a loop](cpp/find-in-loop/) | efficiency | A linear search of b for every element of a: O(\|a\|·\|b\|). | Put b in a std::unordered_set once: O(\|a\| + \|b\|). | CS008 |
 | [A singleton manager around one function](cpp/manager-singleton/) | slop | A class with a private constructor, deleted copies and getInstance(), all to call std::cout once. | A free function. | heuristic: single-use-class, generic-name |
 
+### Java
+
+| Entry | Category | Why it is slop | Fix | Detected by |
+|---|---|---|---|---|
+| [Strings compared with ==](java/string-reference-comparison/) | reliability | `answer == "yes"` compares object references. It passes a quick test with literals, which the compiler interns, and fails for the same text read from the user, so the menu never starts. | Compare contents with `"yes".equals(answer)` (literal first, so a null answer is simply false). | CS060 |
+| [Exception printed and swallowed](java/print-stack-trace/) | reliability | The IDE-generated `e.printStackTrace()` prints the error and carries on: `load` returns null as if the file were empty, and the caller crashes later, far from the cause. | Decide what the failure means: return the result directly and rethrow the exception wrapped with context. | CS061 |
+| [String built with += in a loop](java/string-concat-in-loop/) | efficiency | Each `+=` copies the whole line built so far into a new String, so joining n cells is O(n²) time and garbage. | Append to a `StringBuilder` and call `toString()` once. | CS010 |
+| [List.contains inside a loop](java/list-contains-in-loop/) | efficiency | `banned.contains(user)` scans the whole list for every user: O(users × banned). | Build a `HashSet` from the list once, before the loop; each lookup is then O(1) on average. | CS008 |
+| [Placeholder implementation shipped as real code](java/placeholder-implementation/) | slop | The comments admit the method is a stand-in, yet it prints and reports a successful payment. Callers cannot tell that no money moved. | Inject the real gateway and use it, or throw `UnsupportedOperationException` until it exists. | CS031 |
+
+### Go
+
+| Entry | Category | Why it is slop | Fix | Detected by |
+|---|---|---|---|---|
+| [defer inside a loop](go/defer-in-loop/) | reliability | `defer f.Close()` runs when `CountLines` returns, not after each file, so every file stays open until the loop ends; with enough paths the process runs out of file descriptors. | Move the per-file work into its own function, where `defer` closes each file in time (and the scanner's error is returned). | CS062 |
+| [errors.New(fmt.Sprintf(...))](go/errors-new-sprintf/) | slop | Two calls for what `fmt.Errorf` does in one, and the `%v` flattens the cause into text, so callers can no longer test it with `errors.Is(err, fs.ErrNotExist)`. | Use `fmt.Errorf` with `%w` to wrap the cause. | CS063 |
+| [String built with += in a loop](go/string-concat-in-loop/) | efficiency | Go strings are immutable: each `+=` allocates a new string and copies everything built so far, O(n²) for n cells. | Write to a `strings.Builder` and call `String()` once. | CS010 |
+| [slices.Contains inside a loop](go/slices-contains-in-loop/) | efficiency | `slices.Contains(banned, u)` scans the whole slice for every user: O(users × banned). | Build a `map[string]struct{}` once and test membership in O(1) on average. | CS008 |
+
 ## Measured
 
 Efficiency entries are backed by measurements, not only by the complexity argument. Python entries were run with `codeslop bench <entry>/slop.py -F <function> -a <entry>/clean.py` on generated inputs; times are medians on one machine, so read the ratio, not the absolute numbers.

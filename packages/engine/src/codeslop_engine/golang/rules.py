@@ -16,6 +16,7 @@ docs/rules.md, "Go"):
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from itertools import pairwise
 from typing import TYPE_CHECKING
@@ -49,7 +50,10 @@ def _blocks(root: Node) -> Iterator[Node]:
 @implements("CS002", *GO)
 def unreachable_code(ctx: TreeRuleContext, spec: RuleSpec):
     """Statements after `return`, `break`, `continue`, `goto` or `panic(…)` in the same block (go vet's
-    unreachable check; the compiler accepts them)."""
+    unreachable check; the compiler accepts them). Generated files (`// Code generated … DO NOT EDIT.`) are
+    skipped: lexer and parser generators emit such statements on purpose."""
+    if is_generated(ctx.source):
+        return
     for block in _blocks(ctx.root):
         stmts = syntax.statements(block)
         for index, stmt in enumerate(stmts[:-1]):
@@ -73,6 +77,14 @@ def unreachable_code(ctx: TreeRuleContext, spec: RuleSpec):
                     evidence=f"line {line}: {ctx.lines[line - 1].strip()}\n"
                              f"unreachable: lines {line_of(dead[0])}–{syntax.end_line_of(dead[-1])}")
             break
+
+
+_GENERATED = re.compile(r"^// Code generated .* DO NOT EDIT\.$", re.MULTILINE)
+
+
+def is_generated(source: str) -> bool:
+    """Go's convention for machine-written files (`go generate`, protoc, golex, stringer)."""
+    return bool(_GENERATED.search(source[:4000]))
 
 
 def _terminator(stmt: Node) -> str | None:
@@ -374,11 +386,19 @@ def _is_element_read(use: Node, seq: str) -> bool:
 
 @implements("CS009", *GO)
 def index_only_loop(ctx: TreeRuleContext, spec: RuleSpec):
-    for node in syntax.walk(ctx.root):
+    for info in ctx.functions:
+        yield from _index_only_loops(ctx, spec, info.node)
+
+
+def _index_only_loops(ctx: TreeRuleContext, spec: RuleSpec, func: Node) -> Iterator:
+    """Only over values declared as slices or arrays: ranging over a string yields runes, not the bytes
+    `s[i]` reads, so the rewrite would change the result."""
+    kinds = declared_kinds(func)
+    for node in syntax.walk_scope(func):
         if node.type != "for_statement":
             continue
         match = _index_loop(node)
-        if match is None:
+        if match is None or kinds.get(match[1]) != "slice":
             continue
         index, seq = match
         body = node.child_by_field_name("body")
@@ -490,8 +510,8 @@ def defer_in_loop(ctx: TreeRuleContext, spec: RuleSpec) -> Iterator:
         if node.type != "defer_statement":
             continue
         loop = _loop_around(node)
-        if loop is None:
-            continue
+        if loop is None or _leaves_after(node):
+            continue  # `defer …; break` / `defer …; return` defers once
         call = node.named_children[0] if node.named_children else None
         shown = _short(call, 60) if call is not None else "…"
         yield ctx.finding(
@@ -502,6 +522,16 @@ def defer_in_loop(ctx: TreeRuleContext, spec: RuleSpec) -> Iterator:
                        "runs at the end of each iteration, or release the resource explicitly at the end of the "
                        "body.",
             confidence=0.85, evidence=ctx.snippet(node, 1))
+
+
+def _leaves_after(defer: Node) -> bool:
+    """A `break` or `return` later in the same block: the loop does not come round again after this defer."""
+    holder = defer.parent
+    if holder is None:
+        return False
+    siblings = [c for c in holder.named_children if c.type not in syntax.COMMENT_TYPES]
+    after = siblings[siblings.index(defer) + 1:] if defer in siblings else []
+    return any(s.type in {"break_statement", "return_statement"} or _terminator(s) == "panic" for s in after)
 
 
 def _loop_around(node: Node) -> Node | None:

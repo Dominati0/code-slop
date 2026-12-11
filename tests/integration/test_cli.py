@@ -91,8 +91,8 @@ def test_missing_file_exits_2(cli):
 
 
 def test_unsupported_language_exits_2(cli, tmp_path):
-    source = tmp_path / "Main.java"
-    source.write_text("class Main {}\n")
+    source = tmp_path / "main.rs"
+    source.write_text("fn main() {}\n")
     result = cli("analyze", source)
     assert result.exit_code == 2
     assert "not supported yet" in result.stderr
