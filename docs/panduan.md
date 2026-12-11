@@ -143,7 +143,11 @@ codeslop analyze tugas.c                 # laporan ringkas
 codeslop analyze tugas.c --explain       # kode beranotasi + alasan + saran perbaikan
 codeslop analyze tugas.c -c              # (--show-code) kodemu dengan baris bermasalah ditandai
 codeslop analyze tugas.c -c --full-code  # tampilkan semua baris, tanpa menyembunyikan bagian bersih
+codeslop analyze tugas.c --fix           # perbaiki otomatis yang aman (tampilkan diff, lalu tanya dulu)
+codeslop analyze tugas.c --fix --yes     # langsung tulis perbaikannya tanpa bertanya
 ```
+
+`--fix` hanya memperbaiki hal yang pasti aman, misalnya `scanf("%s", nama)` menjadi `scanf("%49s", nama)` untuk `char nama[50]`. Sebelum menulis, Code Slop menunjukkan perubahannya (baris `-` yang lama, `+` yang baru) dan bertanya dulu. Daftar lengkapnya ada di [fixes.md](fixes.md).
 
 Bahasanya dikenali dari ekstensi file: `.py`, `.js`, `.ts`, `.c`, `.h`, `.cpp`, `.hpp`, dan sejenisnya. Kalau file ada di folder lain, tulis path-nya (`codeslop analyze ~/Documents/kuliah/tugas.c`) atau seret file dari Finder ke Terminal.
 

@@ -362,3 +362,48 @@ def test_plain_report_lists_strengths_and_rules_lists_checks(cli):
     assert "Done right (2, not part of the score)" in plain and "GP001" in plain
     rules = cli("rules").stdout
     assert "Good practices recognised" in rules and "bounded-scanf" in rules
+
+
+# ── --fix ────────────────────────────────────────────────────────────────────────────────────────────────
+
+LAB = """#include <stdio.h>
+
+int main(void) {
+    char name[50];
+    scanf("%s", name);
+    printf("%s\\n", name);
+    return 0;
+}
+"""
+
+
+def test_fix_shows_a_diff_and_writes_nothing_without_yes(cli, tmp_path):
+    lab = tmp_path / "a.c"
+    lab.write_text(LAB)
+    result = cli("analyze", lab, "--fix")
+    assert result.exit_code == 0
+    assert "Automatic fixes (1)" in result.stdout
+    assert '+    scanf("%49s", name);' in result.stdout
+    assert "Nothing was written" in result.stdout
+    assert lab.read_text() == LAB
+
+
+def test_fix_yes_writes_the_fixed_file(cli, tmp_path):
+    lab = tmp_path / "a.c"
+    lab.write_text(LAB)
+    result = cli("analyze", lab, "--fix", "--yes")
+    assert result.exit_code == 0
+    assert "Fixed 1 finding" in result.stdout
+    assert 'scanf("%49s", name);' in lab.read_text()
+
+
+def test_fix_json_lists_the_edits(cli, tmp_path):
+    lab = tmp_path / "a.c"
+    lab.write_text(LAB)
+    result = cli("analyze", lab, "--fix", "--format", "json")
+    payload = json.loads(result.stdout)
+    applied = payload["fixes"]["applied"]
+    assert [f["rule_id"] for f in applied] == ["CS028"]
+    assert applied[0]["edits"] == [{"start": {"line": 5, "column": 13}, "end": {"line": 5, "column": 13},
+                                    "text": "49"}]
+    assert lab.read_text() == LAB

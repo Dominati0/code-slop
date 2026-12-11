@@ -17,6 +17,11 @@ All notable changes to this project are documented here. The format follows
   constructors). CS012 in C/C++ also reports `if (c) return 1; else return 0;`.
 
 ### Added
+- **`codeslop analyze --fix`**: repairs the findings whose fix is mechanical and safe (unbounded `scanf` /
+  `gets` / `sprintf` / `strcpy` into declared arrays, oversized widths, `strlen` in loop conditions, `std::endl`
+  in loops, NULL tests before `free`, unused includes and imports, bare `except:`, `sorted(xs)[0]`, redundant
+  conversions). Shows a diff and writes only after confirmation or `--yes`; re-analyses (and for C/C++
+  compiles) the result first. JSON output carries the edits. See `docs/fixes.md`.
 - **Slop corpus** (`tests/fixtures/slop-corpus/`): 39 annotated slop/clean pairs in Python, JavaScript,
   TypeScript, C and C++, each with why it is slop, a clean rewrite and how Code Slop detects it; efficiency
   entries carry measurements. `benchmarks/slop_corpus.py` scores it and regenerates its README.

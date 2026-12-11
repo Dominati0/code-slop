@@ -17,6 +17,8 @@ codeslop analyze main.py                 # terminal report
 codeslop analyze main.py --explain       # annotated code + evidence, rationale, fixes, complexity reasoning
 codeslop analyze main.py --show-code     # your code, with the lines to fix marked and the fix under each
 codeslop analyze big.py --full-code      # the same, without hiding clean stretches of long files
+codeslop analyze lab.c --fix             # repair what is safe to repair: shows a diff, asks before writing
+codeslop analyze lab.c --fix --yes       # ...and writes without asking
 codeslop analyze main.py --format json   # JSON report on stdout
 codeslop analyze src/ -o report.json     # analyse a directory, also write JSON to a file
 cat main.py | codeslop analyze -         # read from stdin (Python by default)
@@ -46,6 +48,13 @@ width that fits the buffer, `fgets(buf, sizeof buf, …)`, a checked `malloc` or
 ([docs/strengths.md](../../docs/strengths.md)).
 Everything comes from the engine's report, so the listing always agrees with
 `--format json`. A file with a syntax error shows the failing line instead.
+
+`--fix` repairs only the findings whose fix is mechanical and fully visible in the file (an unbounded
+`scanf("%s", buf)` into a declared `char buf[50]` becomes `%49s`, `if (p) free(p);` becomes `free(p);`,
+an unused import goes). It prints each fix and a diff, re-analyses the result (and, for C/C++, runs the
+installed compiler with `-fsyntax-only`), and writes the file only after a `y` at the prompt or with `--yes`.
+Without a terminal and without `--yes`, nothing is written. The list of fixes and their conditions:
+[docs/fixes.md](../../docs/fixes.md).
 
 Directories are searched recursively for Python, JavaScript, TypeScript, C and
 C++ files (`.py`, `.pyi`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts`,

@@ -98,11 +98,13 @@ Requirements: Python 3.11+ and [uv](https://docs.astral.sh/uv/).
 uv sync
 uv run codeslop analyze examples/sloppy.py             # terminal report
 uv run codeslop analyze examples/sloppy.py --explain   # with evidence, rationale and fixes
+uv run codeslop analyze examples/sloppy.c --fix        # repair what can be repaired safely (shows a diff first)
 uv run codeslop analyze src/ --format json             # JSON for tooling
 uv run codeslop analyze src/ --fail-under 80           # quality gate for CI
 uv run codeslop bench slow.py -F dedupe --against fast.py  # measure two versions in a sandbox
 ```
 
+What `--fix` repairs, and when it refuses: [docs/fixes.md](docs/fixes.md).
 Full CLI reference, exit codes and the JSON shape: [apps/cli/README.md](apps/cli/README.md).
 
 The engine can also be used as a library:
