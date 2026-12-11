@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ErrorMessage, Loading } from "../components/StatusMessage";
+import { BROWSER_ENGINE } from "../lib/api";
 import { capitalize, shortLanguage } from "../lib/format";
 import { GITHUB_URL } from "../lib/links";
 import { useHealth } from "../lib/useHealth";
@@ -181,6 +182,8 @@ export default function Docs() {
             or any OpenAI-compatible API (OpenAI, or a local server such as Ollama or LM Studio). Keys stay on the
             server. {health && (health.ai.enabled ? (
               <>This server uses <b>{health.ai.destination}</b> with model <span className="font-mono">{health.ai.model}</span>.</>
+            ) : BROWSER_ENGINE ? (
+              <>This in-browser version has <b>no AI</b>: your code never leaves your computer.</>
             ) : (
               <>AI features are <b>off</b> on this server.</>
             ))}
@@ -220,7 +223,7 @@ CODESLOP_AI_BASE_URL=http://localhost:11434/v1`}</Code>
               (health.benchmarks.enabled ? (
                 <>Benchmarks are <b>on</b> for this server.</>
               ) : (
-                <>Benchmarks are <b>off</b> on this server; run them locally with the CLI.</>
+                <>Benchmarks are <b>off</b> {BROWSER_ENGINE ? "in this in-browser version" : "on this server"}; run them locally with the CLI.</>
               ))}
           </p>
           <Code>{`uv run codeslop bench slow.py -F dedupe --sizes 100,1000,10000 --against fast.py`}</Code>
@@ -276,10 +279,17 @@ uv run codeslop analyze src/ --fail-under 80 # CI quality gate`}</Code>
           <Code>{`curl -s localhost:8000/api/v1/analyze \\
   -H 'content-type: application/json' \\
   -d '{"source": "def f(a=[]):\\n    return a\\n"}'`}</Code>
-          <p>
-            Interactive reference: <a className="underline underline-offset-4" href="/api/docs">/api/docs</a>. Requests are
-            rate limited per client (60 requests per minute by default, 10 for AI endpoints) and sources above 200 KB are rejected.
-          </p>
+          {BROWSER_ENGINE ? (
+            <p>
+              This in-browser version has no API server: the engine runs inside this page. Run the API yourself (see
+              the README) to use these endpoints. Sources above 200 KB are rejected here too.
+            </p>
+          ) : (
+            <p>
+              Interactive reference: <a className="underline underline-offset-4" href="/api/docs">/api/docs</a>. Requests are
+              rate limited per client (60 requests per minute by default, 10 for AI endpoints) and sources above 200 KB are rejected.
+            </p>
+          )}
         </Section>
 
         <Section id="languages" title="Supported languages">

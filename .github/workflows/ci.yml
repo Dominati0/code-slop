@@ -22,6 +22,9 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run pytest
+      - name: Engine tests through the browser build's Tree-sitter bridge
+        if: matrix.python-version == '3.13'
+        run: uv run python apps/web/engine/check_shim.py
 
   web:
     runs-on: ubuntu-latest
@@ -38,6 +41,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npm run build:pages
 
   vscode:
     runs-on: ubuntu-latest

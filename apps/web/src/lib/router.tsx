@@ -2,18 +2,29 @@
 import { useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from "react";
 
 const NAVIGATE_EVENT = "codeslop:navigate";
+// The app may be served under a sub-path (GitHub Pages: /code-slop/). Routes stay "/analyze" etc.
+const BASE = import.meta.env.BASE_URL.replace(/\/+$/, "");
+
+export function withBase(to: string): string {
+  return BASE + to;
+}
+
+function currentRoute(): string {
+  const path = window.location.pathname;
+  return BASE && path.startsWith(BASE) ? path.slice(BASE.length) || "/" : path;
+}
 
 export function navigate(to: string): void {
-  if (to === window.location.pathname + window.location.hash) return;
-  window.history.pushState({}, "", to);
+  if (to === currentRoute() + window.location.hash) return;
+  window.history.pushState({}, "", withBase(to));
   window.dispatchEvent(new Event(NAVIGATE_EVENT));
   window.scrollTo?.(0, 0);
 }
 
 export function usePathname(): string {
-  const [path, setPath] = useState(window.location.pathname);
+  const [path, setPath] = useState(currentRoute());
   useEffect(() => {
-    const update = () => setPath(window.location.pathname);
+    const update = () => setPath(currentRoute());
     window.addEventListener("popstate", update);
     window.addEventListener(NAVIGATE_EVENT, update);
     return () => {
@@ -32,5 +43,5 @@ export function Link({ href, onClick, ...rest }: AnchorHTMLAttributes<HTMLAnchor
     event.preventDefault();
     navigate(href);
   };
-  return <a href={href} onClick={handle} {...rest} />;
+  return <a href={href.startsWith("/") ? withBase(href) : href} onClick={handle} {...rest} />;
 }

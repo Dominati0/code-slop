@@ -231,3 +231,4 @@ node_modules/
 !.env.example
 .DS_Store
 !apps/web/src/lib/
+apps/web/.pages-public/

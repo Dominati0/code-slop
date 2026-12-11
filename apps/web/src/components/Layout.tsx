@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BROWSER_ENGINE } from "../lib/api";
 import { GITHUB_URL } from "../lib/links";
 import { Link, usePathname } from "../lib/router";
 
@@ -39,6 +40,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <footer className="border-t border-neutral-200">
         <p className="mx-auto max-w-7xl px-4 py-4 font-mono text-xs text-neutral-500">
           Less code. Less complexity. Better engineering. · MIT licensed
+          {BROWSER_ENGINE && " · Runs in your browser: your code is never uploaded"}
         </p>
       </footer>
     </div>

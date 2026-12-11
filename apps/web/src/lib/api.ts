@@ -12,6 +12,9 @@ import type {
   Methodology,
 } from "./types";
 
+/** True in the static build (GitHub Pages): the engine runs in the browser and there is no API server. */
+export const BROWSER_ENGINE = import.meta.env.VITE_ENGINE === "browser";
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -21,6 +24,17 @@ export class ApiError extends Error {
     this.name = "ApiError";
   }
 }
+
+async function inBrowser<T>(method: "health" | "methodology" | "analyze" | "compare", ...args: (string | null)[]) {
+  const { callEngine, EngineCallError } = await import("./engine/client");
+  try {
+    return await callEngine<T>(method, ...args);
+  } catch (err) {
+    throw err instanceof EngineCallError ? new ApiError(err.message, err.status) : err;
+  }
+}
+
+const NOT_IN_BROWSER = "This feature needs the Code Slop server. The in-browser version does static analysis only.";
 
 async function request<T>(path: string, init: RequestInit | undefined, fetchImpl: typeof fetch): Promise<T> {
   let response: Response;
@@ -48,10 +62,12 @@ async function errorMessage(response: Response): Promise<string> {
 }
 
 export function getHealth(fetchImpl: typeof fetch = fetch): Promise<Health> {
+  if (BROWSER_ENGINE) return inBrowser<Health>("health");
   return request<Health>("/api/v1/health", undefined, fetchImpl);
 }
 
 export function getMethodology(fetchImpl: typeof fetch = fetch): Promise<Methodology> {
+  if (BROWSER_ENGINE) return inBrowser<Methodology>("methodology");
   return request<Methodology>("/api/v1/methodology", undefined, fetchImpl);
 }
 
@@ -61,6 +77,7 @@ export function analyzeSource(
   language: Language = "python",
   fetchImpl: typeof fetch = fetch,
 ): Promise<AnalysisReport> {
+  if (BROWSER_ENGINE) return inBrowser<AnalysisReport>("analyze", source, filename, language);
   return request<AnalysisReport>(
     "/api/v1/analyze",
     {
@@ -73,6 +90,7 @@ export function analyzeSource(
 }
 
 function postJson<T>(path: string, body: unknown, fetchImpl: typeof fetch): Promise<T> {
+  if (BROWSER_ENGINE) return Promise.reject(new ApiError(NOT_IN_BROWSER, 503));
   return request<T>(
     path,
     { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
@@ -87,6 +105,7 @@ export function compareSources(
   filename: string | null,
   fetchImpl: typeof fetch = fetch,
 ): Promise<Comparison> {
+  if (BROWSER_ENGINE) return inBrowser<Comparison>("compare", original, proposed, filename);
   return postJson<Comparison>("/api/v1/compare", { original, proposed, filename }, fetchImpl);
 }
 
