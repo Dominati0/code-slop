@@ -290,8 +290,11 @@ def _bytes(n: int) -> str:
 
 def render_benchmark(console: Console, payload: dict, *, original_name: str, proposed_name: str | None) -> None:
     spec = payload["spec"]
+    program = "language" in payload  # a whole C/C++ program run on stdin
     console.print()
-    console.rule(Text(f" benchmark: {spec['function']}({spec['input_kind']}) ", style="bold"), align="left")
+    title = (f" benchmark: program on stdin ({spec['input_kind']}, {spec['optimization']}, {spec['runs']} runs) "
+             if program else f" benchmark: {spec['function']}({spec['input_kind']}) ")
+    console.rule(Text(title, style="bold"), align="left")
     runs = [(original_name, payload["original"])]
     if proposed_name:
         runs.append((proposed_name, payload["proposed"]))
@@ -302,7 +305,10 @@ def render_benchmark(console: Console, payload: dict, *, original_name: str, pro
             size = f" at n={e['n']}" if e.get("n") is not None else ""
             console.print(f"[bold red]{name}[/]: {e['error']}{where}{size}: {e['message']}", highlight=False)
     table = Table(box=None, pad_edge=False, header_style="dim")
-    table.add_column("n", justify="right")
+    files = program and bool(spec.get("stdin_files"))
+    if files:
+        table.add_column("input")
+    table.add_column("input bytes" if files else "n", justify="right")
     for name, _ in runs:
         table.add_column(f"time · {Path(name).name}", justify="right")
         table.add_column("peak mem", justify="right")
@@ -313,7 +319,8 @@ def render_benchmark(console: Console, payload: dict, *, original_name: str, pro
     rows_b = payload["proposed"]["results"] if proposed_name else []
     compared = {row["n"]: row for row in payload.get("sizes", [])}
     for i, a in enumerate(rows_a):
-        cells = [f"{a['n']:,}", _duration(a["median_ns"]), _bytes(a["peak_memory_bytes"])]
+        cells = [a["output"].get("input") or ""] if files else []
+        cells += [f"{a['n']:,}", _duration(a["median_ns"]), _bytes(a["peak_memory_bytes"])]
         if proposed_name:
             b = rows_b[i] if i < len(rows_b) else None
             cells += [_duration(b["median_ns"]), _bytes(b["peak_memory_bytes"])] if b else ["–", "–"]
@@ -328,7 +335,8 @@ def render_benchmark(console: Console, payload: dict, *, original_name: str, pro
             console.print(f"observed growth · {Path(name).name}: time ∝ n^{growth['exponent']} "
                           f"over n={growth['sizes_used'][0]:,}–{growth['sizes_used'][-1]:,}", highlight=False)
     isolation = "network isolated" if payload["network_isolated"] else "[yellow]network NOT isolated on this machine[/]"
-    console.print(f"[dim]sandboxed process · {isolation}[/]")
+    console.print(f"[dim]{'built and run with CPU, memory and time limits' if program else 'sandboxed process'}"
+                  f" · {isolation}[/]")
     for note in payload["notes"]:
         console.print(f"[dim]· {note}[/]", highlight=False)
 

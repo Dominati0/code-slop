@@ -21,11 +21,11 @@ import typer
 from codeslop_bench import (
     INPUT_KINDS,
     BenchmarkSpec,
-    BenchmarkSpecError,
     SandboxError,
     benchmark,
     compare_benchmarks,
 )
+from codeslop_bench.program import ProgramSpec, benchmark_program
 from codeslop_bench.runner import NOTES as BENCH_NOTES
 from codeslop_engine import AnalysisReport, SourceTooLargeError, UnsupportedLanguageError, all_rules, analyze
 from codeslop_engine.strengths import all_checks
@@ -248,37 +248,62 @@ def rules_command() -> None:
 
 @app.command("bench")
 def bench_command(
-    path: Annotated[Path, typer.Argument(help="Python file containing the function.")],
-    function: Annotated[str, typer.Option("--function", "-F", help="Top-level function taking one argument.")],
+    path: Annotated[Path, typer.Argument(help="Python file containing the function, or a C/C++ program.")],
+    function: Annotated[
+        str | None, typer.Option("--function", "-F", help="Python: top-level function taking one argument. "
+                                 "Not used for C/C++, where the whole program runs.")
+    ] = None,
     input_kind: Annotated[
-        str, typer.Option("--input", "-i", help=f"Generated input: {', '.join(INPUT_KINDS)}.")
+        str, typer.Option("--input", "-i", help=f"Generated input: {', '.join(INPUT_KINDS)}. A C/C++ program "
+                          "reads it on stdin: n on the first line, then the values.")
     ] = "list[int]",
-    sizes: Annotated[str, typer.Option(help="Comma-separated input sizes, increasing.")] = "100,1000,10000",
+    sizes: Annotated[
+        str | None, typer.Option(help="Comma-separated input sizes, increasing (default 100,1000,10000 for "
+                                 "Python, 1000,10000,100000 for C/C++).")
+    ] = None,
     against: Annotated[
         Path | None, typer.Option("--against", "-a", help="Second version to run on identical inputs.")
     ] = None,
+    stdin_files: Annotated[
+        list[Path] | None, typer.Option("--stdin", help="C/C++: run on this input file instead of generated "
+                                        "input. Repeat for several sizes, smallest first.")
+    ] = None,
+    runs: Annotated[int, typer.Option("--runs", help="C/C++: runs per input size (median is reported).",
+                                      min=1, max=50)] = 5,
+    optimization: Annotated[
+        str, typer.Option("--opt", help="C/C++: compiler optimisation level (0, 1, 2, 3 or s).")
+    ] = "0",
     output_format: Annotated[OutputFormat, typer.Option("--format", "-f", help="Report format on stdout.")] = (
         OutputFormat.text
     ),
 ) -> None:
-    """Measure a function's time, memory and output in a sandboxed process, optionally against another version."""
+    """Measure time, memory and output in an isolated process: a Python function, or a whole C/C++ program on
+    stdin. Optionally compare against another version on identical inputs."""
     err = Console(stderr=True)
+    language = codeslop_engine.detect_language(path.name)
     try:
-        spec = BenchmarkSpec(function=function, input_kind=input_kind,
-                             sizes=tuple(int(s) for s in sizes.split(",") if s.strip()))
-        original = read_source(path)
-        if against is None:
-            run, isolated = benchmark(original, spec)
-            payload = {"spec": {**spec.__dict__, "sizes": list(spec.sizes)}, "original": run.to_dict(),
-                       "network_isolated": isolated, "notes": BENCH_NOTES}
-            failed = not run.ok
+        if language in ("c", "cpp"):
+            payload, failed = _bench_program(path, language, input_kind, sizes, against, stdin_files or [], runs,
+                                             optimization, function)
+        elif stdin_files or optimization != "0" or runs != 5:
+            raise InputError("--stdin, --runs and --opt are for C/C++ programs")
         else:
-            result = compare_benchmarks(original, read_source(against), spec)
-            payload = result.to_dict()
-            failed = not (result.original.ok and result.proposed.ok) or result.all_outputs_match is False
+            if function is None:
+                raise InputError("--function is required for a Python file")
+            spec = BenchmarkSpec(function=function, input_kind=input_kind,
+                                 sizes=_parse_sizes(sizes or "100,1000,10000"))
+            original = read_source(path)
+            if against is None:
+                run, isolated = benchmark(original, spec)
+                payload = {"spec": {**spec.__dict__, "sizes": list(spec.sizes)}, "original": run.to_dict(),
+                           "network_isolated": isolated, "notes": BENCH_NOTES}
+                failed = not run.ok
+            else:
+                result = compare_benchmarks(original, read_source(against), spec)
+                payload = result.to_dict()
+                failed = not (result.original.ok and result.proposed.ok) or result.all_outputs_match is False
     except ValueError as exc:  # includes BenchmarkSpecError and bad --sizes
-        message = str(exc) if isinstance(exc, BenchmarkSpecError) else "--sizes must be comma-separated integers."
-        err.print(f"[bold red]error:[/] {message}", highlight=False)
+        err.print(f"[bold red]error:[/] {exc}", highlight=False)
         raise typer.Exit(EXIT_INPUT_ERROR) from None
     except InputError as exc:
         err.print(f"[bold red]error:[/] {exc}", highlight=False)
@@ -292,6 +317,33 @@ def bench_command(
     else:
         render_benchmark(Console(), payload, original_name=str(path), proposed_name=str(against) if against else None)
     raise typer.Exit(EXIT_BENCH_FAILED if failed else EXIT_OK)
+
+
+def _parse_sizes(sizes: str) -> tuple[int, ...]:
+    try:
+        return tuple(int(s) for s in sizes.split(",") if s.strip())
+    except ValueError:
+        raise ValueError("--sizes must be comma-separated integers.") from None
+
+
+def _bench_program(path: Path, language: str, input_kind: str, sizes: str | None, against: Path | None,
+                   stdin_files: list[Path], runs: int, optimization: str, function: str | None,
+                   ) -> tuple[dict[str, Any], bool]:
+    if function is not None:
+        raise InputError("--function is for Python; a C/C++ benchmark runs the whole program")
+    if stdin_files and sizes:
+        raise InputError("give either --sizes (generated input) or --stdin files, not both")
+    if against is not None and codeslop_engine.detect_language(against.name) != language:
+        raise InputError(f"{against}: --against must be in the same language as {path}")
+    spec = ProgramSpec(input_kind=input_kind, sizes=_parse_sizes(sizes or "1000,10000,100000"),
+                       stdin_files=tuple(str(p) for p in stdin_files), runs=runs, optimization=optimization)
+    payload = benchmark_program(read_source(path), language, spec,
+                                against=read_source(against) if against is not None else None,
+                                include_dir=str(path.resolve().parent), names=(str(path), str(against)))
+    proposed = payload.get("proposed")
+    failed = not payload["original"]["ok"] or (proposed is not None and not proposed["ok"]) \
+        or payload.get("all_outputs_match") is False
+    return payload, failed
 
 
 def _run(paths: list[Path], language: str | None = None, sources: list[str] | None = None) -> list[AnalysisReport]:

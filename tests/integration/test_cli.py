@@ -441,3 +441,61 @@ def test_fix_prove_reports_a_measured_speedup(cli, tmp_path):
 
 def test_prove_needs_fix(cli):
     assert cli("analyze", SLOPPY, "--prove").exit_code == 2
+
+
+# --- codeslop bench on C/C++ programs ------------------------------------------------------------
+
+C_SLOW = (
+    "#include <stdio.h>\nint a[100000];\nint main(void){int n; if(scanf(\"%d\",&n)!=1) return 1;\n"
+    "for(int i=0;i<n;i++) scanf(\"%d\",&a[i]); int d=0;\n"
+    "for(int i=0;i<n;i++){int dup=0; for(int j=0;j<i;j++) if(a[j]==a[i]){dup=1;break;} if(!dup) d++;}\n"
+    "printf(\"%d\\n\",d); return 0;}\n"
+)
+C_FAST = (
+    "#include <stdio.h>\nint a[100000]; char seen[100000];\nint main(void){int n; if(scanf(\"%d\",&n)!=1) return 1;\n"
+    "for(int i=0;i<n;i++) scanf(\"%d\",&a[i]); int d=0;\n"
+    "for(int i=0;i<n;i++) if(!seen[a[i]]){seen[a[i]]=1; d++;}\nprintf(\"%d\\n\",d); return 0;}\n"
+)
+needs_cc = pytest.mark.skipif(not __import__("shutil").which("cc") and not __import__("shutil").which("gcc"),
+                              reason="no C compiler")
+
+
+@pytest.fixture
+def c_versions(tmp_path):
+    slow, fast = tmp_path / "slow.c", tmp_path / "fast.c"
+    slow.write_text(C_SLOW)
+    fast.write_text(C_FAST)
+    return slow, fast
+
+
+@needs_cc
+def test_bench_c_program_against_faster_version(cli, c_versions):
+    slow, fast = c_versions
+    result = cli("bench", slow, "--against", fast, "--sizes", "100,1000,5000", "--runs", "2")
+    assert result.exit_code == 0, result.output
+    assert "program on stdin" in result.stdout and "same output" in result.stdout
+    assert "observed growth · slow.c" in result.stdout
+
+
+@needs_cc
+def test_bench_c_json_and_stdin_files(cli, c_versions, tmp_path):
+    slow, _ = c_versions
+    data = tmp_path / "case1.txt"
+    data.write_text("4\n1 2 2 3\n")
+    result = cli("bench", slow, "--stdin", data, "--runs", "1", "--format", "json")
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.stdout)
+    assert payload["language"] == "c" and payload["original"]["results"][0]["output"]["input"] == "case1.txt"
+
+
+@needs_cc
+def test_bench_c_input_errors(cli, c_versions, tmp_path):
+    slow, _ = c_versions
+    assert cli("bench", slow, "-F", "main").exit_code == 2
+    assert cli("bench", slow, "--sizes", "10", "--stdin", slow).exit_code == 2
+    assert cli("bench", slow, "--opt", "7").exit_code == 2
+    other = tmp_path / "other.py"
+    other.write_text("def f(x):\n    return x\n")
+    assert cli("bench", slow, "--against", other).exit_code == 2
+    assert cli("bench", other, "--runs", "3", "-F", "f").exit_code == 2
+    assert cli("bench", other).exit_code == 2  # Python needs --function
