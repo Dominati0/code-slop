@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 
 from codeslop_engine import AnalysisReport, Finding, RuleSpec, get_rule, rule_languages
@@ -339,6 +340,84 @@ def render_benchmark(console: Console, payload: dict, *, original_name: str, pro
                   f" · {isolation}[/]")
     for note in payload["notes"]:
         console.print(f"[dim]· {note}[/]", highlight=False)
+
+
+# ── Score history (analyze --record, codeslop history) ─────────────────────────
+
+
+def _local(stamp: str) -> str:
+    """A recorded UTC time shown in this machine's time zone."""
+    try:
+        return datetime.fromisoformat(stamp).astimezone().strftime("%Y-%m-%d %H:%M")
+    except ValueError:
+        return stamp[:16]
+
+
+def _delta(change: float) -> Text:
+    if abs(change) < 0.05:
+        return Text("±0", style="dim")
+    return Text(f"{change:+.1f}", style="green" if change > 0 else "red")
+
+
+def render_recorded(console: Console, result, path: Path) -> None:
+    """One line per recorded file after `analyze --record`."""
+    if not result.added and not result.unchanged:
+        return
+    console.print()
+    for entry in result.added:
+        line = Text.assemble(("recorded ", "dim"), entry["file"], f"  {entry['score']:.1f}")
+        before = result.previous.get(entry["file"])
+        if before is not None:
+            line.append(f"  (was {before:.1f}, ")
+            line.append_text(_delta(entry["score"] - before))
+            line.append(")")
+        console.print(line, highlight=False)
+    if result.unchanged:
+        console.print(f"[dim]unchanged since the last record, not added: {', '.join(result.unchanged)}[/]",
+                      highlight=False)
+    console.print(f"[dim]history: {path} · see it with `codeslop history`[/]", highlight=False)
+
+
+def render_history(console: Console, grouped: dict, path: Path, *, detailed: bool = False) -> None:
+    from .history import sparkline, summary
+
+    if not grouped:
+        console.print(f"No score history yet in {path}. Record runs with `codeslop analyze FILE --record`.",
+                      highlight=False)
+        return
+    console.print()
+    console.rule(Text(" score history ", style="bold"), align="left")
+    if detailed:
+        (name, runs), = grouped.items()
+        console.print(Text(name, style="bold"))
+        table = Table(box=None, pad_edge=False, header_style="dim")
+        for col, justify in (("recorded", "left"), ("tag", "left"), ("score", "right"), ("change", "right"),
+                             ("findings", "right"), ("high/med/low", "right")):
+            table.add_column(col, justify=justify)
+        previous = None
+        for run in runs:
+            sev = run.get("severity", {})
+            table.add_row(_local(run["time"]), run.get("tag") or "", f"{run['score']:.1f}",
+                          _delta(run["score"] - previous) if previous is not None else Text(""),
+                          str(run.get("findings", "")),
+                          f"{sev.get('high', 0)}/{sev.get('medium', 0)}/{sev.get('low', 0)}")
+            previous = run["score"]
+        console.print(Padding(table, (1, 0, 0, 2)))
+        console.print(Padding(Text(sparkline([r["score"] for r in runs], 60)), (1, 0, 0, 2)))
+    else:
+        table = Table(box=None, pad_edge=False, header_style="dim")
+        for col, justify in (("file", "left"), ("runs", "right"), ("first", "right"), ("last", "right"),
+                             ("best", "right"), ("change", "right"), ("trend", "left"), ("last recorded", "left")):
+            table.add_column(col, justify=justify)
+        for name, runs in grouped.items():
+            s = summary(runs)
+            table.add_row(name, str(s["runs"]), f"{s['first']:.1f}", f"{s['last']:.1f}", f"{s['best']:.1f}",
+                          _delta(s["change"]), sparkline([r["score"] for r in runs]),
+                          _local(s["last_time"]))
+        console.print(table)
+    console.print(f"[dim]{path} · local time · scores from engine versions "
+                  f"{', '.join(sorted({r.get('engine_version', '?') for runs in grouped.values() for r in runs}))}"
+                  "[/]", highlight=False)
 
 
 # ── Annotated source listing (--show-code) ────────────────────────────────────

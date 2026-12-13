@@ -31,10 +31,18 @@ from codeslop_engine import AnalysisReport, SourceTooLargeError, UnsupportedLang
 from codeslop_engine.strengths import all_checks
 from rich.console import Console
 
-from . import __version__, fixing
+from . import __version__, fixing, history
 from . import learn as learning
 from .files import InputError, collect_files, read_source
-from .render import FULL_LISTING_MAX_LINES, render_benchmark, render_report, render_rules, render_summary
+from .render import (
+    FULL_LISTING_MAX_LINES,
+    render_benchmark,
+    render_history,
+    render_recorded,
+    render_report,
+    render_rules,
+    render_summary,
+)
 
 EXIT_OK, EXIT_GATE_FAILED, EXIT_INPUT_ERROR, EXIT_SYNTAX_ERROR, EXIT_BENCH_FAILED = 0, 1, 2, 3, 4
 SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3}
@@ -144,6 +152,17 @@ def analyze_command(
         Path | None, typer.Option("--prove-input", help="With --prove, the standard input to run a C/C++ program "
                                   "on (default: empty).")
     ] = None,
+    record: Annotated[
+        bool, typer.Option("--record", help="Add each file's score to the score history (see `codeslop history`). "
+                           "Unchanged files are not added again.")
+    ] = False,
+    tag: Annotated[
+        str | None, typer.Option("--tag", help="With --record, label these runs, e.g. an assignment: tugas-3.")
+    ] = None,
+    history_file: Annotated[
+        Path | None, typer.Option("--history", help="History file (default: $CODESLOP_HISTORY, else "
+                                  ".codeslop/history.jsonl in the current folder).")
+    ] = None,
 ) -> None:
     """Analyse source files and report findings, metrics and a quality score."""
     err = Console(stderr=True)
@@ -156,6 +175,9 @@ def analyze_command(
 
     if (prove or prove_input) and not fix:
         err.print("[bold red]error:[/] --prove needs --fix", highlight=False)
+        raise typer.Exit(EXIT_INPUT_ERROR)
+    if tag is not None and not record:
+        err.print("[bold red]error:[/] --tag needs --record", highlight=False)
         raise typer.Exit(EXIT_INPUT_ERROR)
     fixes = [fixing.plan(src, r) if r.parsed else None for r, src in zip(reports, sources, strict=True)] \
         if fix else []
@@ -195,6 +217,9 @@ def analyze_command(
             console.print(f"\nJSON report written to {output}", highlight=False)
     if fix:
         _apply_fixes(reports, fixes, yes=yes, quiet=output_format is OutputFormat.json)
+    if record:
+        _record(reports, sources, history.history_path(history_file), tag,
+                Console(stderr=output_format is OutputFormat.json))
 
     raise typer.Exit(_exit_code(reports, fail_under, fail_on))
 
@@ -238,6 +263,48 @@ def _apply_fixes(reports: list[AnalysisReport], fixes: list, *, yes: bool, quiet
             continue
         count = sum(not f.support for f in result.applied)
         console.print(f"[bold green]Fixed {count} finding{'s' if count != 1 else ''} in {name}.[/]", highlight=False)
+
+
+def _record(reports: list[AnalysisReport], sources: list[str], path: Path, tag: str | None,
+            console: Console) -> None:
+    try:
+        result = history.record(reports, sources, path, tag)
+    except history.HistoryError as exc:
+        Console(stderr=True).print(f"[bold red]error:[/] {exc}", highlight=False)
+        raise typer.Exit(EXIT_INPUT_ERROR) from None
+    render_recorded(console, result, path)
+
+
+@app.command("history")
+def history_command(
+    paths: Annotated[
+        list[Path] | None, typer.Argument(help="Files or folders to show (default: everything recorded).")
+    ] = None,
+    tag: Annotated[str | None, typer.Option("--tag", help="Only runs recorded with this tag.")] = None,
+    history_file: Annotated[
+        Path | None, typer.Option("--history", help="History file (default: $CODESLOP_HISTORY, else "
+                                  ".codeslop/history.jsonl in the current folder).")
+    ] = None,
+    output_format: Annotated[OutputFormat, typer.Option("--format", "-f", help="Report format on stdout.")] = (
+        OutputFormat.text
+    ),
+) -> None:
+    """Show how each file's quality score changed over the runs recorded with `analyze --record`."""
+    path = history.history_path(history_file)
+    try:
+        entries = history.load(path)
+    except history.HistoryError as exc:
+        Console(stderr=True).print(f"[bold red]error:[/] {exc}", highlight=False)
+        raise typer.Exit(EXIT_INPUT_ERROR) from None
+    keys = [history.file_key(str(p), path) for p in paths] if paths else None
+    grouped = history.select(entries, keys, tag)
+    if output_format is OutputFormat.json:
+        sys.stdout.write(json.dumps({"history_file": str(path), "files": [
+            {"file": f, **history.summary(runs), "entries": runs} for f, runs in grouped.items()]}, indent=2,
+            ensure_ascii=False) + "\n")
+    else:
+        render_history(Console(), grouped, path, detailed=bool(paths) and len(grouped) == 1)
+    raise typer.Exit(EXIT_OK)
 
 
 @app.command("rules")
