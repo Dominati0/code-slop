@@ -460,3 +460,153 @@ _l("CS043",
    *_FIX,
    python=("r = requests.get(url)", "try:\n    r = requests.get(url, timeout=10)\nexcept requests.Timeout:\n"
                                     "    print(\"server did not answer\")"))
+
+# ── C lab rules (CS044–CS057) ───────────────────────────────────────────────────────────────────────────────
+
+_l("CS044",
+   "An array declared `int a[5]` has exactly five elements: `a[0]` to `a[4]`. `a[5]` is already outside it. A loop "
+   "`for (i = 0; i <= 5; i++)` or `for (i = 1; i <= 5; i++)` touches `a[5]` and writes over whatever lives next "
+   "in memory. Count from 0 and stop with `<`, not `<=`. In a 2D array `m[3][4]` each index has its own limit.",
+   "Array yang dideklarasikan `int a[5]` punya tepat lima elemen: `a[0]` sampai `a[4]`. `a[5]` sudah di luar "
+   "array. Perulangan `for (i = 0; i <= 5; i++)` atau `for (i = 1; i <= 5; i++)` menyentuh `a[5]` dan menimpa "
+   "data lain di memori. Mulai dari 0 dan berhenti dengan `<`, bukan `<=`. Di array 2D `m[3][4]`, setiap indeks "
+   "punya batasnya sendiri.",
+   "Fix the loop bounds.", "Perbaiki batas perulangannya.",
+   c=("int nilai[5];\nfor (int i = 1; i <= 5; i++) {\n    scanf(\"%d\", &nilai[i]);\n}",
+      "int nilai[5];\nfor (int i = 0; i < 5; i++) {\n    scanf(\"%d\", &nilai[i]);\n}"))
+_l("CS045",
+   "A local variable in C starts with whatever bytes were left in memory, not 0. `int sum; sum += x;` adds to "
+   "garbage, so the answer changes from run to run (and may look right on your computer but fail on the judge). "
+   "Give every counter, sum and counting array a start value: `int sum = 0;`, `int cnt[26] = {0};`.",
+   "Variabel lokal di C berisi sisa data di memori, bukan 0. `int sum; sum += x;` menambah ke nilai sampah, jadi "
+   "hasilnya bisa berubah tiap kali dijalankan (bisa benar di laptopmu tapi salah di judge). Beri nilai awal untuk "
+   "setiap penghitung, jumlah, dan array penghitung: `int sum = 0;`, `int cnt[26] = {0};`.",
+   "Give the variables a start value.", "Beri nilai awal pada variabelnya.",
+   c=("int total;\nint frekuensi[26];\nfor (int i = 0; s[i] != '\\0'; i++) {\n    total += s[i];\n"
+      "    frekuensi[s[i] - 'a']++;\n}",
+      "int total = 0;\nint frekuensi[26] = {0};\nfor (int i = 0; s[i] != '\\0'; i++) {\n    total += s[i];\n"
+      "    frekuensi[s[i] - 'a']++;\n}"))
+_l("CS046",
+   "`scanf` must know *where* to store each value, so it needs the address: `&x`. An array name is already an "
+   "address, so strings take no `&`. The format must match the type: `%d` for `int`, `%lld` for `long long`, "
+   "`%f` for `float` and `%lf` for `double` in `scanf` (in `printf`, `%f` prints both). `printf` takes values, never "
+   "`&x`.",
+   "`scanf` harus tahu *di mana* menyimpan setiap nilai, jadi ia butuh alamatnya: `&x`. Nama array sudah berupa "
+   "alamat, jadi string tidak pakai `&`. Format harus cocok dengan tipenya: `%d` untuk `int`, `%lld` untuk "
+   "`long long`, `%f` untuk `float`, dan `%lf` untuk `double` di `scanf` (di `printf`, `%f` bisa untuk keduanya). "
+   "`printf` menerima nilai, tidak pernah `&x`.",
+   "Fix the three calls.", "Perbaiki ketiga pemanggilan itu.",
+   c=("int umur;\ndouble tinggi;\nchar nama[50];\nscanf(\"%d\", umur);\nscanf(\"%f\", &tinggi);\n"
+      "scanf(\"%49s\", &nama);",
+      "int umur;\ndouble tinggi;\nchar nama[50];\nscanf(\"%d\", &umur);\nscanf(\"%lf\", &tinggi);\n"
+      "scanf(\"%49s\", nama);"))
+_l("CS047",
+   "Whatever you `malloc`, you must `free`; whatever you `fopen`, you must `fclose`. If the only pointer to the "
+   "memory disappears when the function returns, nobody can release it any more: that is a leak. In a function "
+   "that runs many times, leaks add up until memory or file handles run out.",
+   "Apa pun yang kamu `malloc` harus di-`free`; apa pun yang kamu `fopen` harus di-`fclose`. Kalau satu-satunya "
+   "pointer ke memori itu hilang saat fungsi selesai, tidak ada lagi yang bisa melepaskannya: itu namanya leak. Di "
+   "fungsi yang dipanggil berkali-kali, leak terus menumpuk sampai memori atau file handle habis.",
+   "Release what the function acquires.", "Lepaskan apa yang diambil fungsi itu.",
+   c=("int jumlah(int n) {\n    int *a = malloc(n * sizeof *a);\n    int total = 0;\n"
+      "    for (int i = 0; i < n; i++) {\n        a[i] = i;\n        total += a[i];\n    }\n    return total;\n}",
+      "int jumlah(int n) {\n    int *a = malloc(n * sizeof *a);\n    if (a == NULL) return -1;\n    int total = 0;\n"
+      "    for (int i = 0; i < n; i++) {\n        a[i] = i;\n        total += a[i];\n    }\n    free(a);\n"
+      "    return total;\n}"))
+_l("CS048",
+   "Local variables and arrays live on the stack and disappear when their function returns. Returning their "
+   "address hands the caller a pointer to memory that the next function call will overwrite. Let the caller own "
+   "the buffer, or allocate it with `malloc` (and free it later).",
+   "Variabel dan array lokal disimpan di stack dan hilang saat fungsinya selesai. Mengembalikan alamatnya berarti "
+   "memberi pointer ke memori yang akan ditimpa oleh pemanggilan fungsi berikutnya. Biarkan pemanggil yang "
+   "menyediakan buffer, atau alokasikan dengan `malloc` (lalu di-free nanti).",
+   "Return the text safely.", "Kembalikan teksnya dengan aman.",
+   c=("char *sapa(const char *nama) {\n    char hasil[64];\n    snprintf(hasil, sizeof hasil, \"Halo %s\", nama);\n"
+      "    return hasil;\n}",
+      "void sapa(const char *nama, char *hasil, size_t ukuran) {\n"
+      "    snprintf(hasil, ukuran, \"Halo %s\", nama);\n}"))
+_l("CS049",
+   "An array passed to a function arrives as a pointer: inside `void f(int a[])`, `sizeof a` is the size of a "
+   "pointer (8), not of the array. `sizeof(a) / sizeof(a[0])` only works where the array itself is declared. Pass "
+   "the length as a parameter.",
+   "Array yang dikirim ke fungsi diterima sebagai pointer: di dalam `void f(int a[])`, `sizeof a` adalah ukuran "
+   "pointer (8), bukan ukuran array. `sizeof(a) / sizeof(a[0])` hanya benar di tempat array itu dideklarasikan. "
+   "Kirim panjangnya sebagai parameter.",
+   "Pass the length instead.", "Kirim panjangnya sebagai parameter.",
+   c=("int total(int a[]) {\n    int n = sizeof(a) / sizeof(a[0]);\n    int s = 0;\n"
+      "    for (int i = 0; i < n; i++) s += a[i];\n    return s;\n}",
+      "int total(const int a[], int n) {\n    int s = 0;\n    for (int i = 0; i < n; i++) s += a[i];\n"
+      "    return s;\n}"))
+_l("CS050",
+   "A C string is an array of characters; its name is the address of the first one. `s == \"ya\"` compares two "
+   "addresses, which are never equal, so it is false even when you typed `ya`. Compare the text with `strcmp`: "
+   "`strcmp(s, \"ya\") == 0` means equal.",
+   "String di C adalah array karakter; namanya adalah alamat karakter pertama. `s == \"ya\"` membandingkan dua "
+   "alamat yang tidak pernah sama, jadi hasilnya salah meskipun kamu mengetik `ya`. Bandingkan isinya dengan "
+   "`strcmp`: `strcmp(s, \"ya\") == 0` artinya sama.",
+   *_FIX,
+   c=("char jawab[10];\nscanf(\"%9s\", jawab);\nif (jawab == \"ya\") {\n    printf(\"Lanjut\\n\");\n}",
+      "char jawab[10];\nscanf(\"%9s\", jawab);\nif (strcmp(jawab, \"ya\") == 0) {\n    printf(\"Lanjut\\n\");\n}"))
+_l("CS051",
+   "`=` stores, `==` compares. `if (x = 5)` stores 5 in `x`, and since 5 is not zero the condition is always "
+   "true. Some programmers write the constant first (`if (5 == x)`) so that a typo becomes a compile error.",
+   "`=` untuk menyimpan, `==` untuk membandingkan. `if (x = 5)` menyimpan 5 ke `x`, dan karena 5 bukan nol, "
+   "kondisinya selalu benar. Sebagian programmer menulis konstanta di depan (`if (5 == x)`) supaya salah ketik "
+   "langsung jadi error saat compile.",
+   *_FIX,
+   c=("if (pilihan = 1) {\n    tambah();\n}", "if (pilihan == 1) {\n    tambah();\n}"))
+_l("CS052",
+   "When both sides of `/` are integers, C does integer division and throws the fraction away *before* the result "
+   "is stored: `double rata = 7 / 2;` gives 3.0, not 3.5. Make one side a `double` first: `(double)total / n`.",
+   "Kalau kedua sisi `/` adalah integer, C melakukan pembagian integer dan membuang pecahannya *sebelum* hasilnya "
+   "disimpan: `double rata = 7 / 2;` hasilnya 3.0, bukan 3.5. Jadikan salah satu sisi `double` dulu: "
+   "`(double)total / n`.",
+   *_FIX,
+   c=("int total = 7, n = 2;\ndouble rata = total / n;", "int total = 7, n = 2;\ndouble rata = (double)total / n;"))
+_l("CS053",
+   "A `;` right after `for (...)`, `while (...)` or `if (...)` is an empty statement, and it becomes the whole "
+   "body. The `{ ... }` below is no longer part of the loop or the `if`: it runs once, after it.",
+   "Tanda `;` tepat setelah `for (...)`, `while (...)`, atau `if (...)` adalah pernyataan kosong, dan itulah yang "
+   "menjadi seluruh isinya. Blok `{ ... }` di bawahnya bukan lagi bagian dari perulangan atau `if`: blok itu "
+   "dijalankan sekali saja, setelahnya.",
+   *_FIX,
+   c=("for (int i = 0; i < n; i++);\n{\n    printf(\"%d\\n\", a[i]);\n}",
+      "for (int i = 0; i < n; i++)\n{\n    printf(\"%d\\n\", a[i]);\n}"))
+_l("CS054",
+   "In a `switch`, `case` is only a label: after its code, execution keeps going into the next `case` unless "
+   "something stops it. End each case with `break;`. When falling through is what you want, write "
+   "`/* fall through */` so the reader knows.",
+   "Di dalam `switch`, `case` hanyalah label: setelah kodenya selesai, eksekusi terus lanjut ke `case` berikutnya "
+   "kecuali dihentikan. Akhiri setiap case dengan `break;`. Kalau memang ingin lanjut ke case berikutnya, tulis "
+   "`/* fall through */` supaya pembaca tahu.",
+   *_FIX,
+   c=("switch (menu) {\ncase 1:\n    tambah();\ncase 2:\n    hapus();\n    break;\n}",
+      "switch (menu) {\ncase 1:\n    tambah();\n    break;\ncase 2:\n    hapus();\n    break;\n}"))
+_l("CS055",
+   "After `free(p)`, the memory `p` points to is no longer yours, but `p` still holds the old address. Reading "
+   "through it, or freeing it again, gives garbage or corrupts the heap. Take what you need *before* freeing, and "
+   "set `p = NULL;` right after.",
+   "Setelah `free(p)`, memori yang ditunjuk `p` bukan milikmu lagi, tapi `p` masih menyimpan alamat lamanya. "
+   "Membaca lewat `p`, atau mem-free-nya lagi, menghasilkan sampah atau merusak heap. Ambil yang kamu perlukan "
+   "*sebelum* free, lalu set `p = NULL;` tepat setelahnya.",
+   "Free the list without touching freed nodes.", "Free semua node tanpa menyentuh node yang sudah di-free.",
+   c=("while (head != NULL) {\n    free(head);\n    head = head->next;\n}",
+      "while (head != NULL) {\n    struct node *next = head->next;\n    free(head);\n    head = next;\n}"))
+_l("CS056",
+   "`main` returns the program's exit status to the system: 0 means success. Standard C requires `int main`; "
+   "`void main` only works on some compilers, and judges or scripts that check the status may see garbage.",
+   "`main` mengembalikan status keluar program ke sistem: 0 artinya berhasil. Standar C mewajibkan `int main`; "
+   "`void main` hanya jalan di sebagian compiler, dan judge atau script yang membaca status itu bisa mendapat "
+   "nilai sampah.",
+   *_FIX,
+   c=("void main() {\n    printf(\"Halo\\n\");\n}", "int main(void) {\n    printf(\"Halo\\n\");\n    return 0;\n}"))
+_l("CS057",
+   "`fflush` is defined only for output. `fflush(stdin)` is undefined behaviour: it clears the input on Windows "
+   "by accident and does nothing on Linux or macOS (where judges usually run). To skip the leftover newline, "
+   "put a space before `%c` (`scanf(\" %c\", &c)`) or read the rest of the line with `getchar`.",
+   "`fflush` hanya didefinisikan untuk output. `fflush(stdin)` adalah undefined behaviour: di Windows kebetulan "
+   "membersihkan input, tapi di Linux atau macOS (tempat judge biasanya berjalan) tidak melakukan apa-apa. Untuk "
+   "melewati enter yang tersisa, beri spasi sebelum `%c` (`scanf(\" %c\", &c)`) atau baca sisa baris dengan "
+   "`getchar`.",
+   *_FIX,
+   c=("scanf(\"%d\", &n);\nfflush(stdin);\nscanf(\"%c\", &huruf);", "scanf(\"%d\", &n);\nscanf(\" %c\", &huruf);"))

@@ -7,6 +7,14 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **C lab rules CS044–CS057** for the mistakes of programming-course lab work: array index out of bounds in
+  counted loops and constants (1D and 2D), variables and counting arrays read before they have a value, `scanf`
+  without `&` and `scanf` / `printf` format-type mismatches, `malloc` / `fopen` never released, returning the
+  address of a local, `sizeof` of an array parameter, strings compared with `==`, `if (x = 5)`, integer division
+  stored in a `double`, a stray `;` after `for (...)`, `case` without `break`, use after `free` and double free,
+  `void main`, `fflush(stdin)`. `--fix` repairs CS046, CS050–CS053 and CS056; every rule has a `--learn` lesson
+  in English and Indonesian. New strengths GP006 (resource released), GP007 (accumulator initialised) and GP008
+  (pointer reset after `free`). Checked against 84 real lab files and TheAlgorithms C/C++, curl, Lua and jq.
 - **In-browser web app on GitHub Pages.** A static build (`npm run build:pages`) runs the unchanged engine in
   the browser: Python via Pyodide, JavaScript/TypeScript/C/C++ via web-tree-sitter through a small py-tree-sitter
   stand-in (`apps/web/engine/codeslop_browser.py`). No server, AI or benchmarks; code stays in the page. A Pages
