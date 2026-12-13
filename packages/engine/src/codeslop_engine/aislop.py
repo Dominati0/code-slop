@@ -1,5 +1,5 @@
 """Language-independent patterns behind the second round of rules and signals taught by the slop corpus:
-CS044 elided-code, CS045 placeholder-credential and the AI-style signals AIS014 (comments addressed to the reader)
+CS064 elided-code, CS065 placeholder-credential and the AI-style signals AIS014 (comments addressed to the reader)
 and AIS015 (example-usage blocks).
 
 Each pattern was checked with benchmarks/real_world.py against 19,214 real-world files (Django, Flask, requests,
@@ -14,7 +14,7 @@ import re
 
 from .placeholders import comment_text
 
-# ----------------------------------------------------------------------------------------------- CS044
+# ----------------------------------------------------------------------------------------------- CS064
 
 _DOTS = r"(?:\.{2,}|…)"
 _KINDS = (r"(?:code|implementation|function|method|class|file|logic|body|component|module|handlers?|routes?|"
@@ -72,7 +72,7 @@ def elision_message(phrase: str) -> str:
             "it was left out.")
 
 
-# ----------------------------------------------------------------------------------------------- CS045
+# ----------------------------------------------------------------------------------------------- CS065
 
 _SECRET = (r"(?:api[_-]?key|apikey|secret(?:[_-]?key)?|access[_-]?(?:key(?:[_-]?id)?|token)|auth[_-]?token|"
            r"bearer[_-]?token|token|password|passwd|pwd|credentials?|client[_-]?secret|private[_-]?key|"

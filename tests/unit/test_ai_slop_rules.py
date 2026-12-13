@@ -1,5 +1,5 @@
-"""Second round of rules and signals taught by the slop corpus: CS044 elided-code, CS045 placeholder-credential,
-CS046 redundant-length-guard, and the AI-style signals AIS013 (JavaScript), AIS014, AIS015 and the tighter AIS007.
+"""Second round of rules and signals taught by the slop corpus: CS064 elided-code, CS065 placeholder-credential,
+CS066 redundant-length-guard, and the AI-style signals AIS013 (JavaScript), AIS014, AIS015 and the tighter AIS007.
 
 Every look-alike that must stay quiet below was found in real code (Django, Flask, VS Code, Next.js, Dear ImGui,
 Lua, LevelDB) while calibrating with benchmarks/real_world.py.
@@ -29,10 +29,10 @@ def signals(source: str, filename: str) -> dict[str, list[int]]:
     return {s.signal_id: s.lines for s in code(source, filename).ai_style.signals}
 
 
-# CS044 elided-code -----------------------------------------------------------------------------------------
+# CS064 elided-code -----------------------------------------------------------------------------------------
 
 def test_cs044_languages():
-    assert rule_languages("CS044") == EVERY
+    assert rule_languages("CS064") == EVERY
 
 
 @pytest.mark.parametrize("comment", [
@@ -79,7 +79,7 @@ def test_cs044_ignores_ordinary_comments(comment):
      "a.cpp", [3]),
 ])
 def test_cs044_reports_elision_comments(source, filename, expected):
-    assert lines(source, filename, "CS044") == expected
+    assert lines(source, filename, "CS064") == expected
 
 
 @pytest.mark.parametrize(("source", "filename"), [
@@ -90,13 +90,13 @@ def test_cs044_reports_elision_comments(source, filename, expected):
     ("function f() {\n  // ...existing code...\n}\n", "src/codeMapper.spec.ts"),
 ])
 def test_cs044_skips_trailing_doc_and_test_comments(source, filename):
-    assert lines(source, filename, "CS044") == []
+    assert lines(source, filename, "CS064") == []
 
 
-# CS045 placeholder-credential ------------------------------------------------------------------------------
+# CS065 placeholder-credential ------------------------------------------------------------------------------
 
 def test_cs045_languages():
-    assert rule_languages("CS045") == EVERY
+    assert rule_languages("CS065") == EVERY
 
 
 @pytest.mark.parametrize("value", [
@@ -127,7 +127,7 @@ def test_cs045_ignores_ordinary_strings(value):
     ('const std::string key = "your-api-key";\n', "a.cpp", [1]),
 ])
 def test_cs045_reports_placeholder_secrets(source, filename, expected):
-    assert lines(source, filename, "CS045") == expected
+    assert lines(source, filename, "CS065") == expected
 
 
 @pytest.mark.parametrize(("source", "filename"), [
@@ -141,18 +141,18 @@ def test_cs045_reports_placeholder_secrets(source, filename, expected):
     ('const API_KEY = "YOUR_API_KEY";\n', "src/__tests__/client.test.ts"),
 ])
 def test_cs045_skips_hints_docs_and_examples(source, filename):
-    assert lines(source, filename, "CS045") == []
+    assert lines(source, filename, "CS065") == []
 
 
-# CS046 redundant-length-guard ------------------------------------------------------------------------------
+# CS066 redundant-length-guard ------------------------------------------------------------------------------
 
 def test_cs046_languages():
-    assert rule_languages("CS046") == ["python", "javascript", "typescript"]
+    assert rule_languages("CS066") == ["python", "javascript", "typescript"]
 
 
 @pytest.mark.parametrize("test", ["len(xs) > 0", "len(xs) != 0", "len(xs) >= 1", "0 < len(xs)", "len(xs)"])
 def test_cs046_python_guards(test):
-    assert lines(f"def f(xs):\n    if {test}:\n        for x in xs:\n            use(x)\n", "a.py", "CS046") == [2]
+    assert lines(f"def f(xs):\n    if {test}:\n        for x in xs:\n            use(x)\n", "a.py", "CS066") == [2]
 
 
 @pytest.mark.parametrize("source", [
@@ -165,7 +165,7 @@ def test_cs046_python_guards(test):
     "def f(o):\n    if len(o.get()) > 0:\n        for x in o.get():\n            use(x)\n",  # a call: two reads
 ])
 def test_cs046_python_look_alikes(source):
-    assert lines(source, "a.py", "CS046") == []
+    assert lines(source, "a.py", "CS066") == []
 
 
 @pytest.mark.parametrize("source", [
@@ -175,7 +175,7 @@ def test_cs046_python_look_alikes(source):
     "function f(xs) {\n  if (0 < xs.length) {\n    for (let i = 0; i < xs.length; i++) use(xs[i], i);\n  }\n}\n",
 ])
 def test_cs046_javascript_guards(source):
-    assert lines(source, "a.js", "CS046") == [2]
+    assert lines(source, "a.js", "CS066") == [2]
 
 
 @pytest.mark.parametrize("source", [
@@ -186,7 +186,7 @@ def test_cs046_javascript_guards(source):
     "function f(xs) {\n  if (xs.length > 0) {\n    xs.map(use);\n  }\n}\n",
 ])
 def test_cs046_javascript_look_alikes(source):
-    assert lines(source, "a.ts", "CS046") == []
+    assert lines(source, "a.ts", "CS066") == []
 
 
 # AI-style signals -----------------------------------------------------------------------------------------

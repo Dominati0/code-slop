@@ -460,7 +460,7 @@ _l("CS043",
    *_FIX,
    python=("r = requests.get(url)", "try:\n    r = requests.get(url, timeout=10)\nexcept requests.Timeout:\n"
                                     "    print(\"server did not answer\")"))
-_l("CS044",
+_l("CS064",
    "A comment such as `# ... existing code ...` or `// ... rest of the implementation` is a gap, not code. It "
    "appears when a snippet from a chat or a code generator is pasted in whole: the comment was shorthand for "
    "\"keep what you already have\", and what it stood for is now simply missing. Put the real code back, or "
@@ -474,7 +474,7 @@ _l("CS044",
            "def save(user):\n    validate(user)\n    db.insert(user)\n    return True"),
    javascript=("function save(user) {\n  validate(user);\n  // ... rest of the implementation\n  return true;\n}",
                "function save(user) {\n  validate(user);\n  db.insert(user);\n  return true;\n}"))
-_l("CS045",
+_l("CS065",
    "`\"your_api_key_here\"` is not a key: the program fails at its first real request. And the obvious fix, "
    "pasting the real key in its place, puts a secret into the source code and into git history, where anyone "
    "with the code can read it. Read secrets from the environment instead.",
@@ -486,7 +486,7 @@ _l("CS045",
            "import os\n\nAPI_KEY = os.environ[\"API_KEY\"]  # fails clearly when it is not set"),
    javascript=("const API_KEY = \"your_api_key_here\";",
                "const API_KEY = process.env.API_KEY;\nif (!API_KEY) throw new Error(\"API_KEY is not set\");"))
-_l("CS046",
+_l("CS066",
    "A loop over an empty list simply runs zero times. So `if len(items) > 0:` in front of `for item in items:` "
    "checks something the loop already handles: one more line and one more level of indentation for nothing.",
    "Perulangan atas list kosong cukup berjalan nol kali. Jadi `if len(items) > 0:` di depan "

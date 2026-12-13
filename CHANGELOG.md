@@ -7,17 +7,17 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
-- **More AI slop taught from the corpus.** Three rules: **CS044 `elided-code`** (all languages): comments standing in
+- **More AI slop taught from the corpus.** Three rules: **CS064 `elided-code`** (all languages): comments standing in
   for code that was left out (`# ... existing code ...`, `// ... rest of the implementation`, `/* ... other
-  methods ... */`), the trace of a generated snippet pasted in whole; **CS045 `placeholder-credential`** (all
+  methods ... */`), the trace of a generated snippet pasted in whole; **CS065 `placeholder-credential`** (all
   languages): `"your_api_key_here"`, `"<your token>"`, `"sk-xxxx"` where a secret belongs (form-field hints, docs,
-  tests and examples excluded); **CS046 `redundant-length-guard`** (Python, JS/TS): `if len(xs) > 0:` around a loop
+  tests and examples excluded); **CS066 `redundant-length-guard`** (Python, JS/TS): `if len(xs) > 0:` around a loop
   over `xs`. Two AI-style signals: **AIS014** comments written to the reader of a tutorial ("feel free to adjust
   as needed") and **AIS015** "Example usage" blocks left in a module; **AIS013** now reads JavaScript/TypeScript
   `catch` blocks that log and return `null` / `[]`. Nine new slop/clean pairs (48 in all) and lessons in English
   and Indonesian for the new rules.
 - **`benchmarks/real_world.py`**: runs the engine over directories of real code and counts how often each rule
-  and signal fires, listing hits to read. CS044–CS046 were calibrated with it on 19,214 files from 18 projects:
+  and signal fires, listing hits to read. CS064–CS066 were calibrated with it on 19,214 files from 18 projects:
   0, 1 and 25 hits, all genuine.
 
 ### Changed
@@ -53,7 +53,7 @@ All notable changes to this project are documented here. The format follows
   of them, CS028's suggestion names the right width, `--fix` can bound the read, and `strcpy(dst, src)` is no
   longer reported when `src` provably fits `dst`.
 - **Learning mode, `codeslop analyze --learn`**: for each kind of finding, the concept behind the rule and a small
-  exercise, answers at the end. Every rule (CS001–CS046) has a lesson in English and Bahasa Indonesia
+  exercise, answers at the end. Every rule (CS001–CS043) has a lesson in English and Bahasa Indonesia
   (`--lang en|id`). The lessons are in `codeslop_engine.lessons`; JSON reports get a `lessons` list.
 - **`codeslop analyze --fix`**: repairs the findings whose fix is mechanical and safe (unbounded `scanf` /
   `gets` / `sprintf` / `strcpy` into declared arrays, oversized widths, `strlen` in loop conditions, `std::endl`

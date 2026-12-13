@@ -306,7 +306,7 @@ def _owner(ctx: TreeRuleContext, node: Node):
 
 
 def elided_code(ctx: TreeRuleContext, spec: RuleSpec) -> Iterator[Finding]:
-    """CS044 for the Tree-sitter languages: see :mod:`codeslop_engine.aislop`."""
+    """CS064 for the Tree-sitter languages: see :mod:`codeslop_engine.aislop`."""
     if placeholders.skips_file(ctx.filename):
         return
     for node in walk(ctx.root):
@@ -358,7 +358,7 @@ def _shown_as_hint(node: Node) -> bool:
 
 
 def placeholder_credential(ctx: TreeRuleContext, spec: RuleSpec) -> Iterator[Finding]:
-    """CS045 for the Tree-sitter languages: see :mod:`codeslop_engine.aislop`."""
+    """CS065 for the Tree-sitter languages: see :mod:`codeslop_engine.aislop`."""
     if placeholders.skips_file(ctx.filename):
         return
     for node in walk(ctx.root):

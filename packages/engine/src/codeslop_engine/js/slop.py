@@ -230,7 +230,7 @@ def async_callback_not_awaited(ctx: TreeRuleContext, spec: RuleSpec):
                 confidence=0.85, evidence=" ".join(text(node).split())[:100])
 
 
-# --------------------------------------------------------------------------------------------- CS046
+# --------------------------------------------------------------------------------------------- CS066
 
 def _plain_reference(node: Node) -> bool:
     while node.type == "member_expression":
@@ -295,7 +295,7 @@ def _loops_over(stmt: Node, name: str) -> bool:
     return False
 
 
-@implements("CS046", *JS)
+@implements("CS066", *JS)
 def redundant_length_guard(ctx: TreeRuleContext, spec: RuleSpec):
     for node in syntax.walk(ctx.root):
         if node.type != "if_statement" or node.child_by_field_name("alternative") is not None:

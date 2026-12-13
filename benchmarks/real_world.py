@@ -1,7 +1,7 @@
 """Calibrate rules and AI-style signals against real-world code: how often does each one fire, and where?
 
     uv run python benchmarks/real_world.py DIR [DIR ...]                 # counts per rule and signal
-    uv run python benchmarks/real_world.py DIR --only CS044,AIS014 -n 20 # and up to 20 hits of each, to read
+    uv run python benchmarks/real_world.py DIR --only CS064,AIS014 -n 20 # and up to 20 hits of each, to read
     uv run python benchmarks/real_world.py DIR --include-tests           # tests are skipped by default
 
 Point it at shallow clones of well-maintained projects (Django, Flask, Express, Redis, …). A pattern that is

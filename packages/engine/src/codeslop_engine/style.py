@@ -33,8 +33,8 @@ RULE_SIGNALS = {
     "CS031": "Comments admitting placeholder or demonstration code",
     "CS023": "Values stored in a variable only to be returned",
     "CS032": "Error handlers that only rethrow",
-    "CS044": "Comments standing in for code that was left out",
-    "CS045": "Placeholder values where a secret belongs",
+    "CS064": "Comments standing in for code that was left out",
+    "CS065": "Placeholder values where a secret belongs",
 }
 #: Files shorter than this many code lines give too little to read.
 MIN_CODE_LINES = 8

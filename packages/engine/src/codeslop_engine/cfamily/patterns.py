@@ -99,11 +99,11 @@ def placeholder_code(ctx: TreeRuleContext, spec: RuleSpec):
     return shared.placeholder_code(ctx, spec)
 
 
-@implements("CS044", *C_FAMILY)
+@implements("CS064", *C_FAMILY)
 def elided_code(ctx: TreeRuleContext, spec: RuleSpec):
     return shared.elided_code(ctx, spec)
 
 
-@implements("CS045", *C_FAMILY)
+@implements("CS065", *C_FAMILY)
 def placeholder_credential(ctx: TreeRuleContext, spec: RuleSpec):
     return shared.placeholder_credential(ctx, spec)

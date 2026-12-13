@@ -391,7 +391,7 @@ def request_without_timeout(ctx: RuleContext, spec: RuleSpec):
             confidence=0.85)
 
 
-# --------------------------------------------------------------------------------------------- CS044
+# --------------------------------------------------------------------------------------------- CS064
 
 def full_line_comments(source: str) -> list[tuple[int, str]]:
     """``(line, text)`` of every comment that is alone on its line."""
@@ -407,7 +407,7 @@ def full_line_comments(source: str) -> list[tuple[int, str]]:
     return out
 
 
-@rule("CS044", "elided-code", Dimension.RELIABILITY,
+@rule("CS064", "elided-code", Dimension.RELIABILITY,
       "A comment standing in for code that was left out: `# ... existing code ...`, `// ... rest of the "
       "implementation`, `/* other methods ... */`, `# code omitted for brevity`.",
       rationale=("Code generators abbreviate what they do not rewrite, and the abbreviation is easy to paste back "
@@ -426,14 +426,14 @@ def elided_code(ctx: RuleContext, spec: RuleSpec):
                                   symbol=info.qualified_name if info else None)
 
 
-# --------------------------------------------------------------------------------------------- CS045
+# --------------------------------------------------------------------------------------------- CS065
 
 def _docstrings(tree: ast.Module) -> set[int]:
     """ids of string constants that are statements on their own (docstrings and bare string comments)."""
     return {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
 
 
-@rule("CS045", "placeholder-credential", Dimension.RELIABILITY,
+@rule("CS065", "placeholder-credential", Dimension.RELIABILITY,
       "A string that holds the place of a secret: `\"your_api_key_here\"`, `\"YOUR-SECRET-KEY\"`, "
       "`\"<your token>\"`, `\"sk-xxxx\"`.",
       rationale=("The program cannot authenticate with a placeholder, so it fails at the first real call, often "
@@ -471,7 +471,7 @@ def placeholder_credential(ctx: RuleContext, spec: RuleSpec):
                               suggestion=aislop.CREDENTIAL_SUGGESTIONS["python"], confidence=0.85)
 
 
-# --------------------------------------------------------------------------------------------- CS046
+# --------------------------------------------------------------------------------------------- CS066
 
 def _plain_reference(node: ast.expr) -> bool:
     """A name or attribute chain (`items`, `self.items`): reading it twice gives the same object."""
@@ -506,7 +506,7 @@ def _length_guarded(test: ast.expr) -> ast.expr | None:
     return None
 
 
-@rule("CS046", "redundant-length-guard", Dimension.SIMPLICITY,
+@rule("CS066", "redundant-length-guard", Dimension.SIMPLICITY,
       "`if len(xs) > 0:` (or `if (xs.length > 0)`) whose only statement is a loop over `xs`: the loop already "
       "does nothing when `xs` is empty.",
       rationale=("A loop over an empty collection runs zero times. Testing the length first adds a branch and an "

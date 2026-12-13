@@ -30,8 +30,8 @@ the ones below cannot, so they stay signals.
 | AIS015 | `example-usage` | An "Example usage" / "Usage example" comment at module level, in `if __name__ == "__main__":` or in `main()`, in a file that is not a test, an example or documentation: a demonstration left in the module. |
 
 Findings of CS021 (banner comments), CS023 (store-then-return), CS031
-(placeholder comments), CS032 (handlers that only rethrow), CS044 (elided code) and
-CS045 (placeholder secrets) are also listed as signals, under their rule ID. They are scored once, as findings; listing them
+(placeholder comments), CS032 (handlers that only rethrow), CS064 (elided code) and
+CS065 (placeholder secrets) are also listed as signals, under their rule ID. They are scored once, as findings; listing them
 here does not count them again.
 
 ## Assessment

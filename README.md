@@ -33,8 +33,8 @@ around loops that already handle the empty case. See
 The [slop corpus](tests/fixtures/slop-corpus/README.md) is a set of annotated
 examples of the code coding assistants tend to write, each with why it is slop,
 a clean rewrite, and how Code Slop detects it. Patterns that can be told apart
-from legitimate code became rules (CS031–CS046, checked against about 25,000
-real-world files, and CS044–CS046 against another 19,000 with
+from legitimate code became rules (CS031–CS043 and CS064–CS066, checked against about 25,000
+real-world files, and CS064–CS066 against another 19,000 with
 `benchmarks/real_world.py`); efficiency rewrites are backed by measurements
 (`codeslop bench` and small C/C++/Node harnesses). The rest are
 [AI-style signals](docs/ai-style.md): a heuristic reported with every analysis,

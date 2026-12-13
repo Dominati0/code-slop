@@ -326,7 +326,7 @@ Code Slop dibangun di sekitar satu **mesin analisis bersama** (`codeslop_engine`
 ### Alur kerja mesin
 
 1. **Parsing.** Bahasa dikenali dari ekstensi file. Python dibaca dengan modul `ast` bawaan Python, yang persis dan gratis. JavaScript, TypeScript, C, dan C++ dibaca dengan **Tree-sitter**, parser yang mengubah teks kode menjadi pohon sintaks. Syntax error dilaporkan rapi, bukan membuat program crash. C/C++ dibaca tanpa preprocessor, jadi makro yang tidak terbaca dilewati dan dicatat, bukan ditebak.
-2. **Aturan (rules).** Ada 46 aturan, `CS001` sampai `CS046`. Setiap aturan didefinisikan sekali (id, nama, dimensi, alasan), lalu tiap bahasa hanya menerapkan aturan yang masuk akal untuknya: 32 aturan untuk Python, 24 untuk JS/TS, 25 untuk C, 30 untuk C++.
+2. **Aturan (rules).** Ada 46 aturan, `CS001` sampai `CS066`. Setiap aturan didefinisikan sekali (id, nama, dimensi, alasan), lalu tiap bahasa hanya menerapkan aturan yang masuk akal untuknya: 32 aturan untuk Python, 24 untuk JS/TS, 25 untuk C, 30 untuk C++.
 3. **Metrik.** Jumlah baris, cyclomatic complexity (McCabe), kedalaman nesting, Halstead volume, maintainability index, dan perkiraan Big-O.
 4. **Skor.** Temuan dan metrik diubah menjadi tujuh skor dimensi dan satu skor total. Setiap poin yang dipotong dicatat penyebabnya.
 5. **Laporan.** Hasil akhirnya satu `AnalysisReport`. Bentuk JSON-nya sama persis di CLI dan API.
@@ -366,7 +366,7 @@ Setelah v0.2.0 ditambahkan: laporan "Done right" untuk C/C++, kode beranotasi di
 
 Pada 11 Desember 2026 masuk tambahan besar: **korpus slop** berisi 39 pasangan kode slop dan versi bersihnya, 13 aturan baru (`CS031`–`CS043`), dan 13 **sinyal gaya AI** (`AIS001`–`AIS013`) yang tampil di CLI tanpa butuh AI. Semuanya dijelaskan di bagian 5.
 
-Pada 13 Desember 2026 pelajarannya dilanjutkan: 3 aturan baru (`CS044`–`CS046`), 2 sinyal baru (`AIS014`, `AIS015`), `AIS013` kini juga membaca JavaScript/TypeScript, dan `AIS007` dipersempit supaya tidak berisik. Korpus bertambah jadi 48 pasangan. Semua dikalibrasi pada 19.214 file nyata dengan `benchmarks/real_world.py` (lihat bagian 5).
+Pada 13 Desember 2026 pelajarannya dilanjutkan: 3 aturan baru (`CS064`–`CS066`), 2 sinyal baru (`AIS014`, `AIS015`), `AIS013` kini juga membaca JavaScript/TypeScript, dan `AIS007` dipersempit supaya tidak berisik. Korpus bertambah jadi 48 pasangan. Semua dikalibrasi pada 19.214 file nyata dengan `benchmarks/real_world.py` (lihat bagian 5).
 
 ### Menjalankan web app di laptop sendiri
 
@@ -467,7 +467,7 @@ uv run python benchmarks/slop_corpus.py
 
 Hasil saat ini: rata-rata skor versi slop 86,1 dan versi bersih 99,8. Sebanyak 40 dari 48 versi slop punya minimal satu temuan; sisanya adalah pola yang memang hanya bisa jadi sinyal.
 
-### Aturan baru dari korpus (CS031–CS046)
+### Aturan baru dari korpus (CS031–CS043, CS064–CS066)
 
 | Aturan | Nama | Bahasa | Yang ditangkap |
 | --- | --- | --- | --- |
@@ -484,9 +484,9 @@ Hasil saat ini: rata-rata skor versi slop 86,1 dan versi bersih 99,8. Sebanyak 4
 | CS041 | `redundant-conversion` | Python | Konversi ke tipe yang sudah dimiliki: `int(len(x))`, `list(sorted(x))`, `str(f"…")` |
 | CS042 | `async-callback-not-awaited` | JS/TS | Fungsi `async` di dalam `.forEach(...)`, yang tidak menunggu hasilnya |
 | CS043 | `request-without-timeout` | Python | `requests.get(...)` dan sejenisnya tanpa `timeout=`, sehingga bisa menggantung selamanya |
-| CS044 | `elided-code` | semua | Komentar pengganti kode yang dipotong: `# ... existing code ...`, `// ... rest of the implementation`, `/* ... other methods ... */`. Biasanya muncul saat potongan jawaban chat ditempel utuh, dan kode yang diwakilinya ikut hilang |
-| CS045 | `placeholder-credential` | semua | Rahasia palsu di kode: `"your_api_key_here"`, `"<your token>"`, `"sk-xxxx"`. Program gagal saat dipakai, dan "perbaikan" termudahnya malah menaruh kunci asli di git |
-| CS046 | `redundant-length-guard` | Python, JS/TS | `if len(xs) > 0:` yang isinya hanya loop atas `xs`: loop atas list kosong memang tidak jalan sama sekali |
+| CS064 | `elided-code` | semua | Komentar pengganti kode yang dipotong: `# ... existing code ...`, `// ... rest of the implementation`, `/* ... other methods ... */`. Biasanya muncul saat potongan jawaban chat ditempel utuh, dan kode yang diwakilinya ikut hilang |
+| CS065 | `placeholder-credential` | semua | Rahasia palsu di kode: `"your_api_key_here"`, `"<your token>"`, `"sk-xxxx"`. Program gagal saat dipakai, dan "perbaikan" termudahnya malah menaruh kunci asli di git |
+| CS066 | `redundant-length-guard` | Python, JS/TS | `if len(xs) > 0:` yang isinya hanya loop atas `xs`: loop atas list kosong memang tidak jalan sama sekali |
 
 Selain itu, CS023 (variabel yang hanya disimpan untuk di-`return`) kini juga berlaku untuk Python dan JS/TS, dan CS008 juga menangkap `.count()` dan `.index()` pada list di dalam loop.
 
