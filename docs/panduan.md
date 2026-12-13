@@ -326,7 +326,7 @@ Code Slop dibangun di sekitar satu **mesin analisis bersama** (`codeslop_engine`
 ### Alur kerja mesin
 
 1. **Parsing.** Bahasa dikenali dari ekstensi file. Python dibaca dengan modul `ast` bawaan Python, yang persis dan gratis. JavaScript, TypeScript, C, dan C++ dibaca dengan **Tree-sitter**, parser yang mengubah teks kode menjadi pohon sintaks. Syntax error dilaporkan rapi, bukan membuat program crash. C/C++ dibaca tanpa preprocessor, jadi makro yang tidak terbaca dilewati dan dicatat, bukan ditebak.
-2. **Aturan (rules).** Ada 43 aturan, `CS001` sampai `CS043`. Setiap aturan didefinisikan sekali (id, nama, dimensi, alasan), lalu tiap bahasa hanya menerapkan aturan yang masuk akal untuknya: 29 aturan untuk Python, 21 untuk JS/TS, 23 untuk C, 28 untuk C++.
+2. **Aturan (rules).** Ada 57 aturan, `CS001` sampai `CS057`. Setiap aturan didefinisikan sekali (id, nama, dimensi, alasan), lalu tiap bahasa hanya menerapkan aturan yang masuk akal untuknya: 29 aturan untuk Python, 21 untuk JS/TS, 37 untuk C, 41 untuk C++.
 3. **Metrik.** Jumlah baris, cyclomatic complexity (McCabe), kedalaman nesting, Halstead volume, maintainability index, dan perkiraan Big-O.
 4. **Skor.** Temuan dan metrik diubah menjadi tujuh skor dimensi dan satu skor total. Setiap poin yang dipotong dicatat penyebabnya.
 5. **Laporan.** Hasil akhirnya satu `AnalysisReport`. Bentuk JSON-nya sama persis di CLI dan API.
@@ -484,6 +484,29 @@ Hasil saat ini: rata-rata skor versi slop 87,1 dan versi bersih 99,9. Sebanyak 3
 | CS043 | `request-without-timeout` | Python | `requests.get(...)` dan sejenisnya tanpa `timeout=`, sehingga bisa menggantung selamanya |
 
 Selain itu, CS023 (variabel yang hanya disimpan untuk di-`return`) kini juga berlaku untuk Python dan JS/TS, dan CS008 juga menangkap `.count()` dan `.index()` pada list di dalam loop.
+
+### Aturan untuk tugas lab C (CS044–CS057)
+
+Kesalahan yang paling sering muncul di tugas lab pemrograman C: pointer, array 1D dan 2D, `scanf`, memori, dan file. Sama seperti aturan C lainnya, aturan ini hanya bicara kalau buktinya ada di file itu sendiri, dan sudah diuji pada 84 file tugas lab sungguhan serta ribuan file C/C++ open source supaya tidak salah tandai. Jalankan `codeslop analyze tugas.c --learn` untuk penjelasan dan latihan dalam bahasa Indonesia, dan `--fix` untuk perbaikan otomatis (ditandai *fix*).
+
+| Aturan | Nama | Yang ditangkap |
+| --- | --- | --- |
+| CS044 | `array-index-out-of-bounds` | Indeks di luar array: `for (i = 0; i <= N; i++) a[i]` untuk `int a[N]`, `for (i = 1; i <= 5; i++)` untuk `a[5]`, `m[i][j]` dengan `j <= 4` untuk `m[3][4]`, atau `a[5]` langsung |
+| CS045 | `uninitialized-variable` | Variabel atau array penghitung dibaca sebelum diberi nilai: `int sum; sum += x;`, `int cnt[26]; cnt[c]++;`, `int *p; *p = 1;` |
+| CS046 | `format-argument-mismatch` | `scanf("%d", n)` tanpa `&` (*fix*), `%f` untuk `double` di `scanf` (harus `%lf`, *fix*), `scanf("%s", &nama)` (*fix*), `printf("%d", &x)` (*fix*), `%d` untuk `double` dan sebaliknya |
+| CS047 | `resource-leak` | `malloc` tanpa `free`, `fopen` tanpa `fclose` |
+| CS048 | `return-local-address` | Mengembalikan alamat variabel atau array lokal (`return buf;`) |
+| CS049 | `sizeof-array-parameter` | `sizeof(a) / sizeof(a[0])` untuk parameter `int a[]`, yang sebenarnya pointer |
+| CS050 | `string-compared-with-operator` | `if (s == "ya")`: membandingkan alamat, bukan isi string; pakai `strcmp` (*fix*) |
+| CS051 | `assignment-in-condition` | `if (x = 5)`: menyimpan, bukan membandingkan (*fix*: `==`) |
+| CS052 | `integer-division` | `double rata = total / n;` dengan dua integer: pecahannya sudah hilang (*fix*: `(double)total / n`) |
+| CS053 | `empty-statement-body` | `;` nyasar setelah `for (...)`, `while (...)`, atau `if (...)` (*fix* kalau diikuti blok) |
+| CS054 | `switch-fallthrough` | `case` tanpa `break` yang lanjut ke `case` berikutnya |
+| CS055 | `use-after-free` | Memakai pointer setelah `free(p)`, atau `free` dua kali |
+| CS056 | `void-main` | `void main()`; standar C mewajibkan `int main` (*fix*) |
+| CS057 | `fflush-stdin` | `fflush(stdin)`, yang tidak terdefinisi di standar C |
+
+Kebalikannya ditandai ✓ sebagai praktik baik: GP006 (`malloc`/`fopen` yang di-`free`/`fclose`), GP007 (penghitung yang diberi nilai awal sebelum loop), dan GP008 (`p = NULL;` tepat setelah `free(p)`).
 
 ### Sinyal gaya AI (AIS001–AIS013)
 
