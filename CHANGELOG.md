@@ -7,6 +7,17 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **`codeslop bench` for C and C++ programs.** A `.c`/`.cpp` file is built once (`-O0`, `--opt` to change) and
+  run on generated stdin of growing size (`n`, then the values) or on `--stdin` files, `--runs` times per size,
+  under CPU, memory and time limits. Reports median time, the program's own peak memory, output equality with
+  `--against`, and observed growth.
+- **`analyze --watch`**: analyse again every time a file is saved, showing the score change; only saved files
+  are re-analysed, and new files in a watched folder are picked up.
+- **`analyze --html FILE`**: a self-contained, printable HTML report to share with a lecturer or lab assistant,
+  in English or Indonesian (`--lang`), with an optional `--title`.
+- **Score history**: `analyze --record [--tag NAME]` appends each file's score to `.codeslop/history.jsonl`;
+  `codeslop history` shows first, last, best, change and a trend per file or per tag. The HTML report includes
+  the trend.
 - **C lab rules CS044–CS057** for the mistakes of programming-course lab work: array index out of bounds in
   counted loops and constants (1D and 2D), variables and counting arrays read before they have a value, `scanf`
   without `&` and `scanf` / `printf` format-type mismatches, `malloc` / `fopen` never released, returning the

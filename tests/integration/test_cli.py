@@ -441,3 +441,149 @@ def test_fix_prove_reports_a_measured_speedup(cli, tmp_path):
 
 def test_prove_needs_fix(cli):
     assert cli("analyze", SLOPPY, "--prove").exit_code == 2
+
+
+# --- codeslop bench on C/C++ programs ------------------------------------------------------------
+
+C_SLOW = (
+    "#include <stdio.h>\nint a[100000];\nint main(void){int n; if(scanf(\"%d\",&n)!=1) return 1;\n"
+    "for(int i=0;i<n;i++) scanf(\"%d\",&a[i]); int d=0;\n"
+    "for(int i=0;i<n;i++){int dup=0; for(int j=0;j<i;j++) if(a[j]==a[i]){dup=1;break;} if(!dup) d++;}\n"
+    "printf(\"%d\\n\",d); return 0;}\n"
+)
+C_FAST = (
+    "#include <stdio.h>\nint a[100000]; char seen[100000];\nint main(void){int n; if(scanf(\"%d\",&n)!=1) return 1;\n"
+    "for(int i=0;i<n;i++) scanf(\"%d\",&a[i]); int d=0;\n"
+    "for(int i=0;i<n;i++) if(!seen[a[i]]){seen[a[i]]=1; d++;}\nprintf(\"%d\\n\",d); return 0;}\n"
+)
+needs_cc = pytest.mark.skipif(not __import__("shutil").which("cc") and not __import__("shutil").which("gcc"),
+                              reason="no C compiler")
+
+
+@pytest.fixture
+def c_versions(tmp_path):
+    slow, fast = tmp_path / "slow.c", tmp_path / "fast.c"
+    slow.write_text(C_SLOW)
+    fast.write_text(C_FAST)
+    return slow, fast
+
+
+@needs_cc
+def test_bench_c_program_against_faster_version(cli, c_versions):
+    slow, fast = c_versions
+    result = cli("bench", slow, "--against", fast, "--sizes", "100,1000,5000", "--runs", "2")
+    assert result.exit_code == 0, result.output
+    assert "program on stdin" in result.stdout and "same output" in result.stdout
+    assert "observed growth · slow.c" in result.stdout
+
+
+@needs_cc
+def test_bench_c_json_and_stdin_files(cli, c_versions, tmp_path):
+    slow, _ = c_versions
+    data = tmp_path / "case1.txt"
+    data.write_text("4\n1 2 2 3\n")
+    result = cli("bench", slow, "--stdin", data, "--runs", "1", "--format", "json")
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.stdout)
+    assert payload["language"] == "c" and payload["original"]["results"][0]["output"]["input"] == "case1.txt"
+
+
+@needs_cc
+def test_bench_c_input_errors(cli, c_versions, tmp_path):
+    slow, _ = c_versions
+    assert cli("bench", slow, "-F", "main").exit_code == 2
+    assert cli("bench", slow, "--sizes", "10", "--stdin", slow).exit_code == 2
+    assert cli("bench", slow, "--opt", "7").exit_code == 2
+    other = tmp_path / "other.py"
+    other.write_text("def f(x):\n    return x\n")
+    assert cli("bench", slow, "--against", other).exit_code == 2
+    assert cli("bench", other, "--runs", "3", "-F", "f").exit_code == 2
+    assert cli("bench", other).exit_code == 2  # Python needs --function
+
+
+# --- analyze --html, --record / history, --watch -----------------------------------------------
+
+
+def test_html_report_is_self_contained_and_escaped(cli, tmp_path):
+    page = tmp_path / "report.html"
+    result = cli("analyze", SLOPPY, CLEAN, "--html", page, "--title", "Tugas <1>", "--lang", "id")
+    assert result.exit_code == 0 and "HTML report written" in result.stdout
+    html = page.read_text()
+    assert html.startswith("<!DOCTYPE html>") and "<script" not in html and "http" not in html.split("<body>")[0]
+    assert "Tugas &lt;1&gt;" in html and "Laporan" not in html  # custom title wins
+    assert "Skor rata-rata" in html  # Indonesian labels
+    expected = analyze(SLOPPY.read_text(), filename=str(SLOPPY))
+    for rule_id in {f.rule_id for f in expected.findings}:
+        assert rule_id in html
+    assert f"{expected.score.overall:.1f}" in html
+
+
+def test_html_includes_history_trend(cli, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    code = tmp_path / "a.py"
+    code.write_text(SLOPPY.read_text())
+    assert cli("analyze", code, "--record").exit_code == 0
+    code.write_text(CLEAN.read_text())
+    assert cli("analyze", code, "--record", "--html", "r.html", "--lang", "en").exit_code == 0
+    assert "Score history" in (tmp_path / "r.html").read_text()
+
+
+def test_title_needs_html_and_tag_needs_record(cli):
+    assert cli("analyze", CLEAN, "--title", "x").exit_code == 2
+    assert cli("analyze", CLEAN, "--tag", "x").exit_code == 2
+
+
+def test_record_and_history(cli, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    code = tmp_path / "tugas.py"
+    code.write_text(SLOPPY.read_text())
+    first = cli("analyze", code, "--record", "--tag", "tugas-1")
+    assert first.exit_code == 0 and "recorded tugas.py" in first.stdout
+    assert "unchanged since the last record" in cli("analyze", code, "--record", "--tag", "tugas-1").stdout
+    code.write_text(CLEAN.read_text())
+    assert "(was" in cli("analyze", code, "--record", "--tag", "tugas-1").stdout
+    table = cli("history")
+    assert table.exit_code == 0 and "tugas.py" in table.stdout and "+" in table.stdout
+    detail = cli("history", code)
+    assert "tugas-1" in detail.stdout and "high/med/low" in detail.stdout
+    data = json.loads(cli("history", "--format", "json", "--tag", "tugas-1").stdout)
+    assert data["files"][0]["runs"] == 2 and data["files"][0]["last"] == 100.0
+    assert "No score history" in cli("history", "--tag", "none").stdout
+
+
+def test_record_with_json_output_keeps_stdout_clean(cli, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    result = cli("analyze", CLEAN, "--record", "--format", "json")
+    json.loads(result.stdout)
+    assert (tmp_path / ".codeslop" / "history.jsonl").exists()
+
+
+def test_watch_rejects_incompatible_options(cli):
+    assert cli("analyze", "-", "--watch", input="x = 1\n").exit_code == 2
+    assert cli("analyze", CLEAN, "--watch", "--format", "json").exit_code == 2
+    assert cli("analyze", CLEAN, "--watch", "--fix").exit_code == 2
+    assert cli("analyze", Path("missing.py"), "--watch").exit_code == 2
+
+
+def test_watch_runs_until_stopped(cli, tmp_path, monkeypatch):
+    from codeslop_cli import watch as watching
+
+    code = tmp_path / "a.py"
+    code.write_text(SLOPPY.read_text())
+    real = watching.watch
+
+    def two_rounds(paths, on_change, on_error, **kwargs):
+        state = {"n": 0}
+
+        def sleep(_):
+            state["n"] += 1
+            if state["n"] == 2:  # after the first report (1 is the settle wait)
+                code.write_text(CLEAN.read_text())
+
+        real(paths, on_change, on_error, interval=0, max_cycles=4, sleep=sleep)
+
+    monkeypatch.setattr(watching, "watch", two_rounds)
+    result = cli("analyze", code, "--watch", "--html", tmp_path / "live.html")
+    assert result.exit_code == 0, result.output
+    assert result.stdout.count("codeslop watch") == 2
+    assert "→ 100.0" in result.stdout and (tmp_path / "live.html").exists()

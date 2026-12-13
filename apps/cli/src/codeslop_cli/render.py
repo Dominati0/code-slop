@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 
 from codeslop_engine import AnalysisReport, Finding, RuleSpec, get_rule, rule_languages
@@ -290,8 +291,11 @@ def _bytes(n: int) -> str:
 
 def render_benchmark(console: Console, payload: dict, *, original_name: str, proposed_name: str | None) -> None:
     spec = payload["spec"]
+    program = "language" in payload  # a whole C/C++ program run on stdin
     console.print()
-    console.rule(Text(f" benchmark: {spec['function']}({spec['input_kind']}) ", style="bold"), align="left")
+    title = (f" benchmark: program on stdin ({spec['input_kind']}, {spec['optimization']}, {spec['runs']} runs) "
+             if program else f" benchmark: {spec['function']}({spec['input_kind']}) ")
+    console.rule(Text(title, style="bold"), align="left")
     runs = [(original_name, payload["original"])]
     if proposed_name:
         runs.append((proposed_name, payload["proposed"]))
@@ -302,7 +306,10 @@ def render_benchmark(console: Console, payload: dict, *, original_name: str, pro
             size = f" at n={e['n']}" if e.get("n") is not None else ""
             console.print(f"[bold red]{name}[/]: {e['error']}{where}{size}: {e['message']}", highlight=False)
     table = Table(box=None, pad_edge=False, header_style="dim")
-    table.add_column("n", justify="right")
+    files = program and bool(spec.get("stdin_files"))
+    if files:
+        table.add_column("input")
+    table.add_column("input bytes" if files else "n", justify="right")
     for name, _ in runs:
         table.add_column(f"time · {Path(name).name}", justify="right")
         table.add_column("peak mem", justify="right")
@@ -313,7 +320,8 @@ def render_benchmark(console: Console, payload: dict, *, original_name: str, pro
     rows_b = payload["proposed"]["results"] if proposed_name else []
     compared = {row["n"]: row for row in payload.get("sizes", [])}
     for i, a in enumerate(rows_a):
-        cells = [f"{a['n']:,}", _duration(a["median_ns"]), _bytes(a["peak_memory_bytes"])]
+        cells = [a["output"].get("input") or ""] if files else []
+        cells += [f"{a['n']:,}", _duration(a["median_ns"]), _bytes(a["peak_memory_bytes"])]
         if proposed_name:
             b = rows_b[i] if i < len(rows_b) else None
             cells += [_duration(b["median_ns"]), _bytes(b["peak_memory_bytes"])] if b else ["–", "–"]
@@ -328,9 +336,88 @@ def render_benchmark(console: Console, payload: dict, *, original_name: str, pro
             console.print(f"observed growth · {Path(name).name}: time ∝ n^{growth['exponent']} "
                           f"over n={growth['sizes_used'][0]:,}–{growth['sizes_used'][-1]:,}", highlight=False)
     isolation = "network isolated" if payload["network_isolated"] else "[yellow]network NOT isolated on this machine[/]"
-    console.print(f"[dim]sandboxed process · {isolation}[/]")
+    console.print(f"[dim]{'built and run with CPU, memory and time limits' if program else 'sandboxed process'}"
+                  f" · {isolation}[/]")
     for note in payload["notes"]:
         console.print(f"[dim]· {note}[/]", highlight=False)
+
+
+# ── Score history (analyze --record, codeslop history) ─────────────────────────
+
+
+def _local(stamp: str) -> str:
+    """A recorded UTC time shown in this machine's time zone."""
+    try:
+        return datetime.fromisoformat(stamp).astimezone().strftime("%Y-%m-%d %H:%M")
+    except ValueError:
+        return stamp[:16]
+
+
+def render_delta(change: float) -> Text:
+    if abs(change) < 0.05:
+        return Text("±0", style="dim")
+    return Text(f"{change:+.1f}", style="green" if change > 0 else "red")
+
+
+def render_recorded(console: Console, result, path: Path) -> None:
+    """One line per recorded file after `analyze --record`."""
+    if not result.added and not result.unchanged:
+        return
+    console.print()
+    for entry in result.added:
+        line = Text.assemble(("recorded ", "dim"), entry["file"], f"  {entry['score']:.1f}")
+        before = result.previous.get(entry["file"])
+        if before is not None:
+            line.append(f"  (was {before:.1f}, ")
+            line.append_text(render_delta(entry["score"] - before))
+            line.append(")")
+        console.print(line, highlight=False)
+    if result.unchanged:
+        console.print(f"[dim]unchanged since the last record, not added: {', '.join(result.unchanged)}[/]",
+                      highlight=False)
+    console.print(f"[dim]history: {path} · see it with `codeslop history`[/]", highlight=False)
+
+
+def render_history(console: Console, grouped: dict, path: Path, *, detailed: bool = False) -> None:
+    from .history import sparkline, summary
+
+    if not grouped:
+        console.print(f"No score history yet in {path}. Record runs with `codeslop analyze FILE --record`.",
+                      highlight=False)
+        return
+    console.print()
+    console.rule(Text(" score history ", style="bold"), align="left")
+    if detailed:
+        (name, runs), = grouped.items()
+        console.print(Text(name, style="bold"))
+        table = Table(box=None, pad_edge=False, header_style="dim")
+        for col, justify in (("recorded", "left"), ("tag", "left"), ("score", "right"), ("change", "right"),
+                             ("findings", "right"), ("high/med/low", "right")):
+            table.add_column(col, justify=justify)
+        previous = None
+        for run in runs:
+            sev = run.get("severity", {})
+            table.add_row(_local(run["time"]), run.get("tag") or "", f"{run['score']:.1f}",
+                          render_delta(run["score"] - previous) if previous is not None else Text(""),
+                          str(run.get("findings", "")),
+                          f"{sev.get('high', 0)}/{sev.get('medium', 0)}/{sev.get('low', 0)}")
+            previous = run["score"]
+        console.print(Padding(table, (1, 0, 0, 2)))
+        console.print(Padding(Text(sparkline([r["score"] for r in runs], 60)), (1, 0, 0, 2)))
+    else:
+        table = Table(box=None, pad_edge=False, header_style="dim")
+        for col, justify in (("file", "left"), ("runs", "right"), ("first", "right"), ("last", "right"),
+                             ("best", "right"), ("change", "right"), ("trend", "left"), ("last recorded", "left")):
+            table.add_column(col, justify=justify)
+        for name, runs in grouped.items():
+            s = summary(runs)
+            table.add_row(name, str(s["runs"]), f"{s['first']:.1f}", f"{s['last']:.1f}", f"{s['best']:.1f}",
+                          render_delta(s["change"]), sparkline([r["score"] for r in runs]),
+                          _local(s["last_time"]))
+        console.print(table)
+    console.print(f"[dim]{path} · local time · scores from engine versions "
+                  f"{', '.join(sorted({r.get('engine_version', '?') for runs in grouped.values() for r in runs}))}"
+                  "[/]", highlight=False)
 
 
 # ── Annotated source listing (--show-code) ────────────────────────────────────
