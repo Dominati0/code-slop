@@ -460,3 +460,39 @@ _l("CS043",
    *_FIX,
    python=("r = requests.get(url)", "try:\n    r = requests.get(url, timeout=10)\nexcept requests.Timeout:\n"
                                     "    print(\"server did not answer\")"))
+_l("CS044",
+   "A comment such as `# ... existing code ...` or `// ... rest of the implementation` is a gap, not code. It "
+   "appears when a snippet from a chat or a code generator is pasted in whole: the comment was shorthand for "
+   "\"keep what you already have\", and what it stood for is now simply missing. Put the real code back, or "
+   "delete the comment if nothing is missing.",
+   "Komentar seperti `# ... existing code ...` atau `// ... rest of the implementation` adalah lubang, bukan "
+   "kode. Ini muncul ketika potongan kode dari chat atau generator kode ditempel utuh: komentar itu singkatan "
+   "dari \"pertahankan kode yang sudah ada\", dan kode yang diwakilinya sekarang hilang. Kembalikan kode "
+   "aslinya, atau hapus komentarnya kalau memang tidak ada yang hilang.",
+   "Fill the gap.", "Isi lubangnya.",
+   python=("def save(user):\n    validate(user)\n    # ... existing code ...\n    return True",
+           "def save(user):\n    validate(user)\n    db.insert(user)\n    return True"),
+   javascript=("function save(user) {\n  validate(user);\n  // ... rest of the implementation\n  return true;\n}",
+               "function save(user) {\n  validate(user);\n  db.insert(user);\n  return true;\n}"))
+_l("CS045",
+   "`\"your_api_key_here\"` is not a key: the program fails at its first real request. And the obvious fix, "
+   "pasting the real key in its place, puts a secret into the source code and into git history, where anyone "
+   "with the code can read it. Read secrets from the environment instead.",
+   "`\"your_api_key_here\"` bukan kunci: programnya gagal di permintaan pertama yang sungguhan. Dan perbaikan "
+   "yang paling gampang, menempel kunci asli di situ, memasukkan rahasia ke kode sumber dan riwayat git, tempat "
+   "siapa pun yang punya kodenya bisa membacanya. Baca rahasia dari environment variable saja.",
+   "Read the key from the environment.", "Baca kuncinya dari environment variable.",
+   python=("API_KEY = \"your_api_key_here\"",
+           "import os\n\nAPI_KEY = os.environ[\"API_KEY\"]  # fails clearly when it is not set"),
+   javascript=("const API_KEY = \"your_api_key_here\";",
+               "const API_KEY = process.env.API_KEY;\nif (!API_KEY) throw new Error(\"API_KEY is not set\");"))
+_l("CS046",
+   "A loop over an empty list simply runs zero times. So `if len(items) > 0:` in front of `for item in items:` "
+   "checks something the loop already handles: one more line and one more level of indentation for nothing.",
+   "Perulangan atas list kosong cukup berjalan nol kali. Jadi `if len(items) > 0:` di depan "
+   "`for item in items:` memeriksa hal yang sudah ditangani perulangannya: satu baris dan satu tingkat "
+   "indentasi tambahan tanpa guna.",
+   "Remove the check.", "Hapus pengecekannya.",
+   python=("if len(items) > 0:\n    for item in items:\n        print(item)", "for item in items:\n    print(item)"),
+   javascript=("if (items.length > 0) {\n  for (const item of items) {\n    console.log(item);\n  }\n}",
+               "for (const item of items) {\n  console.log(item);\n}"))

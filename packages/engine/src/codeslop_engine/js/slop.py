@@ -228,3 +228,89 @@ def async_callback_not_awaited(ctx: TreeRuleContext, spec: RuleSpec):
                 suggestion=("Make the enclosing function `async` and `await` the work directly, or keep a plain "
                             "(non-async) executor that calls `resolve` / `reject` from callbacks."),
                 confidence=0.85, evidence=" ".join(text(node).split())[:100])
+
+
+# --------------------------------------------------------------------------------------------- CS046
+
+def _plain_reference(node: Node) -> bool:
+    while node.type == "member_expression":
+        node = node.child_by_field_name("object")
+    return node.type in {"identifier", "this"}
+
+
+def _length_of(node: Node) -> str | None:
+    """`xs` in `xs.length`, when `xs` is a name or a property chain."""
+    if node.type != "member_expression":
+        return None
+    prop, obj = node.child_by_field_name("property"), node.child_by_field_name("object")
+    if prop is None or obj is None or text(prop) != "length" or not _plain_reference(obj) or "?." in text(node):
+        return None  # `xs?.length` also guards against a missing `xs`, which the loop would not survive
+    return text(obj)
+
+
+def _length_guarded(test: Node) -> str | None:
+    """The collection in `xs.length > 0`, `xs.length !== 0`, `xs.length >= 1`, `0 < xs.length` or `xs.length`."""
+    while test.type == "parenthesized_expression" and test.named_child_count == 1:
+        test = test.named_children[0]
+    if (name := _length_of(test)) is not None:
+        return name
+    if test.type != "binary_expression":
+        return None
+    left, right = test.child_by_field_name("left"), test.child_by_field_name("right")
+    op = test.child_by_field_name("operator")
+    if left is None or right is None or op is None:
+        return None
+    op_text = text(op)
+    if (name := _length_of(left)) is not None and (
+            (op_text in {">", "!==", "!="} and text(right) == "0") or (op_text == ">=" and text(right) == "1")):
+        return name
+    if (name := _length_of(right)) is not None and (
+            (op_text in {"<", "!==", "!="} and text(left) == "0") or (op_text == "<=" and text(left) == "1")):
+        return name
+    return None
+
+
+def _loops_over(stmt: Node, name: str) -> bool:
+    """`for (const x of xs)`, `xs.forEach(…)`, or `for (let i = 0; i < xs.length; i++)`."""
+    if stmt.type == "for_in_statement":
+        kind = next((c for c in stmt.children if c.type in {"of", "in"}), None)
+        right = stmt.child_by_field_name("right")
+        return kind is not None and kind.type == "of" and right is not None and text(right) == name
+    if stmt.type == "expression_statement" and stmt.named_child_count == 1:
+        call = stmt.named_children[0]
+        func = call.child_by_field_name("function") if call.type == "call_expression" else None
+        if func is not None and func.type == "member_expression":
+            obj, prop = func.child_by_field_name("object"), func.child_by_field_name("property")
+            return obj is not None and prop is not None and text(obj) == name and text(prop) == "forEach"
+        return False
+    if stmt.type == "for_statement":
+        init = stmt.child_by_field_name("initializer")
+        cond = stmt.child_by_field_name("condition")
+        if init is None or cond is None or "0" not in text(init):
+            return False
+        cond = cond.named_children[0] if cond.type == "expression_statement" and cond.named_child_count else cond
+        right = cond.child_by_field_name("right") if cond.type == "binary_expression" else None
+        op = cond.child_by_field_name("operator") if cond.type == "binary_expression" else None
+        return right is not None and op is not None and text(op) == "<" and _length_of(right) == name
+    return False
+
+
+@implements("CS046", *JS)
+def redundant_length_guard(ctx: TreeRuleContext, spec: RuleSpec):
+    for node in syntax.walk(ctx.root):
+        if node.type != "if_statement" or node.child_by_field_name("alternative") is not None:
+            continue
+        condition, body = node.child_by_field_name("condition"), node.child_by_field_name("consequence")
+        if condition is None or body is None:
+            continue
+        stmts = syntax.statements(body) if body.type == "statement_block" else [body]
+        if len(stmts) != 1:
+            continue
+        name = _length_guarded(condition)
+        if name is None or not _loops_over(stmts[0], name):
+            continue
+        yield ctx.finding(
+            spec, node, severity=Severity.LOW,
+            message=f"`if {text(condition)}` only guards a loop over `{name}`, which runs zero times when it is "
+                    "empty anyway.",
+            suggestion="Remove the `if` and keep the loop.", confidence=0.9, evidence=ctx.snippet(node, 2))

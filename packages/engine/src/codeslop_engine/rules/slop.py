@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import ast
+import io
+import tokenize
 
-from .. import placeholders
+from .. import aislop, placeholders
 from ..models import Dimension, Severity
 from .base import RuleContext, RuleSpec, rule
 from .efficiency import _container_kinds, _innermost_loop, _rebound_in, _scope_of
@@ -387,3 +389,143 @@ def request_without_timeout(ctx: RuleContext, spec: RuleSpec):
             suggestion=("Pass a timeout in seconds, e.g. `timeout=10` (or `timeout=(3.05, 27)` for connect and "
                         "read), and handle `requests.Timeout`."),
             confidence=0.85)
+
+
+# --------------------------------------------------------------------------------------------- CS044
+
+def full_line_comments(source: str) -> list[tuple[int, str]]:
+    """``(line, text)`` of every comment that is alone on its line."""
+    out: list[tuple[int, str]] = []
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
+    except (tokenize.TokenError, SyntaxError, IndentationError):
+        return out
+    lines = source.splitlines()
+    for tok in tokens:
+        if tok.type == tokenize.COMMENT and not lines[tok.start[0] - 1][: tok.start[1]].strip():
+            out.append((tok.start[0], tok.string))
+    return out
+
+
+@rule("CS044", "elided-code", Dimension.RELIABILITY,
+      "A comment standing in for code that was left out: `# ... existing code ...`, `// ... rest of the "
+      "implementation`, `/* other methods ... */`, `# code omitted for brevity`.",
+      rationale=("Code generators abbreviate what they do not rewrite, and the abbreviation is easy to paste back "
+                 "as if it were the file. What the comment stands for is simply missing: the function falls "
+                 "through, the class lacks its methods, and nothing fails until that path runs."))
+def elided_code(ctx: RuleContext, spec: RuleSpec):
+    if placeholders.skips_file(ctx.filename):
+        return
+    for line, raw in full_line_comments(ctx.source):
+        phrase = aislop.elision_phrase(raw)
+        if phrase is None:
+            continue
+        info = _innermost_function(ctx, line)
+        yield ctx.finding_at_line(spec, line, severity=Severity.MEDIUM, message=aislop.elision_message(phrase),
+                                  suggestion=aislop.ELISION_SUGGESTIONS["python"], confidence=0.85,
+                                  symbol=info.qualified_name if info else None)
+
+
+# --------------------------------------------------------------------------------------------- CS045
+
+def _docstrings(tree: ast.Module) -> set[int]:
+    """ids of string constants that are statements on their own (docstrings and bare string comments)."""
+    return {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
+
+
+@rule("CS045", "placeholder-credential", Dimension.RELIABILITY,
+      "A string that holds the place of a secret: `\"your_api_key_here\"`, `\"YOUR-SECRET-KEY\"`, "
+      "`\"<your token>\"`, `\"sk-xxxx\"`.",
+      rationale=("The program cannot authenticate with a placeholder, so it fails at the first real call, often "
+                 "far from this line. And it invites the fix that does the most harm: pasting the real secret "
+                 "into the source, where it ends up in version control."))
+def placeholder_credential(ctx: RuleContext, spec: RuleSpec):
+    if placeholders.skips_file(ctx.filename):
+        return
+    skip = _docstrings(ctx.tree)
+    for node in ast.walk(ctx.tree):
+        targets: list[ast.AST] = []
+        if isinstance(node, ast.Assign):
+            targets, values = node.targets, [node.value]
+        elif isinstance(node, ast.AnnAssign | ast.AugAssign):
+            targets, values = [node.target], [node.value]
+        elif isinstance(node, ast.keyword) and node.arg:
+            values = [node.value] if aislop.SHOWN_AS_HINT.search(node.arg) else []
+        elif isinstance(node, ast.Dict):
+            values = [v for k, v in zip(node.keys, node.values, strict=True)
+                      if isinstance(k, ast.Constant) and isinstance(k.value, str)
+                      and aislop.SHOWN_AS_HINT.search(k.value)]
+        elif isinstance(node, ast.Call):
+            values = node.args if aislop.SHOWN_AS_HINT.search(ast.unparse(node.func)) else []
+        else:
+            continue
+        if isinstance(node, ast.Assign | ast.AnnAssign | ast.AugAssign) and not any(
+                aislop.SHOWN_AS_HINT.search(ast.unparse(t)) for t in targets):
+            continue
+        skip |= {id(c) for v in values if v is not None for c in ast.walk(v)}
+    for node in ast.walk(ctx.tree):
+        if (isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in skip
+                and aislop.placeholder_credential(node.value)):
+            yield ctx.finding(spec, node, severity=Severity.MEDIUM,
+                              message=aislop.credential_message(node.value.strip()),
+                              suggestion=aislop.CREDENTIAL_SUGGESTIONS["python"], confidence=0.85)
+
+
+# --------------------------------------------------------------------------------------------- CS046
+
+def _plain_reference(node: ast.expr) -> bool:
+    """A name or attribute chain (`items`, `self.items`): reading it twice gives the same object."""
+    while isinstance(node, ast.Attribute):
+        node = node.value
+    return isinstance(node, ast.Name)
+
+
+def _length_guarded(test: ast.expr) -> ast.expr | None:
+    """The collection in `len(xs) > 0`, `len(xs) != 0`, `len(xs) >= 1`, `0 < len(xs)` or `len(xs)`."""
+    def length_of(node: ast.expr) -> ast.expr | None:
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "len"
+                and len(node.args) == 1 and not node.keywords and _plain_reference(node.args[0])):
+            return node.args[0]
+        return None
+
+    if (inner := length_of(test)) is not None:
+        return inner
+    if not isinstance(test, ast.Compare) or len(test.ops) != 1:
+        return None
+    left, op, right = test.left, test.ops[0], test.comparators[0]
+
+    def const(node: ast.expr, value: int) -> bool:
+        return isinstance(node, ast.Constant) and type(node.value) is int and node.value == value
+
+    if (inner := length_of(left)) is not None and (
+            (isinstance(op, ast.Gt | ast.NotEq) and const(right, 0)) or (isinstance(op, ast.GtE) and const(right, 1))):
+        return inner
+    if (inner := length_of(right)) is not None and (
+            (isinstance(op, ast.Lt | ast.NotEq) and const(left, 0)) or (isinstance(op, ast.LtE) and const(left, 1))):
+        return inner
+    return None
+
+
+@rule("CS046", "redundant-length-guard", Dimension.SIMPLICITY,
+      "`if len(xs) > 0:` (or `if (xs.length > 0)`) whose only statement is a loop over `xs`: the loop already "
+      "does nothing when `xs` is empty.",
+      rationale=("A loop over an empty collection runs zero times. Testing the length first adds a branch and an "
+                 "indentation level, and suggests the empty case needs care when it does not. (`len()` and "
+                 "`.length` fail on `None` just as the loop does, so the guard does not protect against that "
+                 "either.)"))
+def redundant_length_guard(ctx: RuleContext, spec: RuleSpec):
+    for node in ast.walk(ctx.tree):
+        if not isinstance(node, ast.If) or node.orelse or len(node.body) != 1:
+            continue
+        loop = node.body[0]
+        if not isinstance(loop, ast.For | ast.AsyncFor) or loop.orelse:
+            continue
+        guarded = _length_guarded(node.test)
+        if guarded is None or ast.dump(guarded) != ast.dump(loop.iter):
+            continue
+        name = ast.unparse(guarded)
+        yield ctx.finding(spec, node, severity=Severity.LOW,
+                          message=f"`if {ast.unparse(node.test)}:` only guards a loop over `{name}`, which runs "
+                                  "zero times when it is empty anyway.",
+                          suggestion=f"Remove the `if` and dedent the loop: `for … in {name}:`.",
+                          confidence=0.9, evidence=ctx.snippet(node, 2))
