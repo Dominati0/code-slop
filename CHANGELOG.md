@@ -15,6 +15,25 @@ All notable changes to this project are documented here. The format follows
   `void main`, `fflush(stdin)`. `--fix` repairs CS046, CS050–CS053 and CS056; every rule has a `--learn` lesson
   in English and Indonesian. New strengths GP006 (resource released), GP007 (accumulator initialised) and GP008
   (pointer reset after `free`). Checked against 84 real lab files and TheAlgorithms C/C++, curl, Lua and jq.
+- **More AI slop taught from the corpus.** Three rules: **CS064 `elided-code`** (all languages): comments standing in
+  for code that was left out (`# ... existing code ...`, `// ... rest of the implementation`, `/* ... other
+  methods ... */`), the trace of a generated snippet pasted in whole; **CS065 `placeholder-credential`** (all
+  languages): `"your_api_key_here"`, `"<your token>"`, `"sk-xxxx"` where a secret belongs (form-field hints, docs,
+  tests and examples excluded); **CS066 `redundant-length-guard`** (Python, JS/TS): `if len(xs) > 0:` around a loop
+  over `xs`. Two AI-style signals: **AIS014** comments written to the reader of a tutorial ("feel free to adjust
+  as needed") and **AIS015** "Example usage" blocks left in a module; **AIS013** now reads JavaScript/TypeScript
+  `catch` blocks that log and return `null` / `[]`. Nine new slop/clean pairs (48 in all) and lessons in English
+  and Indonesian for the new rules.
+- **`benchmarks/real_world.py`**: runs the engine over directories of real code and counts how often each rule
+  and signal fires, listing hits to read. CS064–CS066 were calibrated with it on 19,214 files from 18 projects:
+  0, 1 and 25 hits, all genuine.
+
+### Changed
+- **Fewer false AI-style signals.** AIS007 (`await` in a loop) now counts only per-item requests in `for` loops,
+  not polling or pagination in `while` loops, `for await` streams or pauses: 1,135 → 643 files on the calibration
+  set. Overall, files raising any signal went from 12.5% to 10.5% despite the new signals.
+
+### Added
 - **In-browser web app on GitHub Pages.** A static build (`npm run build:pages`) runs the unchanged engine in
   the browser: Python via Pyodide, JavaScript/TypeScript/C/C++ via web-tree-sitter through a small py-tree-sitter
   stand-in (`apps/web/engine/codeslop_browser.py`). No server, AI or benchmarks; code stays in the page. A Pages

@@ -27,8 +27,9 @@ evidence, a confidence between 0 and 1, and a suggested improvement.
 | CS020 | `collapsible-if` | simplicity | An `if` without `else` whose only statement is another `if` without `else` (as ruff's SIM102 and Sonar's S1066). A chain is reported once. |
 | CS021 | `banner-comments` | readability | Decorative banners (a run of 8 or more `=`, `-`, `*`, `#`, …) above nearly every definition: at least three banners, at least half of them heading a single definition, and at least one banner for every two definitions. Reported once per file. |
 | CS022–CS030 | | | C and C++ (CS023 also Python and JavaScript); see below. |
-| CS031– | | | Taught by the slop corpus; see [below](#rules-taught-by-the-slop-corpus). |
+| CS031–CS043 | | | Taught by the slop corpus; see [below](#rules-taught-by-the-slop-corpus). |
 | CS044–CS057 | | | C lab mistakes (C, most also C++); see [below](#c-lab-rules). |
+| CS064–CS066 | | | Taught by the slop corpus (second round); see [below](#rules-taught-by-the-slop-corpus). |
 
 ## JavaScript and TypeScript
 
@@ -53,7 +54,7 @@ semantics support, so some are adapted and five are not ported.
 
 CS022 and CS024–CS030 are not ported: they rest on C's value semantics, headers and
 fixed-size buffers. CS023 is, in its "assigned, then returned" form (see
-[below](#rules-taught-by-the-slop-corpus)), and so are CS031, CS032, CS036 and CS042.
+[below](#rules-taught-by-the-slop-corpus)), and so are CS031, CS032, CS036, CS042, CS064, CS065 and CS066.
 
 Not ported, because their premise does not hold in JavaScript:
 
@@ -80,8 +81,8 @@ reported as syntax errors rather than analysed from a partial tree.
 The same rule IDs apply to C (`.c`, `.h`) and C++ (`.cpp`, `.cc`, `.cxx`,
 `.c++`, `.hpp`, `.hh`, `.hxx`, `.h++`, `.ipp`), parsed with Tree-sitter. A
 `.h` header is read with the C grammar, or the C++ one when that reads it
-better. 23 rules are implemented for C and 28 for C++ (including CS031–CS033 and
-CS037–CS039 [below](#rules-taught-by-the-slop-corpus)).
+better. 39 rules are implemented for C and 43 for C++ (including CS031–CS033,
+CS037–CS039, CS064 and CS065 [below](#rules-taught-by-the-slop-corpus)).
 
 | ID | In C / C++ |
 |----|------------|
@@ -157,6 +158,11 @@ requests, Express, lodash, axios, Next.js, VS Code, Redis, curl, Lua, fmt and nl
 files) and its hits there were read one by one (for the frequent ones, a sample). The patterns that could not are left to the AI-style
 heuristic, never scored, and are listed in the corpus as `heuristic`.
 
+CS064–CS066 were calibrated the same way on a second set of 19,214 files (Django, Flask, requests, httpx, Rich,
+FastAPI, scikit-learn, TheAlgorithms Python and C++, Express, axios, lodash, Next.js, VS Code, Redis, curl,
+Dear ImGui and LevelDB, tests and vendored code excluded) with `benchmarks/real_world.py`, which counts how
+often each rule and signal fires on a directory and lists the hits to read.
+
 | ID | Name | Dimension | Languages | What it detects |
 |----|------|-----------|-----------|-----------------|
 | CS023 | `redundant-temporary` | redundancy | Python, JS/TS (C/C++ above) | `x = expr` / `const x = expr;` directly followed by `return x` (ruff's RET504). Skipped when the value spans several lines (the name labels it), when `expr` mentions `x`, for annotated or typed declarations, `global` / `nonlocal` names, names captured by a nested function, destructuring, and `using` declarations. Low, 0.6. Real-world check: 229 hits in 7,220 files, read by sample: all relay a value as described; the rule is a style call, hence the low confidence. |
@@ -173,6 +179,9 @@ heuristic, never scored, and are listed in the corpus as `heuristic`.
 | CS041 | `redundant-conversion` | simplicity | Python | A builtin conversion of a value that already has the type: `int(len(x))`, `str(f"…")`, `str(repr(x))`, `list(sorted(x))`, `bool(x in y)`, `bool(not x)`, `bool(isinstance(…))`; or an inner copy the outer call makes anyway: `sorted(list(x))`, `set(list(x))`, `tuple(list(x))`. `bool(a > b)` is not reported (comparisons may return non-bools in NumPy or SQLAlchemy), nor conversions of literals (tests use `str('x')` to defeat constant folding), nor calls to shadowed builtins. Low, 0.9. Real-world check: 20 hits in 5,473 files, 16 in CPython's tests of the builtins themselves, 4 `sorted(list(…))` in CPython's tools and profiler. |
 | CS042 | `async-callback-not-awaited` | reliability | JS/TS | An `async` function passed to `.forEach(…)`, which ignores the promises it returns (the loop ends before the work, steps race, failures become unhandled rejections), or used as a `new Promise(async …)` executor (ESLint's no-async-promise-executor). Suggests `for…of` with `await` or `await Promise.all(xs.map(…))`. Medium, 0.8 / 0.85. Real-world check: 15 hits in 20,222 files: VS Code's notebook multi-cursor undo and redo (`forEach(async element => await element.undo())`, so the undos are not sequenced), a Next.js test whose assertions run after it ends, and 7 async executors. |
 | CS043 | `request-without-timeout` | reliability | Python | A `requests.get/post/put/patch/delete/head/options/request(…)` call (module imported as `requests` or the functions imported from it) without `timeout=` and without `**kwargs` that could carry one. `requests` waits forever by default (Bandit B113, ruff S113). Test files are skipped. Medium, 0.85. Real-world check: 2 hits outside tests in 6,715 files (CPython's `PCbuild/urlretrieve.py`, Django's translation script), both genuine. |
+| CS064 | `elided-code` | reliability | all | A comment on its own line standing in for code that was left out: `# ... existing code ...`, `// ... rest of the implementation`, `/* ... other methods ... */`, `# ... same as before`, `# rest of the code remains unchanged`, `// code omitted for brevity`. Code generators abbreviate what they do not rewrite; pasted back whole, the snippet silently drops that code. The comment must be short (90 characters) and, except for "omitted for brevity", start with `...` / `…`; trailing comments, comments inside doc blocks (a JSDoc example) and test, example and documentation files are not read. One finding per comment (medium, 0.85). Real-world check: 0 hits in 19,214 files (Django, Flask, requests, httpx, Rich, FastAPI, scikit-learn, TheAlgorithms, Express, axios, lodash, Next.js, VS Code, Redis, curl, Dear ImGui, LevelDB); the look-alikes found while calibrating ("// ...otherwise use results directly" in jQuery, "// ...other user-data-derived paths should…" in VS Code) are in the tests. |
+| CS065 | `placeholder-credential` | reliability | all | A string literal that holds the place of a secret: `"your_api_key_here"`, `"YOUR-SECRET-KEY"`, `"your-secret-key-change-in-production"`, `"<your API key>"`, `"{YOUR_TOKEN}"`, `"your api key here"`, `"sk-xxxx"` / `"sk_test_your…"`, `"ghp_xxxxxx"`. Only identifier-like values (`your_…_key`), bracketed ones and ones ending in "here" count, so UI text such as "Enter your password" or "Your API key is invalid" is not reported; neither are values assigned to or passed as a `placeholder`, `hint`, `label`, `help`, `example`, … (a form field's hint text), docstrings, or test, example and documentation files. Suggests reading the secret from the environment. Medium, 0.85. Real-world check: 1 hit in 19,214 files, a genuine `"<Your BBC News API key goes here>"` in TheAlgorithms; VS Code's `input.placeholder = 'MY_API_KEY'` (a hint) led to the `placeholder` exclusion. |
+| CS066 | `redundant-length-guard` | simplicity | Python, JS/TS | An `if` without `else` whose test is `len(xs) > 0` / `!= 0` / `>= 1` / `0 < len(xs)` / `len(xs)` (`xs.length > 0`, `!== 0`, … in JavaScript) and whose only statement is a loop over that same `xs` (`for x in xs`, `for (const x of xs)`, `xs.forEach(…)`, `for (let i = 0; i < xs.length; i++)`): the loop already runs zero times when `xs` is empty, and `len()` / `.length` fail on `None` just as the loop does. `xs` must be a name or attribute chain (a call could return something else the second time); `if xs:` (also a `None` guard), `xs?.length` (also an `undefined` guard), loops with `else`, and guards that do anything besides the loop are not reported. Low, 0.9. Real-world check: 25 hits in 19,214 files (21 in VS Code, 4 in Next.js), all a length test wrapping only a loop over the same array. |
 
 ## C lab rules
 

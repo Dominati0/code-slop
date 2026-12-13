@@ -324,6 +324,77 @@
    ]
   },
   {
+   "id": "python/elided-code",
+   "language": "python",
+   "category": "slop",
+   "title": "'# ... existing code ...' pasted in as if it were code",
+   "path": "python/elided-code",
+   "slop": "slop.py",
+   "clean": "clean.py",
+   "why": "A chat answer or code generator abbreviates the parts it did not rewrite ('# ... existing code ...', '# ... rest of the implementation', '# ... other methods ...'), and the snippet is pasted in whole. What the comment stood for is gone: save() no longer writes the order's items, find() never loads them, and the class lost its other methods. Nothing fails until those paths run.",
+   "fix": "Merge the snippet into the real file instead of replacing it, or write the missing part. If it is genuinely not written yet, raise NotImplementedError so the gap cannot pass for working code.",
+   "rules": [
+    "CS064"
+   ],
+   "detection": "rule",
+   "signals": [
+    "elision-comment"
+   ]
+  },
+  {
+   "id": "python/placeholder-credentials",
+   "language": "python",
+   "category": "reliability",
+   "title": "Placeholder API keys and passwords in the source",
+   "path": "python/placeholder-credentials",
+   "slop": "slop.py",
+   "clean": "clean.py",
+   "why": "OPENWEATHER_API_KEY = 'your_api_key_here' cannot authenticate, so the first real call fails far from this line; and the natural fix, pasting the real key over the placeholder, commits a secret to version control.",
+   "fix": "Read secrets from the environment (or a secrets manager) and fail with a clear message when one is missing.",
+   "rules": [
+    "CS065"
+   ],
+   "detection": "rule",
+   "signals": [
+    "placeholder-secret"
+   ]
+  },
+  {
+   "id": "python/redundant-length-guard",
+   "language": "python",
+   "category": "slop",
+   "title": "'if len(xs) > 0:' around a loop over xs",
+   "path": "python/redundant-length-guard",
+   "slop": "slop.py",
+   "clean": "clean.py",
+   "why": "A for loop over an empty list runs zero times, so the length test only adds a branch and an indentation level (and len() fails on None exactly like the loop would). The counter beside it re-computes len(subscribers).",
+   "fix": "Drop the if and dedent the loop.",
+   "rules": [
+    "CS066"
+   ],
+   "detection": "rule",
+   "signals": [
+    "defensive-guard"
+   ]
+  },
+  {
+   "id": "python/chatty-comments",
+   "language": "python",
+   "category": "slop",
+   "title": "Comments written to the reader of a tutorial",
+   "path": "python/chatty-comments",
+   "slop": "slop.py",
+   "clean": "clean.py",
+   "why": "'Feel free to adjust the column names as needed', 'You can customize this to fit your specific needs', 'Make sure to replace the path below with your own file' and an 'Example usage:' block address someone following a tutorial, not the next maintainer. They describe no decision about this code, and the hard-coded demo path ships with the module.",
+   "fix": "Delete the advice; keep comments that explain a decision. Take the input path from the command line (or remove the demo block).",
+   "rules": [],
+   "detection": "heuristic",
+   "signals": [
+    "chatty-comments",
+    "example-usage"
+   ]
+  },
+  {
    "id": "javascript/placeholder-implementation",
    "language": "javascript",
    "category": "slop",
@@ -480,6 +551,60 @@
    "signals": []
   },
   {
+   "id": "javascript/placeholder-credentials",
+   "language": "javascript",
+   "category": "reliability",
+   "title": "'sk_test_your_secret_key_here' and '<YOUR SENDGRID API KEY>'",
+   "path": "javascript/placeholder-credentials",
+   "slop": "slop.js",
+   "clean": "clean.js",
+   "why": "Placeholder secrets in a config object and a client constructor: the code cannot run as written, and filling the values in puts the real keys in the repository.",
+   "fix": "Read each secret from process.env and throw at start-up when one is missing.",
+   "rules": [
+    "CS065"
+   ],
+   "detection": "rule",
+   "signals": [
+    "placeholder-secret"
+   ]
+  },
+  {
+   "id": "javascript/redundant-length-guard",
+   "language": "javascript",
+   "category": "slop",
+   "title": "'if (xs.length > 0)' around a loop over xs",
+   "path": "javascript/redundant-length-guard",
+   "slop": "slop.js",
+   "clean": "clean.js",
+   "why": "forEach and for...of over an empty array do nothing, so the length test is dead weight; it also suggests the empty case needs special handling when it does not.",
+   "fix": "Remove the if; keep the loop (or use reduce for a sum).",
+   "rules": [
+    "CS066"
+   ],
+   "detection": "rule",
+   "signals": [
+    "defensive-guard"
+   ]
+  },
+  {
+   "id": "javascript/swallowed-error",
+   "language": "javascript",
+   "category": "reliability",
+   "title": "catch that logs the error and returns null or []",
+   "path": "javascript/swallowed-error",
+   "slop": "slop.js",
+   "clean": "clean.js",
+   "why": "Every failure, including a 500 response, a network error or a bug, becomes null or an empty list that the caller cannot tell from 'no such user' or 'no orders'. The console line is the only trace. fetch() does not reject on HTTP errors at all, so a 404 page is parsed as the user.",
+   "fix": "Check response.ok, let errors propagate to a caller that can show or retry them, and share one helper instead of repeating the try/catch.",
+   "rules": [
+    "CS023"
+   ],
+   "detection": "heuristic",
+   "signals": [
+    "swallowed-exception"
+   ]
+  },
+  {
    "id": "typescript/service-manager-class",
    "language": "typescript",
    "category": "slop",
@@ -528,6 +653,24 @@
    "detection": "heuristic",
    "signals": [
     "await-in-loop"
+   ]
+  },
+  {
+   "id": "typescript/elided-code",
+   "language": "typescript",
+   "category": "slop",
+   "title": "'// ...existing code...' left in route handlers",
+   "path": "typescript/elided-code",
+   "slop": "slop.ts",
+   "clean": "clean.ts",
+   "why": "The GET handler lost its 404 branch, the POST handler its body ('// ... same as before'), and '// ... other routes ...' replaced the rest of the router. The file compiles and the routes return 200 with nothing done.",
+   "fix": "Restore the code the comments stand for (merge the snippet instead of replacing the file).",
+   "rules": [
+    "CS064"
+   ],
+   "detection": "rule",
+   "signals": [
+    "elision-comment"
    ]
   },
   {
@@ -767,6 +910,24 @@
    "signals": [
     "single-use-class",
     "generic-name"
+   ]
+  },
+  {
+   "id": "cpp/elided-code",
+   "language": "cpp",
+   "category": "slop",
+   "title": "'// ... rest of the implementation ...' in a member function",
+   "path": "cpp/elided-code",
+   "slop": "slop.cpp",
+   "clean": "clean.cpp",
+   "why": "count() returns 0 for every name because its body was elided, and '// ... other methods omitted for brevity' hides that the class has no remove(). It compiles, so nothing points at the gap.",
+   "fix": "Write the body (here: a lookup over the parallel vectors) or fail explicitly.",
+   "rules": [
+    "CS064"
+   ],
+   "detection": "rule",
+   "signals": [
+    "elision-comment"
    ]
   }
  ]
