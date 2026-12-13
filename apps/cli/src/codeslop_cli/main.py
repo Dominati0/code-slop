@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Any
@@ -30,13 +31,16 @@ from codeslop_bench.runner import NOTES as BENCH_NOTES
 from codeslop_engine import AnalysisReport, SourceTooLargeError, UnsupportedLanguageError, all_rules, analyze
 from codeslop_engine.strengths import all_checks
 from rich.console import Console
+from rich.text import Text
 
-from . import __version__, fixing, history
+from . import __version__, fixing, history, html_report
 from . import learn as learning
+from . import watch as watching
 from .files import InputError, collect_files, read_source
 from .render import (
     FULL_LISTING_MAX_LINES,
     render_benchmark,
+    render_delta,
     render_history,
     render_recorded,
     render_report,
@@ -45,6 +49,7 @@ from .render import (
 )
 
 EXIT_OK, EXIT_GATE_FAILED, EXIT_INPUT_ERROR, EXIT_SYNTAX_ERROR, EXIT_BENCH_FAILED = 0, 1, 2, 3, 4
+WATCH_INTERVAL = 0.5  # seconds between checks for a saved file
 SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3}
 
 app = typer.Typer(
@@ -163,9 +168,44 @@ def analyze_command(
         Path | None, typer.Option("--history", help="History file (default: $CODESLOP_HISTORY, else "
                                   ".codeslop/history.jsonl in the current folder).")
     ] = None,
+    html: Annotated[
+        Path | None, typer.Option("--html", help="Also write a self-contained HTML report to this file, to share "
+                                  "(e.g. with a lecturer). Labels follow --lang.")
+    ] = None,
+    title: Annotated[
+        str | None, typer.Option("--title", help="With --html, the report's title (e.g. your name and the "
+                                 "assignment).")
+    ] = None,
+    watch: Annotated[
+        bool, typer.Option("--watch", "-w", help="Keep running and analyse again every time a file is saved. "
+                           "Ctrl+C to stop.")
+    ] = False,
 ) -> None:
     """Analyse source files and report findings, metrics and a quality score."""
     err = Console(stderr=True)
+    if title is not None and html is None:
+        err.print("[bold red]error:[/] --title needs --html", highlight=False)
+        raise typer.Exit(EXIT_INPUT_ERROR)
+    if watch:
+        problem = ("--watch cannot read stdin ('-')" if any(str(p) == "-" for p in paths)
+                   else "--watch shows text; it cannot be combined with --format json" if output_format is
+                   OutputFormat.json else "--watch cannot be combined with --fix" if fix or prove or yes else None)
+        if problem:
+            err.print(f"[bold red]error:[/] {problem}", highlight=False)
+            raise typer.Exit(EXIT_INPUT_ERROR)
+        if tag is not None and not record:
+            err.print("[bold red]error:[/] --tag needs --record", highlight=False)
+            raise typer.Exit(EXIT_INPUT_ERROR)
+        try:
+            collect_files(paths)
+        except InputError as exc:
+            err.print(f"[bold red]error:[/] {exc}", highlight=False)
+            raise typer.Exit(EXIT_INPUT_ERROR) from None
+        text_lang = lang.value if lang else learning.default_language()
+        _watch(paths, explain=explain, listing=show_code or full_code or explain, full_code=full_code,
+               learn=learn, lang=text_lang, record=record, tag=tag, history_file=history_file, html=html,
+               title=title, output=output)
+        raise typer.Exit(EXIT_OK)
     try:
         sources: list[str] = []
         reports = _run(paths, language.value if language else None, sources)
@@ -202,6 +242,12 @@ def analyze_command(
             err.print(f"[bold red]error:[/] cannot write {output}: {exc.strerror}", highlight=False)
             raise typer.Exit(EXIT_INPUT_ERROR) from None
 
+    if record:
+        recorded = _record(reports, sources, history.history_path(history_file), tag)
+    if html is not None:
+        _write_html(html, reports, sources, lang.value if lang else learning.default_language(), title,
+                    history.history_path(history_file))
+
     if output_format is OutputFormat.json:
         sys.stdout.write(json.dumps(payload, indent=2) + "\n")
     else:
@@ -215,11 +261,13 @@ def analyze_command(
             render_summary(console, reports)
         if output is not None:
             console.print(f"\nJSON report written to {output}", highlight=False)
+        if html is not None:
+            console.print(f"\nHTML report written to {html}", highlight=False)
+    if record:
+        render_recorded(Console(stderr=output_format is OutputFormat.json), recorded,
+                        history.history_path(history_file))
     if fix:
         _apply_fixes(reports, fixes, yes=yes, quiet=output_format is OutputFormat.json)
-    if record:
-        _record(reports, sources, history.history_path(history_file), tag,
-                Console(stderr=output_format is OutputFormat.json))
 
     raise typer.Exit(_exit_code(reports, fail_under, fail_on))
 
@@ -266,13 +314,98 @@ def _apply_fixes(reports: list[AnalysisReport], fixes: list, *, yes: bool, quiet
 
 
 def _record(reports: list[AnalysisReport], sources: list[str], path: Path, tag: str | None,
-            console: Console) -> None:
+            ) -> history.RecordResult:
     try:
-        result = history.record(reports, sources, path, tag)
+        return history.record(reports, sources, path, tag)
     except history.HistoryError as exc:
         Console(stderr=True).print(f"[bold red]error:[/] {exc}", highlight=False)
         raise typer.Exit(EXIT_INPUT_ERROR) from None
-    render_recorded(console, result, path)
+
+
+def _write_html(target: Path, reports: list[AnalysisReport], sources: list[str], lang: str, title: str | None,
+                history_file: Path) -> None:
+    """Write the shareable HTML report; each file's score history is included when there is one."""
+    try:
+        runs = history.select(history.load(history_file))
+    except history.HistoryError:
+        runs = {}
+    keys = [history.file_key(r.filename, history_file) if r.filename else None for r in reports]
+    page = html_report.render(reports, sources, lang=lang, title=title, history=runs, history_keys=keys)
+    try:
+        target.write_text(page, encoding="utf-8")
+    except OSError as exc:
+        Console(stderr=True).print(f"[bold red]error:[/] cannot write {target}: {exc.strerror}", highlight=False)
+        raise typer.Exit(EXIT_INPUT_ERROR) from None
+
+
+def _watch(paths: list[Path], *, explain: bool, listing: bool, full_code: bool, learn: bool, lang: str,
+           record: bool, tag: str | None, history_file: Path | None, html: Path | None, title: str | None,
+           output: Path | None) -> None:
+    """Analyse at start and again after every save; show only what changed, with the score change."""
+    console = Console()
+    reports: dict[Path, AnalysisReport] = {}
+    sources: dict[Path, str] = {}
+    hist = history.history_path(history_file)
+
+    def on_change(updated: list[Path], removed: list[Path], all_files: list[Path]) -> None:
+        for path in removed:
+            reports.pop(path, None)
+            sources.pop(path, None)
+        previous = {p: reports[p].score.overall for p in updated if p in reports and reports[p].parsed}
+        fresh: list[Path] = []
+        for path in updated:
+            try:
+                sources[path] = read_source(path)
+                reports[path] = _analyze_one(sources[path], str(path))
+                fresh.append(path)
+            except InputError as exc:
+                console.print(f"[bold red]error:[/] {exc}", highlight=False)
+        if console.is_terminal:
+            console.clear()
+        stamp = datetime.now().strftime("%H:%M:%S")
+        console.print(f"[dim]codeslop watch · {stamp} · {len(reports)} file{'s' if len(reports) != 1 else ''} · "
+                      "Ctrl+C to stop[/]", highlight=False)
+        for path in fresh:
+            report = reports[path]
+            render_report(console, report, explain=explain, source=sources[path] if listing else None,
+                          full_code=full_code)
+            if learn and report.parsed:
+                learning.render(console, report, lang)
+        changes = [(p, previous[p], reports[p].score.overall) for p in fresh
+                   if p in previous and reports[p].parsed]
+        if changes:
+            console.print()
+            for path, before, after in changes:
+                arrow = Text.assemble(str(path), f"  {before:.1f} → {after:.1f}  ")
+                arrow.append_text(render_delta(after - before))
+                console.print(arrow, highlight=False)
+        ordered = [reports[p] for p in all_files if p in reports]
+        if len(ordered) > 1:
+            render_summary(console, ordered)
+        if record and fresh:
+            try:
+                result = history.record([reports[p] for p in fresh], [sources[p] for p in fresh], hist, tag)
+                render_recorded(console, result, hist)
+            except history.HistoryError as exc:
+                console.print(f"[bold red]error:[/] {exc}", highlight=False)
+        order = [p for p in all_files if p in reports]
+        if html is not None and order:
+            try:
+                _write_html(html, [reports[p] for p in order], [sources[p] for p in order], lang, title, hist)
+                console.print(f"[dim]HTML report updated: {html}[/]", highlight=False)
+            except typer.Exit:
+                pass
+        if output is not None and order:
+            payload = _json_payload([reports[p] for p in order])
+            try:
+                output.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+            except OSError as exc:
+                console.print(f"[bold red]error:[/] cannot write {output}: {exc.strerror}", highlight=False)
+
+    def on_error(message: str) -> None:
+        console.print(f"[yellow]waiting:[/] {message}", highlight=False)
+
+    watching.watch(paths, on_change, on_error, interval=WATCH_INTERVAL)
 
 
 @app.command("history")

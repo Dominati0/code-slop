@@ -353,7 +353,7 @@ def _local(stamp: str) -> str:
         return stamp[:16]
 
 
-def _delta(change: float) -> Text:
+def render_delta(change: float) -> Text:
     if abs(change) < 0.05:
         return Text("±0", style="dim")
     return Text(f"{change:+.1f}", style="green" if change > 0 else "red")
@@ -369,7 +369,7 @@ def render_recorded(console: Console, result, path: Path) -> None:
         before = result.previous.get(entry["file"])
         if before is not None:
             line.append(f"  (was {before:.1f}, ")
-            line.append_text(_delta(entry["score"] - before))
+            line.append_text(render_delta(entry["score"] - before))
             line.append(")")
         console.print(line, highlight=False)
     if result.unchanged:
@@ -398,7 +398,7 @@ def render_history(console: Console, grouped: dict, path: Path, *, detailed: boo
         for run in runs:
             sev = run.get("severity", {})
             table.add_row(_local(run["time"]), run.get("tag") or "", f"{run['score']:.1f}",
-                          _delta(run["score"] - previous) if previous is not None else Text(""),
+                          render_delta(run["score"] - previous) if previous is not None else Text(""),
                           str(run.get("findings", "")),
                           f"{sev.get('high', 0)}/{sev.get('medium', 0)}/{sev.get('low', 0)}")
             previous = run["score"]
@@ -412,7 +412,7 @@ def render_history(console: Console, grouped: dict, path: Path, *, detailed: boo
         for name, runs in grouped.items():
             s = summary(runs)
             table.add_row(name, str(s["runs"]), f"{s['first']:.1f}", f"{s['last']:.1f}", f"{s['best']:.1f}",
-                          _delta(s["change"]), sparkline([r["score"] for r in runs]),
+                          render_delta(s["change"]), sparkline([r["score"] for r in runs]),
                           _local(s["last_time"]))
         console.print(table)
     console.print(f"[dim]{path} · local time · scores from engine versions "

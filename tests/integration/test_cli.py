@@ -499,3 +499,91 @@ def test_bench_c_input_errors(cli, c_versions, tmp_path):
     assert cli("bench", slow, "--against", other).exit_code == 2
     assert cli("bench", other, "--runs", "3", "-F", "f").exit_code == 2
     assert cli("bench", other).exit_code == 2  # Python needs --function
+
+
+# --- analyze --html, --record / history, --watch -----------------------------------------------
+
+
+def test_html_report_is_self_contained_and_escaped(cli, tmp_path):
+    page = tmp_path / "report.html"
+    result = cli("analyze", SLOPPY, CLEAN, "--html", page, "--title", "Tugas <1>", "--lang", "id")
+    assert result.exit_code == 0 and "HTML report written" in result.stdout
+    html = page.read_text()
+    assert html.startswith("<!DOCTYPE html>") and "<script" not in html and "http" not in html.split("<body>")[0]
+    assert "Tugas &lt;1&gt;" in html and "Laporan" not in html  # custom title wins
+    assert "Skor rata-rata" in html  # Indonesian labels
+    expected = analyze(SLOPPY.read_text(), filename=str(SLOPPY))
+    for rule_id in {f.rule_id for f in expected.findings}:
+        assert rule_id in html
+    assert f"{expected.score.overall:.1f}" in html
+
+
+def test_html_includes_history_trend(cli, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    code = tmp_path / "a.py"
+    code.write_text(SLOPPY.read_text())
+    assert cli("analyze", code, "--record").exit_code == 0
+    code.write_text(CLEAN.read_text())
+    assert cli("analyze", code, "--record", "--html", "r.html", "--lang", "en").exit_code == 0
+    assert "Score history" in (tmp_path / "r.html").read_text()
+
+
+def test_title_needs_html_and_tag_needs_record(cli):
+    assert cli("analyze", CLEAN, "--title", "x").exit_code == 2
+    assert cli("analyze", CLEAN, "--tag", "x").exit_code == 2
+
+
+def test_record_and_history(cli, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    code = tmp_path / "tugas.py"
+    code.write_text(SLOPPY.read_text())
+    first = cli("analyze", code, "--record", "--tag", "tugas-1")
+    assert first.exit_code == 0 and "recorded tugas.py" in first.stdout
+    assert "unchanged since the last record" in cli("analyze", code, "--record", "--tag", "tugas-1").stdout
+    code.write_text(CLEAN.read_text())
+    assert "(was" in cli("analyze", code, "--record", "--tag", "tugas-1").stdout
+    table = cli("history")
+    assert table.exit_code == 0 and "tugas.py" in table.stdout and "+" in table.stdout
+    detail = cli("history", code)
+    assert "tugas-1" in detail.stdout and "high/med/low" in detail.stdout
+    data = json.loads(cli("history", "--format", "json", "--tag", "tugas-1").stdout)
+    assert data["files"][0]["runs"] == 2 and data["files"][0]["last"] == 100.0
+    assert "No score history" in cli("history", "--tag", "none").stdout
+
+
+def test_record_with_json_output_keeps_stdout_clean(cli, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    result = cli("analyze", CLEAN, "--record", "--format", "json")
+    json.loads(result.stdout)
+    assert (tmp_path / ".codeslop" / "history.jsonl").exists()
+
+
+def test_watch_rejects_incompatible_options(cli):
+    assert cli("analyze", "-", "--watch", input="x = 1\n").exit_code == 2
+    assert cli("analyze", CLEAN, "--watch", "--format", "json").exit_code == 2
+    assert cli("analyze", CLEAN, "--watch", "--fix").exit_code == 2
+    assert cli("analyze", Path("missing.py"), "--watch").exit_code == 2
+
+
+def test_watch_runs_until_stopped(cli, tmp_path, monkeypatch):
+    from codeslop_cli import watch as watching
+
+    code = tmp_path / "a.py"
+    code.write_text(SLOPPY.read_text())
+    real = watching.watch
+
+    def two_rounds(paths, on_change, on_error, **kwargs):
+        state = {"n": 0}
+
+        def sleep(_):
+            state["n"] += 1
+            if state["n"] == 2:  # after the first report (1 is the settle wait)
+                code.write_text(CLEAN.read_text())
+
+        real(paths, on_change, on_error, interval=0, max_cycles=4, sleep=sleep)
+
+    monkeypatch.setattr(watching, "watch", two_rounds)
+    result = cli("analyze", code, "--watch", "--html", tmp_path / "live.html")
+    assert result.exit_code == 0, result.output
+    assert result.stdout.count("codeslop watch") == 2
+    assert "→ 100.0" in result.stdout and (tmp_path / "live.html").exists()

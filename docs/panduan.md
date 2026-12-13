@@ -276,9 +276,38 @@ codeslop analyze src/ --fail-under 80       # gagal (exit 1) jika ada file di ba
 codeslop analyze src/ --fail-on high        # gagal jika ada temuan high
 codeslop rules                              # daftar semua aturan
 codeslop bench lambat.py -F dedupe --against cepat.py   # ukur dua versi fungsi Python
+codeslop bench lambat.c --against cepat.c                # ukur dua versi program C/C++
 ```
 
-`codeslop bench` adalah satu-satunya fitur yang *menjalankan* kode, di proses terpisah yang dibatasi, dan saat ini hanya untuk Python.
+`codeslop bench` adalah satu-satunya fitur yang *menjalankan* kode, di proses terpisah yang dibatasi. Untuk Python yang diukur satu fungsi; untuk C dan C++ yang diukur seluruh program. Program di-compile sekali (`-O0`, seperti build lab biasa; ubah dengan `--opt 2`), lalu dijalankan beberapa kali (`--runs`, bawaan 5) untuk tiap ukuran input. Input dibuat otomatis lewat stdin: baris pertama `n`, baris kedua `n` angka (atau kata, dengan `--input "list[str]"`). Kalau programmu butuh format input lain, siapkan file sendiri: `--stdin kecil.txt --stdin besar.txt`. Hasilnya: waktu median, memori puncak program, apakah kedua versi mencetak output yang sama, dan perkiraan pertumbuhan waktu (n^k).
+
+### Mode watch: analisis otomatis tiap kali menyimpan
+
+```bash
+codeslop analyze tugas.c --watch            # biarkan terminal terbuka, lalu edit dan simpan tugas.c
+codeslop analyze src/ -w --show-code        # satu folder: hanya file yang disimpan yang dianalisis ulang
+```
+
+Setiap kali file disimpan, laporan baru muncul bersama perubahan skornya, misalnya `tugas.c  72.0 → 85.5  +13.5`. Tekan Ctrl+C untuk berhenti. Bisa digabung dengan `--explain`, `--show-code`, `--learn`, `--record` dan `--html`.
+
+### Laporan HTML untuk dosen atau asisten lab
+
+```bash
+codeslop analyze tugas.c --html laporan.html --title "Nama — Tugas 3" --lang id
+```
+
+Hasilnya satu file HTML yang berdiri sendiri: bisa dibuka tanpa internet, dikirim lewat e-mail, diunggah ke LMS, atau dicetak/disimpan sebagai PDF dari browser (satu file per halaman). Isinya ringkasan skor, skor per dimensi, metrik, perkiraan kompleksitas tiap fungsi, semua temuan beserta sarannya, hal yang sudah baik, dan kode dengan baris bermasalah ditandai. Kalau file itu punya riwayat skor, grafik perkembangannya ikut ditampilkan.
+
+### Riwayat skor per file atau per tugas
+
+```bash
+codeslop analyze tugas.c --record --tag tugas-3    # catat skor kali ini
+codeslop history                                   # semua file: skor awal, terakhir, terbaik, perubahan, tren
+codeslop history tugas.c                           # setiap catatan untuk satu file
+codeslop history --tag tugas-3                     # hanya tugas-3
+```
+
+Riwayat disimpan di `.codeslop/history.jsonl` di folder tempat perintah dijalankan, dan tidak dikirim ke mana pun. Menjalankan `--record` pada kode yang belum berubah tidak menambah catatan baru, jadi grafiknya hanya bergerak saat kodenya memang berubah.
 
 ### Exit code
 
@@ -290,7 +319,7 @@ Setiap perintah mengembalikan angka yang bisa dilihat dengan `echo $?` tepat set
 | 1 | Quality gate gagal (`--fail-under` atau `--fail-on`) |
 | 2 | Salah pemakaian atau input: file tidak ada, bahasa tidak didukung, file terlalu besar |
 | 3 | Ada file dengan syntax error sehingga tidak bisa dianalisis |
-| 4 | `bench`: kode gagal di sandbox, atau dua versi memberi hasil berbeda |
+| 4 | `bench`: kode gagal di sandbox (atau program C/C++ crash atau melewati batas), atau dua versi memberi hasil berbeda |
 
 ## 4. Bagaimana Code Slop dibangun
 
