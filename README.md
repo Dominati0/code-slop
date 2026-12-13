@@ -16,7 +16,7 @@ and C++. The analysis engine, CLI, API, web app, optional AI features
 
 ## What it finds today (Python)
 
-46 rules across seven quality dimensions (32 of them apply to Python), including
+60 rules across seven quality dimensions (32 of them apply to Python), including
 unused variables, unreachable code, duplicated expressions, excessive nesting,
 high cyclomatic complexity, loop-invariant work, list membership tests and
 `count` / `index` scans inside loops, lists used as queues, sorting to take a
@@ -55,7 +55,7 @@ and reported as `unknown` with a reason otherwise.
 ## JavaScript and TypeScript
 
 `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts` and `.cts` files are parsed
-with Tree-sitter. 24 of the 46 rules are implemented for them; the others rest
+with Tree-sitter. 24 of the 60 rules are implemented for them; the others rest
 on Python or C semantics that JavaScript does not share and are skipped (see
 [docs/rules.md](docs/rules.md#javascript-and-typescript)). Metrics and scoring
 use the same definitions as for Python, and so do the conservative Big-O
@@ -73,7 +73,7 @@ cat snippet.ts | uv run codeslop analyze - --language typescript
 
 `.c`, `.h`, `.cpp`, `.cc`, `.cxx`, `.hpp` and the other usual C++ extensions
 are parsed with Tree-sitter, one file at a time and without the preprocessor.
-25 rules are implemented for C and 30 for C++ (see
+39 rules are implemented for C and 43 for C++ (see
 [docs/rules.md](docs/rules.md#c-and-c)), including C-specific ones for
 assignments that change nothing, temporaries that only relay a value, loops
 without an effect, unused includes and definitions, and unbounded string

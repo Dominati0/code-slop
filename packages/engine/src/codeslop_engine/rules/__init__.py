@@ -20,6 +20,7 @@ def get_rule(rule_id: str) -> RuleSpec | None:
 
 
 from ..cfamily import corpus as _c_corpus  # noqa: E402, F401
+from ..cfamily import lab as _c_lab  # noqa: E402, F401  (CS044–CS057, programming-lab mistakes)
 from ..cfamily import patterns as _c_patterns  # noqa: E402, F401  (registers the C / C++ implementations)
 from ..cfamily import rules as _c_rules  # noqa: E402, F401
 from ..cfamily import safety as _c_safety  # noqa: E402, F401

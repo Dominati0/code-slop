@@ -27,7 +27,9 @@ evidence, a confidence between 0 and 1, and a suggested improvement.
 | CS020 | `collapsible-if` | simplicity | An `if` without `else` whose only statement is another `if` without `else` (as ruff's SIM102 and Sonar's S1066). A chain is reported once. |
 | CS021 | `banner-comments` | readability | Decorative banners (a run of 8 or more `=`, `-`, `*`, `#`, …) above nearly every definition: at least three banners, at least half of them heading a single definition, and at least one banner for every two definitions. Reported once per file. |
 | CS022–CS030 | | | C and C++ (CS023 also Python and JavaScript); see below. |
-| CS031– | | | Taught by the slop corpus; see [below](#rules-taught-by-the-slop-corpus). |
+| CS031–CS043 | | | Taught by the slop corpus; see [below](#rules-taught-by-the-slop-corpus). |
+| CS044–CS057 | | | C lab mistakes (C, most also C++); see [below](#c-lab-rules). |
+| CS064–CS066 | | | Taught by the slop corpus (second round); see [below](#rules-taught-by-the-slop-corpus). |
 
 ## JavaScript and TypeScript
 
@@ -79,7 +81,7 @@ reported as syntax errors rather than analysed from a partial tree.
 The same rule IDs apply to C (`.c`, `.h`) and C++ (`.cpp`, `.cc`, `.cxx`,
 `.c++`, `.hpp`, `.hh`, `.hxx`, `.h++`, `.ipp`), parsed with Tree-sitter. A
 `.h` header is read with the C grammar, or the C++ one when that reads it
-better. 25 rules are implemented for C and 30 for C++ (including CS031–CS033,
+better. 39 rules are implemented for C and 43 for C++ (including CS031–CS033,
 CS037–CS039, CS064 and CS065 [below](#rules-taught-by-the-slop-corpus)).
 
 | ID | In C / C++ |
@@ -180,6 +182,37 @@ often each rule and signal fires on a directory and lists the hits to read.
 | CS064 | `elided-code` | reliability | all | A comment on its own line standing in for code that was left out: `# ... existing code ...`, `// ... rest of the implementation`, `/* ... other methods ... */`, `# ... same as before`, `# rest of the code remains unchanged`, `// code omitted for brevity`. Code generators abbreviate what they do not rewrite; pasted back whole, the snippet silently drops that code. The comment must be short (90 characters) and, except for "omitted for brevity", start with `...` / `…`; trailing comments, comments inside doc blocks (a JSDoc example) and test, example and documentation files are not read. One finding per comment (medium, 0.85). Real-world check: 0 hits in 19,214 files (Django, Flask, requests, httpx, Rich, FastAPI, scikit-learn, TheAlgorithms, Express, axios, lodash, Next.js, VS Code, Redis, curl, Dear ImGui, LevelDB); the look-alikes found while calibrating ("// ...otherwise use results directly" in jQuery, "// ...other user-data-derived paths should…" in VS Code) are in the tests. |
 | CS065 | `placeholder-credential` | reliability | all | A string literal that holds the place of a secret: `"your_api_key_here"`, `"YOUR-SECRET-KEY"`, `"your-secret-key-change-in-production"`, `"<your API key>"`, `"{YOUR_TOKEN}"`, `"your api key here"`, `"sk-xxxx"` / `"sk_test_your…"`, `"ghp_xxxxxx"`. Only identifier-like values (`your_…_key`), bracketed ones and ones ending in "here" count, so UI text such as "Enter your password" or "Your API key is invalid" is not reported; neither are values assigned to or passed as a `placeholder`, `hint`, `label`, `help`, `example`, … (a form field's hint text), docstrings, or test, example and documentation files. Suggests reading the secret from the environment. Medium, 0.85. Real-world check: 1 hit in 19,214 files, a genuine `"<Your BBC News API key goes here>"` in TheAlgorithms; VS Code's `input.placeholder = 'MY_API_KEY'` (a hint) led to the `placeholder` exclusion. |
 | CS066 | `redundant-length-guard` | simplicity | Python, JS/TS | An `if` without `else` whose test is `len(xs) > 0` / `!= 0` / `>= 1` / `0 < len(xs)` / `len(xs)` (`xs.length > 0`, `!== 0`, … in JavaScript) and whose only statement is a loop over that same `xs` (`for x in xs`, `for (const x of xs)`, `xs.forEach(…)`, `for (let i = 0; i < xs.length; i++)`): the loop already runs zero times when `xs` is empty, and `len()` / `.length` fail on `None` just as the loop does. `xs` must be a name or attribute chain (a call could return something else the second time); `if xs:` (also a `None` guard), `xs?.length` (also an `undefined` guard), loops with `else`, and guards that do anything besides the loop are not reported. Low, 0.9. Real-world check: 25 hits in 19,214 files (21 in VS Code, 4 in Next.js), all a length test wrapping only a loop over the same array. |
+
+## C lab rules
+
+The mistakes that come up most in programming-course lab work: pointers, arrays (1D and 2D), `scanf`, memory and
+files. They use the same rules as every C rule here: one file, no preprocessor, and no claim without proof in the
+file (a size counts only when it is a literal or a numeric `#define`; a type only when a plain declaration says
+it). Their good side is strengths GP006–GP008 ([strengths.md](strengths.md)); `--learn` explains each one in
+English and Indonesian, and `--fix` repairs the ones marked *fix*.
+
+| ID | Name | Languages | What it detects |
+|----|------|-----------|-----------------|
+| CS044 | `array-index-out-of-bounds` | C, C++ | A counted `for` loop (`i = a; i < b` or `i <= b`, step ±1, counter not changed in the body) whose counter, or counter ± a constant, indexes a dimension of a local or global array past its declared size or below 0: `for (i = 0; i <= N; i++) a[i]`, `for (i = 1; i <= 5; i++)` on `a[5]`, `m[i][j]` with `j <= 4` on `m[3][4]`, `a[i + 1]` with `i < N`. Accesses inside an `if` / `?:` / `&&` that tests the counter are skipped. Also a constant index past the end or negative (`a[5]` on `int a[5]`); `&a[N]` (one past the end) and `sizeof a[N]` are legal. One finding per loop and array. High, 0.95. |
+| CS045 | `uninitialized-variable` | C, C++ | A local scalar, pointer or counting array declared without an initialiser whose first later mention reads it: `sum += x`, `count++`, `*p = 1`, `cnt[c]++`, `x` passed by value to a library function or (in C) to a function defined in the file, `strlen(s)` on a `char` array. Any store first (`=`, `&x`, passing the array to a function that may fill it, `std::cin >> x`) silences it, and so does a read inside a loop that later assigns the variable (`prev`), unless the read is itself an accumulation. Calls to unknown functions are not reads: they may be macros that assign. Functions with `goto` are skipped. High, 0.9 (arrays 0.85). |
+| CS046 | `format-argument-mismatch` | C, C++ | With a literal format: `scanf` given a variable instead of its address (`scanf("%d", n)`, *fix*: add `&`); `%f` / `%e` / `%g` into a `double` without `l`, or `%lf` into a `float` (*fix*: adjust the format); `%d` into a `float` / `double` and `%f` into an integer; `&name` for `%s` on a `char` array (low, *fix*: drop `&`). `printf`-family: `&x` for a value (*fix*: drop `&`), `%d` / `%c` for a floating variable, `%f` for an integer variable, `%s` for a scalar. Only variables whose plain declaration is in the file are checked; `*` widths are followed. High, 0.9–0.95. |
+| CS047 | `resource-leak` | C, C++ | `malloc` / `calloc` / `realloc` / `strdup` / `strndup` stored in a local pointer that is never `free`d, or `fopen` / `tmpfile` never `fclose`d, and that does not leave the function: not returned, stored elsewhere, passed to a function other than the C library's borrowing ones (`printf`, `strcpy`, `fread`, …), or its address taken. Medium, 0.85; in `main` low, 0.7 (the system reclaims it at exit). Real-world check: 9 hits in 428 TheAlgorithms/C files, all genuine (LeetCode solutions that never free a scratch array, a node constructor that forgets to `return` its node). |
+| CS048 | `return-local-address` | C, C++ | `return buf;` of a local non-`static` array, or `return &x;` / `return &a[i];` of a local or parameter. High, 0.95. |
+| CS049 | `sizeof-array-parameter` | C, C++ | `sizeof a` where `a` is an array parameter (`int a[]`, which is a pointer), or `sizeof(p) / sizeof(p[0])` on a pointer. A size argument of `fgets` / `snprintf` is left to CS029. High, 0.95. |
+| CS050 | `string-compared-with-operator` | C, C++ | `==` / `!=` between a string literal and, in C, any non-literal (`s == "yes"`), or in C++ a `char` array or pointer; or between two `char` arrays (two distinct arrays never share an address). A pointer compared with an array (`end == buffer`) is not reported: it may point into it. *Fix*: `strcmp(a, b) == 0` (adds `<string.h>`). High, 0.95. |
+| CS051 | `assignment-in-condition` | C, C++ | The condition of an `if` / `while` / `for` / `do` is exactly `x = <constant>` (number, character, `NULL`, `true` / `false`). `while ((c = getchar()) != EOF)` and doubled parentheses `if ((x = f()))` are idioms and not reported. *Fix*: `=` → `==`. High, 0.9. |
+| CS052 | `integer-division` | C, C++ | `a / b` where both sides are integer-typed (integer literals, `char` literals, integer variables or array elements, and `+ - * % /` of those) and the quotient is stored by `=` or an initialiser in a `float` / `double` variable, or returned from a `float` / `double` function. *Fix*: `(double)a / b`. Medium, 0.8. Real-world check: 3 hits in 1,118 curl files and 428 TheAlgorithms/C files: a millisecond timeout converted to seconds as `timeout_ms / 1000`, a median of two ints, and an exact Catalan-number quotient (the one false positive). |
+| CS053 | `empty-statement-body` | C, C++ | `if (c);` without `else`, and `for (...);` / `while (...);` directly followed by a `{ ... }` block, which then runs once. `while (*p++);` alone is a deliberate empty loop. *Fix* (when a block follows): remove the `;`. High, 0.9. |
+| CS054 | `switch-fallthrough` | C, C++ | A `case` with statements whose last one does not leave the case (`break`, `return`, `continue`, `goto`, `throw`, `exit()`, `abort()`, or an `if` / `else` both of whose branches do), followed by another `case`. Empty cases (`case 3: case 4:`), cases with a comment mentioning "fall", `[[fallthrough]]`, branches that leave on some paths, and cases containing `#if` or labels are skipped. Medium, 0.8. |
+| CS055 | `use-after-free` | C, C++ | After `free(p);` (a plain variable, a statement in a block), the first later mention of `p` in the same block is a use (`p[0]`, `*p`, an argument) or another `free(p)`; `p = p->next` counts as a use. `p = NULL;` / `p = malloc(...)`, NULL tests and `sizeof` do not. Functions with `goto` are skipped. High, 0.9. |
+| CS056 | `void-main` | C | `void main(...)`. *Fix*: `int main` (not when the body has `return;`). Low, 0.95. |
+| CS057 | `fflush-stdin` | C, C++ | `fflush(stdin)`, undefined behaviour in standard C. Medium, 0.9. |
+
+Real-world check for the whole set, false positives removed during development: on 84 lab files from a first-year
+C course, 3 hits, all genuine (`while (x = 10)`, `scanf("%s", &temp)`, `strlen` of a buffer before anything was
+read into it); 0 hits in 372 TheAlgorithms/C-Plus-Plus files, Lua's 68 files and jq's 81; 1 in curl's 1,118
+(the timeout above); 13 in TheAlgorithms/C's 428 (the leaks and divisions above, `void main`, and an `uint16_t V`
+passed to a function before it is ever set).
 
 ## Thresholds
 
