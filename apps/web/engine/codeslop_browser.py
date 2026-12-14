@@ -389,3 +389,21 @@ def compare(original: str, proposed: str, filename: str | None) -> str:
 
     config = EngineConfig(max_source_bytes=MAX_SOURCE_BYTES)
     return _guarded(lambda: run(original, proposed, filename=filename, config=config).to_dict())
+
+
+def fix(source: str, filename: str | None, language: str | None) -> str:
+    """Plan, apply and verify the automatic fixes (the CLI's ``--fix``), without writing anything."""
+    from codeslop_engine import EngineConfig
+    from codeslop_engine.fixes import fix_payload
+
+    language = language or ("python" if not filename else None)
+    config = EngineConfig(max_source_bytes=MAX_SOURCE_BYTES)
+    return _guarded(lambda: fix_payload(source, filename=filename, language=language, config=config))
+
+
+def lessons(rule_ids: str, language: str | None, lang: str | None) -> str:
+    """The ``--learn`` lessons for a comma-separated list of rule ids, in English (``en``) or Indonesian (``id``)."""
+    from codeslop_engine.lessons import lessons_payload
+
+    return _guarded(lambda: lessons_payload([r for r in (rule_ids or "").split(",") if r], language or "python",
+                                            lang or "en"))

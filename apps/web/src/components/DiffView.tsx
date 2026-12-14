@@ -1,44 +1,72 @@
 import type { DiffLine } from "../lib/types";
 
-/** Side-by-side diff. Removed lines are struck through and added lines bold, so meaning never relies on colour. */
-export function DiffView({ diff }: { diff: DiffLine[] }) {
+/**
+ * Side-by-side diff. Removed lines carry "−" and a coral wash, added lines "+" and a green wash, so the
+ * meaning never relies on colour alone. With `context`, unchanged runs collapse to that many lines around
+ * each change.
+ */
+export function DiffView({ diff, context, labels = ["original", "proposed"] }: { diff: DiffLine[]; context?: number; labels?: [string, string] }) {
   const rows = pair(diff);
-  if (rows.length === 0) return <p className="text-sm text-neutral-600">Both versions are empty.</p>;
+  if (rows.length === 0) return <p className="text-sm text-muted">Both versions are empty.</p>;
+  const shown = context === undefined ? rows.map((r) => r as Row | null) : collapse(rows, context);
   return (
-    <div className="overflow-x-auto border border-neutral-200" role="table" aria-label="Side-by-side diff">
-      <div role="row" className="grid grid-cols-2 border-b border-neutral-200 bg-neutral-50 font-mono text-xs text-neutral-500">
-        <span role="columnheader" className="px-3 py-1">original</span>
-        <span role="columnheader" className="border-l border-neutral-200 px-3 py-1">proposed</span>
+    <div className="cs-scroll overflow-x-auto rounded-md border border-line bg-raised" role="table" aria-label="Side-by-side diff">
+      <div role="row" className="grid min-w-[36rem] grid-cols-2 border-b border-line bg-surface font-mono text-[11px] text-faint">
+        <span role="columnheader" className="px-3 py-1.5">
+          {labels[0]}
+        </span>
+        <span role="columnheader" className="border-l border-line px-3 py-1.5">
+          {labels[1]}
+        </span>
       </div>
-      {rows.map(([left, right], i) => (
-        <div role="row" key={i} className="grid grid-cols-2 font-mono text-xs leading-5">
-          <Cell line={left} side="original" />
-          <Cell line={right} side="proposed" />
-        </div>
-      ))}
+      {shown.map((row, i) =>
+        row === null ? (
+          <div role="row" key={i} className="min-w-[36rem] border-y border-line bg-surface px-3 py-0.5 font-mono text-[11px] text-faint">
+            ⋯
+          </div>
+        ) : (
+          <div role="row" key={i} className="grid min-w-[36rem] grid-cols-2 font-mono text-xs leading-5">
+            <Cell line={row[0]} side="original" />
+            <Cell line={row[1]} side="proposed" />
+          </div>
+        ),
+      )}
     </div>
   );
 }
 
+type Row = [DiffLine | null, DiffLine | null];
+
+function collapse(rows: Row[], context: number): (Row | null)[] {
+  const changed = rows.map(([l, r]) => (l?.kind ?? "equal") !== "equal" || (r?.kind ?? "equal") !== "equal" || !l || !r);
+  const keep = rows.map((_, i) => changed.slice(Math.max(0, i - context), i + context + 1).some(Boolean));
+  const out: (Row | null)[] = [];
+  rows.forEach((row, i) => {
+    if (keep[i]) out.push(row);
+    else if (out.length === 0 || out[out.length - 1] !== null) out.push(null);
+  });
+  return out;
+}
+
 function Cell({ line, side }: { line: DiffLine | null; side: "original" | "proposed" }) {
-  const border = side === "proposed" ? "border-l border-neutral-200" : "";
-  if (!line) return <span role="cell" className={`${border} bg-neutral-50`} />;
+  const border = side === "proposed" ? "border-l border-line" : "";
+  if (!line) return <span role="cell" className={`${border} bg-surface/60`} />;
   const number = side === "original" ? line.original_line : line.proposed_line;
-  const changed = line.kind !== "equal";
-  const style =
-    line.kind === "removed" ? "bg-neutral-100 line-through decoration-neutral-400" : line.kind === "added" ? "bg-neutral-100 font-semibold" : "";
+  const style = line.kind === "removed" ? "bg-slop-soft" : line.kind === "added" ? "bg-clean-soft" : "";
+  const mark = line.kind === "added" ? "+" : line.kind === "removed" ? "−" : "";
+  const tone = line.kind === "added" ? "text-clean" : line.kind === "removed" ? "text-slop" : "";
   return (
     <span role="cell" className={`${border} ${style} flex min-w-0 whitespace-pre`} data-kind={line.kind}>
-      <span className="w-10 shrink-0 select-none pr-2 text-right text-neutral-400">{number}</span>
-      <span className="w-3 shrink-0 select-none text-neutral-500">{changed ? (line.kind === "added" ? "+" : "−") : ""}</span>
-      <span className="pr-3">{line.text}</span>
+      <span className="w-9 shrink-0 select-none pr-2 text-right text-faint">{number}</span>
+      <span className={`w-4 shrink-0 select-none text-center ${tone}`}>{mark}</span>
+      <span className="pr-3 text-soft">{line.text}</span>
     </span>
   );
 }
 
 /** Align a unified diff into rows: runs of removals and additions are paired line by line. */
-export function pair(diff: DiffLine[]): [DiffLine | null, DiffLine | null][] {
-  const rows: [DiffLine | null, DiffLine | null][] = [];
+export function pair(diff: DiffLine[]): Row[] {
+  const rows: Row[] = [];
   let removed: DiffLine[] = [];
   let added: DiffLine[] = [];
   const flush = () => {

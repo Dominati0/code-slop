@@ -19,7 +19,7 @@ export function ComparisonView({ comparison: c }: { comparison: Comparison }) {
   const dims = Object.entries(c.dimension_deltas).filter(([, d]) => d !== 0);
   return (
     <div className="space-y-8">
-      <div role="status" className={`border px-3 py-2 text-sm ${v.status === "static_checks_passed" ? "border-neutral-300" : "border-black"}`}>
+      <div role="status" className={`border px-3 py-2 text-sm ${v.status === "static_checks_passed" ? "border-line-strong" : "border-fg"}`}>
         <p className="font-mono text-xs font-semibold uppercase tracking-widest" data-testid="validation-status">
           {v.status.replaceAll("_", " ")}
         </p>
@@ -32,29 +32,29 @@ export function ComparisonView({ comparison: c }: { comparison: Comparison }) {
           </ul>
         )}
         {v.notes.map((note) => (
-          <p key={note} className="mt-1 text-xs text-neutral-600">{note}</p>
+          <p key={note} className="mt-1 text-xs text-soft">{note}</p>
         ))}
       </div>
 
       <div className="grid gap-6 sm:grid-cols-3">
         <div>
-          <p className="text-xs text-neutral-500">Quality score</p>
+          <p className="text-xs text-muted">Quality score</p>
           <p className="mt-1 font-mono text-2xl tabular-nums" data-testid="score-change">
             {before?.toFixed(1) ?? "—"} → {after?.toFixed(1) ?? "—"}
           </p>
-          {c.score_delta !== null && <p className="font-mono text-xs text-neutral-500">{signed(c.score_delta)} points</p>}
+          {c.score_delta !== null && <p className="font-mono text-xs text-muted">{signed(c.score_delta)} points</p>}
         </div>
         <div>
-          <p className="text-xs text-neutral-500">Lines</p>
+          <p className="text-xs text-muted">Lines</p>
           <p className="mt-1 font-mono text-2xl tabular-nums">
             +{c.lines_added} −{c.lines_removed}
           </p>
-          <p className="font-mono text-xs text-neutral-500">
+          <p className="font-mono text-xs text-muted">
             {c.original.metrics?.code_lines ?? "?"} → {c.proposed.metrics?.code_lines ?? "?"} code lines
           </p>
         </div>
         <div>
-          <p className="text-xs text-neutral-500">Findings</p>
+          <p className="text-xs text-muted">Findings</p>
           <p className="mt-1 font-mono text-2xl tabular-nums">
             {c.original.findings.length} → {c.proposed.parsed ? c.proposed.findings.length : "—"}
           </p>
@@ -80,8 +80,8 @@ export function ComparisonView({ comparison: c }: { comparison: Comparison }) {
         <div className="overflow-x-auto">
           <h3 className="text-sm font-semibold">Complexity, function by function</h3>
           <table className="mt-2 w-full text-left font-mono text-xs">
-            <thead className="text-neutral-500">
-              <tr className="border-b border-neutral-200">
+            <thead className="text-muted">
+              <tr className="border-b border-line">
                 <th className="py-1 pr-4 font-normal">function</th>
                 <th className="py-1 pr-4 font-normal">cyclomatic</th>
                 <th className="py-1 pr-4 font-normal">time (estimated)</th>
@@ -90,7 +90,7 @@ export function ComparisonView({ comparison: c }: { comparison: Comparison }) {
             </thead>
             <tbody>
               {c.functions.map((f) => (
-                <tr key={f.qualified_name} className="border-b border-neutral-100">
+                <tr key={f.qualified_name} className="border-b border-line">
                   <td className="py-1 pr-4">{f.qualified_name}</td>
                   <td className="py-1 pr-4">{arrow(f.cyclomatic_before, f.cyclomatic_after)}</td>
                   <td className="py-1 pr-4">{arrow(f.time_before, f.time_after)}</td>
@@ -99,7 +99,7 @@ export function ComparisonView({ comparison: c }: { comparison: Comparison }) {
               ))}
             </tbody>
           </table>
-          <p className="mt-2 text-xs text-neutral-500">
+          <p className="mt-2 text-xs text-muted">
             Estimates are static and conservative; “unknown” means the engine could not establish a bound, not that it got
             worse. Measure with a benchmark before relying on a speed-up.
           </p>
@@ -124,7 +124,7 @@ function FindingCounts({ label, counts }: { label: string; counts: Record<string
   const entries = Object.entries(counts);
   if (entries.length === 0) return null;
   return (
-    <p className="font-mono text-xs text-neutral-500">
+    <p className="font-mono text-xs text-muted">
       {label}: {entries.map(([rule, n]) => (n > 1 ? `${rule}×${n}` : rule)).join(", ")}
     </p>
   );

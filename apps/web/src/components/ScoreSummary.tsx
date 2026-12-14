@@ -9,9 +9,9 @@ export function ScoreSummary({ score }: { score: QualityScore }) {
         <span className="font-mono text-5xl font-semibold tracking-tight" data-testid="overall-score">
           {formatScore(score.overall)}
         </span>
-        <span className="font-mono text-sm text-neutral-500">/ 100 quality score</span>
+        <span className="font-mono text-sm text-muted">/ 100 quality score</span>
       </div>
-      <p className="mt-2 text-xs text-neutral-500" data-testid="score-bounds">
+      <p className="mt-2 text-xs text-muted" data-testid="score-bounds">
         {`The lower of the dimension average (${formatScore(score.dimension_average)}) and the issue bound ` +
           `(${formatScore(Math.max(0, 100 - score.issue_density))}: 100 minus ${score.issue_density.toFixed(1)} ` +
           "finding points per 100 lines of code)."}
@@ -19,9 +19,9 @@ export function ScoreSummary({ score }: { score: QualityScore }) {
       <dl className="mt-6 grid grid-cols-[8.5rem_1fr_2.5rem] items-center gap-x-4 gap-y-2.5 text-sm">
         {score.dimensions.map((d) => (
           <div key={d.dimension} className="contents">
-            <dt className="text-neutral-700">
+            <dt className="text-soft">
               {capitalize(d.dimension)}
-              <span className="ml-1.5 font-mono text-xs text-neutral-400">×{d.weight.toFixed(2)}</span>
+              <span className="ml-1.5 font-mono text-xs text-faint">×{d.weight.toFixed(2)}</span>
             </dt>
             <dd>
               <ScoreBar value={d.score} label={`${d.dimension} score`} />

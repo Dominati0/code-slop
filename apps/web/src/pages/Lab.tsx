@@ -107,7 +107,7 @@ export default function Lab() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Optimization Lab</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
+          <p className="mt-1 max-w-2xl text-sm text-soft">
             Write or request a simpler version, then let the engine compare them: syntax, public interface, score,
             findings and complexity. Accepting replaces the code in your analyzer session only, never a file.
           </p>
@@ -120,7 +120,7 @@ export default function Lab() {
       </header>
 
       {analysis.language !== "python" && (
-        <p className="mt-4 border border-neutral-300 px-3 py-2 text-sm text-neutral-700" role="note">
+        <p className="mt-4 border border-line-strong px-3 py-2 text-sm text-soft" role="note">
           The Optimization Lab supports Python only for now. Your analyzer session is set to {analysis.language}, so
           comparison and AI proposals are turned off. Switch the analyzer back to Python to use them.
         </p>
@@ -136,7 +136,7 @@ export default function Lab() {
           type="button"
           onClick={runCompare}
           disabled={!canCompare}
-          className="border border-black bg-black px-4 py-1.5 text-sm text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:border-neutral-300 disabled:bg-neutral-300"
+          className="border border-fg bg-fg px-4 py-1.5 text-sm text-bg hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {busy === "compare" ? "Comparing…" : "Compare"}
         </button>
@@ -147,7 +147,7 @@ export default function Lab() {
                 type="button"
                 onClick={askAI}
                 disabled={!python || original.trim() === "" || busy !== null}
-                className="border border-black px-4 py-1.5 text-sm hover:bg-neutral-100 disabled:cursor-not-allowed disabled:border-neutral-300 disabled:text-neutral-400"
+                className="border border-fg px-4 py-1.5 text-sm hover:bg-surface disabled:cursor-not-allowed  disabled:text-faint"
               >
                 {busy === "ai" ? `Waiting for ${status.model}…` : "Ask AI for a proposal"}
               </button>
@@ -160,7 +160,7 @@ export default function Lab() {
         {error && <ErrorMessage message={error} />}
         {busy === "ai" && <Loading label="The AI is writing a proposal. This can take a minute." />}
         {!comparison && !error && busy === null && (
-          <p className="text-sm text-neutral-600">
+          <p className="text-sm text-soft">
             {original.trim() === "" ? (
               <>
                 Start with code in the left editor, or <Link href="/analyze" className="underline underline-offset-4">analyse something first</Link>.
@@ -171,27 +171,27 @@ export default function Lab() {
           </p>
         )}
         {comparison && (
-          <section aria-label="Comparison" className={`space-y-6 border-t border-neutral-200 pt-6 ${stale ? "opacity-60" : ""}`}>
+          <section aria-label="Comparison" className={`space-y-6 border-t border-line pt-6 ${stale ? "opacity-60" : ""}`}>
             {stale && (
-              <p className="border border-neutral-300 px-3 py-2 text-xs text-neutral-600">
+              <p className="border border-line-strong px-3 py-2 text-xs text-soft">
                 The code changed since this comparison. Press Compare to refresh.
               </p>
             )}
             {ai && <AINotesView notes={ai} />}
             <div className="flex flex-wrap gap-2 text-sm">
-              <button type="button" onClick={accept} disabled={!canAccept} className="border border-black bg-black px-3 py-1.5 text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:border-neutral-300 disabled:bg-neutral-300">
+              <button type="button" onClick={accept} disabled={!canAccept} className="border border-fg bg-fg px-3 py-1.5 text-bg hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40">
                 Accept into analyzer
               </button>
-              <button type="button" onClick={copy} disabled={!proposed} className="border border-neutral-300 px-3 py-1.5 hover:border-black disabled:text-neutral-400">
+              <button type="button" onClick={copy} disabled={!proposed} className="border border-line-strong px-3 py-1.5 hover:border-fg disabled:text-faint">
                 {copied ? "Copied" : "Copy proposed code"}
               </button>
-              <button type="button" onClick={reject} className="border border-neutral-300 px-3 py-1.5 hover:border-black">
+              <button type="button" onClick={reject} className="border border-line-strong px-3 py-1.5 hover:border-fg">
                 Reject
               </button>
             </div>
             <ComparisonView comparison={comparison} />
             {!stale && comparison.validation.parses && (
-              <section aria-labelledby="bench-heading" className="space-y-3 border-t border-neutral-200 pt-6">
+              <section aria-labelledby="bench-heading" className="space-y-3 border-t border-line pt-6">
                 <h3 id="bench-heading" className="text-sm font-semibold">
                   Measure it
                 </h3>
@@ -207,8 +207,8 @@ export default function Lab() {
 
 function EditorPane({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
-    <section className="flex h-[26rem] flex-col border border-neutral-200">
-      <h2 className="border-b border-neutral-200 px-3 py-1.5 font-mono text-xs text-neutral-500">{label}</h2>
+    <section className="flex h-[26rem] flex-col border border-line">
+      <h2 className="border-b border-line px-3 py-1.5 font-mono text-xs text-muted">{label}</h2>
       <div className="relative flex-1">
         <Suspense fallback={<Loading label="Loading editor…" />}>
           <CodeEditor value={value} onChange={onChange} ariaLabel={label} />
@@ -220,27 +220,27 @@ function EditorPane({ label, value, onChange }: { label: string; value: string; 
 
 function AINotesView({ notes }: { notes: AINotes }) {
   return (
-    <div className="border border-neutral-200 p-4 text-sm">
-      <p className="font-mono text-xs uppercase tracking-widest text-neutral-500">
+    <div className="border border-line p-4 text-sm">
+      <p className="font-mono text-xs uppercase tracking-widest text-muted">
         AI proposal · {notes.provider} · {notes.model}
       </p>
       <p className="mt-2">{notes.summary}</p>
       {notes.changes.length > 0 && (
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-neutral-700">
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-soft">
           {notes.changes.map((c, i) => (
             <li key={i}>
               {c.description}
-              {c.finding_ids.length > 0 && <span className="font-mono text-xs text-neutral-500"> · findings {c.finding_ids.join(", ")}</span>}
+              {c.finding_ids.length > 0 && <span className="font-mono text-xs text-muted"> · findings {c.finding_ids.join(", ")}</span>}
             </li>
           ))}
         </ul>
       )}
-      <p className="mt-2 text-neutral-700">
+      <p className="mt-2 text-soft">
         <span className="font-semibold">Claimed effect. </span>
         {notes.expected_effects}
       </p>
       <UnverifiedClaims claims={notes.unverified_claims} />
-      <p className="mt-2 text-xs text-neutral-500">
+      <p className="mt-2 text-xs text-muted">
         These are the model’s claims. The engine’s comparison below is what Code Slop actually checked.
       </p>
     </div>

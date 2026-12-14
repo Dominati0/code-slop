@@ -36,6 +36,8 @@ from codeslop_engine import (
     rule_languages,
 )
 from codeslop_engine.complexity import BASE_ASSUMPTION, SPACE_ASSUMPTION
+from codeslop_engine.fixes import fix_payload
+from codeslop_engine.lessons import lessons_payload
 from codeslop_engine.scoring import FORMULA, LIMITATIONS, SEVERITY_POINTS, WEIGHTS
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -52,6 +54,7 @@ from .schemas import (
     CompareRequest,
     ErrorResponse,
     HealthResponse,
+    LessonsRequest,
     MethodologyResponse,
     RuleInfo,
 )
@@ -164,6 +167,22 @@ def create_app(settings: Settings | None = None, provider: Provider | None = Non
         except UnsupportedLanguageError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
         return JSONResponse(result.to_dict())
+
+    @v1.post("/fix", responses=_ERRORS, summary="Plan, apply and verify the automatic fixes (nothing is written)")
+    def fix_sources(body: AnalyzeRequest) -> JSONResponse:
+        """The same fixes as `codeslop analyze --fix`, re-analysed; the caller decides whether to use the result."""
+        language = body.language or ("python" if not body.filename else None)
+        try:
+            payload = fix_payload(body.source, filename=body.filename, language=language, config=engine_config)
+        except SourceTooLargeError as exc:
+            raise HTTPException(status_code=413, detail=str(exc)) from None
+        except UnsupportedLanguageError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        return JSONResponse(payload)
+
+    @v1.post("/lessons", responses=_ERRORS, summary="Learning-mode lessons (`--learn`) for a list of rules")
+    def lessons(body: LessonsRequest) -> JSONResponse:
+        return JSONResponse(lessons_payload(body.rule_ids, body.language, body.lang))
 
     def _ai_ready(body: AIRequest) -> tuple[Provider, AnalysisReport]:
         if provider is None:

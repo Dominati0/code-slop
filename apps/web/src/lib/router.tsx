@@ -15,10 +15,17 @@ function currentRoute(): string {
 }
 
 export function navigate(to: string): void {
-  if (to === currentRoute() + window.location.hash) return;
-  window.history.pushState({}, "", withBase(to));
-  window.dispatchEvent(new Event(NAVIGATE_EVENT));
-  window.scrollTo?.(0, 0);
+  const [, hash] = to.split("#");
+  if (to !== currentRoute() + window.location.hash) {
+    window.history.pushState({}, "", withBase(to));
+    window.dispatchEvent(new Event(NAVIGATE_EVENT));
+  }
+  if (hash) {
+    // the target section may only exist after the new page renders
+    window.requestAnimationFrame?.(() => document.getElementById(hash)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  } else {
+    window.scrollTo?.(0, 0);
+  }
 }
 
 export function usePathname(): string {

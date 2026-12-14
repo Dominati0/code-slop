@@ -737,3 +737,17 @@ _l("CS066",
    python=("if len(items) > 0:\n    for item in items:\n        print(item)", "for item in items:\n    print(item)"),
    javascript=("if (items.length > 0) {\n  for (const item of items) {\n    console.log(item);\n  }\n}",
                "for (const item of items) {\n  console.log(item);\n}"))
+
+
+def lessons_payload(rule_ids: list[str], language: str, lang: str = "en") -> list[dict[str, str]]:
+    """The lessons for these rules (in order, without repeats), with the exercise closest to ``language``."""
+    lang = lang if lang in LANGUAGES else "en"
+    out = []
+    for rule_id in dict.fromkeys(rule_ids):
+        found = lesson(rule_id)
+        if found is None:
+            continue
+        code_lang, code, answer = exercise_for(found, language)
+        out.append({"rule_id": rule_id, "language": lang, "concept": found.concept[lang], "task": found.task[lang],
+                    "exercise_language": code_lang, "exercise": code, "answer": answer})
+    return out

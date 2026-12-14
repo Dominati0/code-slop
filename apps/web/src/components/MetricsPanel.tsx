@@ -3,11 +3,11 @@ import type { FileMetrics } from "../lib/types";
 
 function Stat({ label, value, note }: { label: string; value: string | number; note?: string }) {
   return (
-    <div className="border-l border-neutral-200 pl-3">
-      <dt className="text-xs text-neutral-500">{label}</dt>
+    <div className="border-l border-line pl-3">
+      <dt className="text-xs text-muted">{label}</dt>
       <dd className="font-mono text-lg tabular-nums">
         {value}
-        {note && <span className="ml-1 text-xs text-neutral-400">{note}</span>}
+        {note && <span className="ml-1 text-xs text-faint">{note}</span>}
       </dd>
     </div>
   );
@@ -34,7 +34,7 @@ export function FunctionTable({ metrics }: { metrics: FileMetrics }) {
     <div>
       <table className="w-full border-collapse text-sm">
         <thead>
-          <tr className="border-b border-neutral-300 text-left text-xs text-neutral-500">
+          <tr className="border-b border-line-strong text-left text-xs text-muted">
             <th className="py-1.5 pr-3 font-normal">Function</th>
             <th className="py-1.5 pr-3 text-right font-normal">CC</th>
             <th className="py-1.5 pr-3 text-right font-normal">Nesting</th>
@@ -44,21 +44,21 @@ export function FunctionTable({ metrics }: { metrics: FileMetrics }) {
         </thead>
         <tbody className="font-mono text-xs">
           {metrics.functions.map((fn) => (
-            <tr key={`${fn.qualified_name}-${fn.location.line}`} className="border-b border-neutral-100">
+            <tr key={`${fn.qualified_name}-${fn.location.line}`} className="border-b border-line">
               <td className="py-1.5 pr-3">{fn.qualified_name}</td>
               <td className="py-1.5 pr-3 text-right tabular-nums">{fn.cyclomatic_complexity}</td>
               <td className="py-1.5 pr-3 text-right tabular-nums">{fn.max_nesting_depth}</td>
-              <td className={`py-1.5 pr-3 ${fn.time_complexity.kind === "unknown" ? "text-neutral-400" : ""}`}>
+              <td className={`py-1.5 pr-3 ${fn.time_complexity.kind === "unknown" ? "text-faint" : ""}`}>
                 {estimateLabel(fn.time_complexity)}
               </td>
-              <td className={`py-1.5 ${fn.space_complexity.kind === "unknown" ? "text-neutral-400" : ""}`}>
+              <td className={`py-1.5 ${fn.space_complexity.kind === "unknown" ? "text-faint" : ""}`}>
                 {estimateLabel(fn.space_complexity)}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-xs text-neutral-500">
+      <p className="mt-2 text-xs text-muted">
         Time and space are static estimates. “unknown” means the evidence was insufficient to claim a bound.
       </p>
     </div>

@@ -42,12 +42,12 @@ export function AIGate({ children, unavailable }: Props) {
     return (
       <>
         {unavailable ?? (BROWSER_ENGINE ? (
-          <p className="text-xs text-neutral-500">
+          <p className="text-xs text-muted">
             AI features need the Code Slop server; this in-browser version keeps your code on your computer and does
             static analysis only.
           </p>
         ) : (
-          <p className="text-xs text-neutral-500">
+          <p className="text-xs text-muted">
             AI features are off on this server. Static analysis does not need them. To enable them, set{" "}
             <code className="font-mono">CODESLOP_AI_PROVIDER</code> on the API (see the docs).
           </p>
@@ -58,7 +58,7 @@ export function AIGate({ children, unavailable }: Props) {
   const consented = agreed || hasConsent(ai.destination);
   return (
     <div className="space-y-3">
-      <div className="border border-neutral-300 px-3 py-2 text-xs leading-5 text-neutral-700">
+      <div className="border border-line-strong px-3 py-2 text-xs leading-5 text-soft">
         <p>
           AI features send this code and its analysis report to a third party:{" "}
           <span className="font-semibold">{ai.destination}</span>, model <span className="font-mono">{ai.model}</span>.

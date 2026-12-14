@@ -4,7 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <meta name="description" content="Open-source code intelligence: detect code bloat, analyze algorithmic complexity, write simpler code." />
+    <meta name="description" content="Code Slop: an offline-first code analyzer. Find issues, understand Big-O complexity and apply verified fixes, in your browser or terminal." />
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <script>
+      try {
+        var t = localStorage.getItem("codeslop.theme");
+        if (t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches))
+          document.documentElement.classList.add("dark");
+      } catch (e) {}
+    </script>
     <title>Code Slop</title>
   </head>
   <body>
