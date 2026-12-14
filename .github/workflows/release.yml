@@ -3,6 +3,12 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # A release published from the GitHub website (Releases -> Draft a new release) gets the same assets.
+  release:
+    types: [published]
+
+concurrency:
+  group: release-${{ github.ref_name }}
 
 permissions:
   contents: write  # create the GitHub release
@@ -69,5 +75,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           notes="docs/releases/${GITHUB_REF_NAME}.md"
-          gh release create "$GITHUB_REF_NAME" dist/* --title "Code Slop ${GITHUB_REF_NAME}" \
-            --notes-file "$notes" --verify-tag
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            # Published from the website: attach the assets and use the release notes from the repository.
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "Code Slop ${GITHUB_REF_NAME}" --notes-file "$notes"
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --title "Code Slop ${GITHUB_REF_NAME}" \
+              --notes-file "$notes" --verify-tag
+          fi
