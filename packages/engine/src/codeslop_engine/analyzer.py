@@ -121,5 +121,5 @@ def analyze(
         metrics=metrics,
         score=score(findings, metrics, source, extra_limitations=limitations),
         strengths=strengths,
-        ai_style=assess_style(language, source, parsed.tree, findings, metrics.code_lines),  # never scored
+        ai_style=assess_style(language, source, parsed.tree, findings, metrics.code_lines, filename),  # never scored
     )

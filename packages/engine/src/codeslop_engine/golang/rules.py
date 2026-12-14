@@ -577,3 +577,13 @@ def errors_new_sprintf(ctx: TreeRuleContext, spec: RuleSpec) -> Iterator:
             suggestion=f"Use `{inner_pkg}.Errorf({inner_args})`; use `%w` for an underlying error to keep it "
                        "inspectable with `errors.Is`.",
             confidence=0.95, evidence=_short(node))
+
+
+@implements("CS064", *GO)
+def elided_code(ctx: TreeRuleContext, spec: RuleSpec):
+    return shared.elided_code(ctx, spec)
+
+
+@implements("CS065", *GO)
+def placeholder_credential(ctx: TreeRuleContext, spec: RuleSpec):
+    return shared.placeholder_credential(ctx, spec)

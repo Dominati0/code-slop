@@ -16,14 +16,16 @@ C++, Java and Go. The analysis engine, CLI, API, web app, optional AI features
 
 ## What it finds today (Python)
 
-43 rules across seven quality dimensions (29 of them apply to Python), including
+60 rules across seven quality dimensions (32 of them apply to Python), including
 unused variables, unreachable code, duplicated expressions, excessive nesting,
 high cyclomatic complexity, loop-invariant work, list membership tests and
 `count` / `index` scans inside loops, lists used as queues, sorting to take a
 minimum, single-method classes, trivial wrappers, bare `except:`, mutable default
 arguments, loops that run once, values compared with themselves, nested `if`s
 that are one condition, unused imports, redundant conversions, handlers that
-only rethrow, HTTP calls without a timeout and placeholder code ("In a real application, you would…"). See
+only rethrow, HTTP calls without a timeout, placeholder code ("In a real application, you would…"),
+elided code (`# ... existing code ...`), placeholder secrets (`"your_api_key_here"`) and length checks
+around loops that already handle the empty case. See
 [docs/rules.md](docs/rules.md).
 
 ## Teaching it what slop looks like
@@ -31,8 +33,9 @@ only rethrow, HTTP calls without a timeout and placeholder code ("In a real appl
 The [slop corpus](tests/fixtures/slop-corpus/README.md) is a set of annotated
 examples of the code coding assistants tend to write, each with why it is slop,
 a clean rewrite, and how Code Slop detects it. Patterns that can be told apart
-from legitimate code became rules (CS031–CS043, checked against about 25,000
-real-world files); efficiency rewrites are backed by measurements
+from legitimate code became rules (CS031–CS043 and CS064–CS066, checked against about 25,000
+real-world files, and CS064–CS066 against another 19,000 with
+`benchmarks/real_world.py`); efficiency rewrites are backed by measurements
 (`codeslop bench` and small C/C++/Node harnesses). The rest are
 [AI-style signals](docs/ai-style.md): a heuristic reported with every analysis,
 never a claim of authorship and never part of the score.
@@ -52,7 +55,7 @@ and reported as `unknown` with a reason otherwise.
 ## JavaScript and TypeScript
 
 `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts` and `.cts` files are parsed
-with Tree-sitter. 21 of the 43 rules are implemented for them; the others rest
+with Tree-sitter. 24 of the 60 rules are implemented for them; the others rest
 on Python or C semantics that JavaScript does not share and are skipped (see
 [docs/rules.md](docs/rules.md#javascript-and-typescript)). Metrics and scoring
 use the same definitions as for Python, and so do the conservative Big-O
@@ -70,7 +73,7 @@ cat snippet.ts | uv run codeslop analyze - --language typescript
 
 `.c`, `.h`, `.cpp`, `.cc`, `.cxx`, `.hpp` and the other usual C++ extensions
 are parsed with Tree-sitter, one file at a time and without the preprocessor.
-23 rules are implemented for C and 28 for C++ (see
+39 rules are implemented for C and 43 for C++ (see
 [docs/rules.md](docs/rules.md#c-and-c)), including C-specific ones for
 assignments that change nothing, temporaries that only relay a value, loops
 without an effect, unused includes and definitions, and unbounded string
@@ -88,8 +91,8 @@ uv run codeslop analyze examples/sloppy.c examples/sloppy.cpp
 
 ## Java and Go
 
-`.java` and `.go` files are parsed with Tree-sitter. 19 rules are implemented
-for Java and 16 for Go (see [docs/rules.md](docs/rules.md#java)), including
+`.java` and `.go` files are parsed with Tree-sitter. 21 rules are implemented
+for Java and 18 for Go (see [docs/rules.md](docs/rules.md#java)), including
 their own: comparing strings with `==` (CS060) and `catch` blocks that only
 print the stack trace (CS061) in Java, `defer` inside a loop (CS062) and
 `errors.New(fmt.Sprintf(…))` (CS063) in Go. Rules the compiler already enforces

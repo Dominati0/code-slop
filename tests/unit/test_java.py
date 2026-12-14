@@ -167,3 +167,10 @@ def test_placeholder_comment():
     assert "CS031" in rules(report)
     assert "Java" not in report.findings[0].suggestion and "UnsupportedOperationException" in \
         report.findings[0].suggestion
+
+
+def test_elided_code_and_placeholder_credential():
+    found = rules(java("class A {\n  int count() {\n    // ... rest of the implementation ...\n    return 0;\n  }\n"
+                       "  String key = \"your_api_key_here\";\n  /* ... other methods omitted for brevity ... */\n}"))
+    assert found.count("CS064") == 2
+    assert found.count("CS065") == 1

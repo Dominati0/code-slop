@@ -276,9 +276,38 @@ codeslop analyze src/ --fail-under 80       # gagal (exit 1) jika ada file di ba
 codeslop analyze src/ --fail-on high        # gagal jika ada temuan high
 codeslop rules                              # daftar semua aturan
 codeslop bench lambat.py -F dedupe --against cepat.py   # ukur dua versi fungsi Python
+codeslop bench lambat.c --against cepat.c                # ukur dua versi program C/C++
 ```
 
-`codeslop bench` adalah satu-satunya fitur yang *menjalankan* kode, di proses terpisah yang dibatasi, dan saat ini hanya untuk Python.
+`codeslop bench` adalah satu-satunya fitur yang *menjalankan* kode, di proses terpisah yang dibatasi. Untuk Python yang diukur satu fungsi; untuk C dan C++ yang diukur seluruh program. Program di-compile sekali (`-O0`, seperti build lab biasa; ubah dengan `--opt 2`), lalu dijalankan beberapa kali (`--runs`, bawaan 5) untuk tiap ukuran input. Input dibuat otomatis lewat stdin: baris pertama `n`, baris kedua `n` angka (atau kata, dengan `--input "list[str]"`). Kalau programmu butuh format input lain, siapkan file sendiri: `--stdin kecil.txt --stdin besar.txt`. Hasilnya: waktu median, memori puncak program, apakah kedua versi mencetak output yang sama, dan perkiraan pertumbuhan waktu (n^k).
+
+### Mode watch: analisis otomatis tiap kali menyimpan
+
+```bash
+codeslop analyze tugas.c --watch            # biarkan terminal terbuka, lalu edit dan simpan tugas.c
+codeslop analyze src/ -w --show-code        # satu folder: hanya file yang disimpan yang dianalisis ulang
+```
+
+Setiap kali file disimpan, laporan baru muncul bersama perubahan skornya, misalnya `tugas.c  72.0 → 85.5  +13.5`. Tekan Ctrl+C untuk berhenti. Bisa digabung dengan `--explain`, `--show-code`, `--learn`, `--record` dan `--html`.
+
+### Laporan HTML untuk dosen atau asisten lab
+
+```bash
+codeslop analyze tugas.c --html laporan.html --title "Nama — Tugas 3" --lang id
+```
+
+Hasilnya satu file HTML yang berdiri sendiri: bisa dibuka tanpa internet, dikirim lewat e-mail, diunggah ke LMS, atau dicetak/disimpan sebagai PDF dari browser (satu file per halaman). Isinya ringkasan skor, skor per dimensi, metrik, perkiraan kompleksitas tiap fungsi, semua temuan beserta sarannya, hal yang sudah baik, dan kode dengan baris bermasalah ditandai. Kalau file itu punya riwayat skor, grafik perkembangannya ikut ditampilkan.
+
+### Riwayat skor per file atau per tugas
+
+```bash
+codeslop analyze tugas.c --record --tag tugas-3    # catat skor kali ini
+codeslop history                                   # semua file: skor awal, terakhir, terbaik, perubahan, tren
+codeslop history tugas.c                           # setiap catatan untuk satu file
+codeslop history --tag tugas-3                     # hanya tugas-3
+```
+
+Riwayat disimpan di `.codeslop/history.jsonl` di folder tempat perintah dijalankan, dan tidak dikirim ke mana pun. Menjalankan `--record` pada kode yang belum berubah tidak menambah catatan baru, jadi grafiknya hanya bergerak saat kodenya memang berubah.
 
 ### Exit code
 
@@ -290,7 +319,7 @@ Setiap perintah mengembalikan angka yang bisa dilihat dengan `echo $?` tepat set
 | 1 | Quality gate gagal (`--fail-under` atau `--fail-on`) |
 | 2 | Salah pemakaian atau input: file tidak ada, bahasa tidak didukung, file terlalu besar |
 | 3 | Ada file dengan syntax error sehingga tidak bisa dianalisis |
-| 4 | `bench`: kode gagal di sandbox, atau dua versi memberi hasil berbeda |
+| 4 | `bench`: kode gagal di sandbox (atau program C/C++ crash atau melewati batas), atau dua versi memberi hasil berbeda |
 
 ## 4. Bagaimana Code Slop dibangun
 
@@ -326,7 +355,7 @@ Code Slop dibangun di sekitar satu **mesin analisis bersama** (`codeslop_engine`
 ### Alur kerja mesin
 
 1. **Parsing.** Bahasa dikenali dari ekstensi file. Python dibaca dengan modul `ast` bawaan Python, yang persis dan gratis. JavaScript, TypeScript, C, dan C++ dibaca dengan **Tree-sitter**, parser yang mengubah teks kode menjadi pohon sintaks. Syntax error dilaporkan rapi, bukan membuat program crash. C/C++ dibaca tanpa preprocessor, jadi makro yang tidak terbaca dilewati dan dicatat, bukan ditebak.
-2. **Aturan (rules).** Ada 43 aturan, `CS001` sampai `CS043`. Setiap aturan didefinisikan sekali (id, nama, dimensi, alasan), lalu tiap bahasa hanya menerapkan aturan yang masuk akal untuknya: 29 aturan untuk Python, 21 untuk JS/TS, 23 untuk C, 28 untuk C++.
+2. **Aturan (rules).** Ada 60 aturan, `CS001` sampai `CS057` dan `CS064` sampai `CS066`. Setiap aturan didefinisikan sekali (id, nama, dimensi, alasan), lalu tiap bahasa hanya menerapkan aturan yang masuk akal untuknya: 32 aturan untuk Python, 24 untuk JS/TS, 39 untuk C, 43 untuk C++.
 3. **Metrik.** Jumlah baris, cyclomatic complexity (McCabe), kedalaman nesting, Halstead volume, maintainability index, dan perkiraan Big-O.
 4. **Skor.** Temuan dan metrik diubah menjadi tujuh skor dimensi dan satu skor total. Setiap poin yang dipotong dicatat penyebabnya.
 5. **Laporan.** Hasil akhirnya satu `AnalysisReport`. Bentuk JSON-nya sama persis di CLI dan API.
@@ -365,6 +394,8 @@ Perkiraan Big-O hanya diberikan kalau ada bukti statis. Code Slop menulis `unkno
 Setelah v0.2.0 ditambahkan: laporan "Done right" untuk C/C++, kode beranotasi di `--explain` dan `--show-code`, aturan baru untuk kode yang "tidak melakukan apa-apa" (CS018–CS030), dan issue_bound pada skor. Rilis v0.1.0 dan v0.2.0 sudah ada di halaman Releases GitHub. Yang direncanakan berikutnya: Optimization Lab, fitur AI, dan benchmark untuk bahasa selain Python, serta publikasi ke PyPI.
 
 Pada 11 Desember 2026 masuk tambahan besar: **korpus slop** berisi 39 pasangan kode slop dan versi bersihnya, 13 aturan baru (`CS031`–`CS043`), dan 13 **sinyal gaya AI** (`AIS001`–`AIS013`) yang tampil di CLI tanpa butuh AI. Semuanya dijelaskan di bagian 5.
+
+Pada 13 Desember 2026 pelajarannya dilanjutkan: 3 aturan baru (`CS064`–`CS066`), 2 sinyal baru (`AIS014`, `AIS015`), `AIS013` kini juga membaca JavaScript/TypeScript, dan `AIS007` dipersempit supaya tidak berisik. Korpus bertambah jadi 48 pasangan. Semua dikalibrasi pada 19.214 file nyata dengan `benchmarks/real_world.py` (lihat bagian 5).
 
 ### Menjalankan web app di laptop sendiri
 
@@ -454,18 +485,18 @@ Belasan baris untuk `a + b`. Sebelum aturan CS018–CS030 ditambahkan, file ini 
 
 **Terdeteksi** artinya aturan statis (`CSxxx`) dengan bukti di kode dan confidence yang tercatat; aturan inilah yang memotong skor. **Sinyal heuristik** (`AISxxx`) adalah pola gaya yang tidak bisa dibedakan dengan pasti dari kode yang wajar, jadi hanya ditampilkan di tabel "AI-style signals" dan tidak pernah memotong skor. Untuk `enterprise.c`, tabel itu menulis `some signals` dari AIS003, CS021, dan CS023. Daftar lengkap aturan: [rules.md](rules.md); sinyal: [ai-style.md](ai-style.md).
 
-### Korpus slop: 39 contoh berpasangan
+### Korpus slop: 48 contoh berpasangan
 
-Folder `tests/fixtures/slop-corpus/` berisi 39 pasangan file: versi slop dan versi bersihnya, untuk Python (15), JavaScript (9), C (7), C++ (5), dan TypeScript (3). Setiap entri di `corpus.json` mencatat kenapa kodenya slop, cara memperbaikinya, dan cara Code Slop mendeteksinya: 29 lewat aturan, 8 hanya lewat sinyal heuristik, dan 2 hanya terlihat di perkiraan Big-O. Daftarnya yang mudah dibaca ada di [README korpus](../tests/fixtures/slop-corpus/README.md). Untuk menilai seluruh korpus sekaligus:
+Folder `tests/fixtures/slop-corpus/` berisi 48 pasangan file: versi slop dan versi bersihnya, untuk Python (19), JavaScript (12), C (7), C++ (6), dan TypeScript (4). Setiap entri di `corpus.json` mencatat kenapa kodenya slop, cara memperbaikinya, dan cara Code Slop mendeteksinya: 36 lewat aturan, 10 hanya lewat sinyal heuristik, dan 2 hanya terlihat di perkiraan Big-O. Daftarnya yang mudah dibaca ada di [README korpus](../tests/fixtures/slop-corpus/README.md). Untuk menilai seluruh korpus sekaligus:
 
 ```bash
 cd ~/code-slop
 uv run python benchmarks/slop_corpus.py
 ```
 
-Hasil saat ini: rata-rata skor versi slop 87,1 dan versi bersih 99,9. Sebanyak 32 dari 39 versi slop punya minimal satu temuan; sisanya adalah pola yang memang hanya bisa jadi sinyal.
+Hasil saat ini: rata-rata skor versi slop 86,1 dan versi bersih 99,8. Sebanyak 40 dari 48 versi slop punya minimal satu temuan; sisanya adalah pola yang memang hanya bisa jadi sinyal.
 
-### Aturan baru dari korpus (CS031–CS043)
+### Aturan baru dari korpus (CS031–CS043, CS064–CS066)
 
 | Aturan | Nama | Bahasa | Yang ditangkap |
 | --- | --- | --- | --- |
@@ -482,10 +513,36 @@ Hasil saat ini: rata-rata skor versi slop 87,1 dan versi bersih 99,9. Sebanyak 3
 | CS041 | `redundant-conversion` | Python | Konversi ke tipe yang sudah dimiliki: `int(len(x))`, `list(sorted(x))`, `str(f"…")` |
 | CS042 | `async-callback-not-awaited` | JS/TS | Fungsi `async` di dalam `.forEach(...)`, yang tidak menunggu hasilnya |
 | CS043 | `request-without-timeout` | Python | `requests.get(...)` dan sejenisnya tanpa `timeout=`, sehingga bisa menggantung selamanya |
+| CS064 | `elided-code` | semua | Komentar pengganti kode yang dipotong: `# ... existing code ...`, `// ... rest of the implementation`, `/* ... other methods ... */`. Biasanya muncul saat potongan jawaban chat ditempel utuh, dan kode yang diwakilinya ikut hilang |
+| CS065 | `placeholder-credential` | semua | Rahasia palsu di kode: `"your_api_key_here"`, `"<your token>"`, `"sk-xxxx"`. Program gagal saat dipakai, dan "perbaikan" termudahnya malah menaruh kunci asli di git |
+| CS066 | `redundant-length-guard` | Python, JS/TS | `if len(xs) > 0:` yang isinya hanya loop atas `xs`: loop atas list kosong memang tidak jalan sama sekali |
 
 Selain itu, CS023 (variabel yang hanya disimpan untuk di-`return`) kini juga berlaku untuk Python dan JS/TS, dan CS008 juga menangkap `.count()` dan `.index()` pada list di dalam loop.
 
-### Sinyal gaya AI (AIS001–AIS013)
+### Aturan untuk tugas lab C (CS044–CS057)
+
+Kesalahan yang paling sering muncul di tugas lab pemrograman C: pointer, array 1D dan 2D, `scanf`, memori, dan file. Sama seperti aturan C lainnya, aturan ini hanya bicara kalau buktinya ada di file itu sendiri, dan sudah diuji pada 84 file tugas lab sungguhan serta ribuan file C/C++ open source supaya tidak salah tandai. Jalankan `codeslop analyze tugas.c --learn` untuk penjelasan dan latihan dalam bahasa Indonesia, dan `--fix` untuk perbaikan otomatis (ditandai *fix*).
+
+| Aturan | Nama | Yang ditangkap |
+| --- | --- | --- |
+| CS044 | `array-index-out-of-bounds` | Indeks di luar array: `for (i = 0; i <= N; i++) a[i]` untuk `int a[N]`, `for (i = 1; i <= 5; i++)` untuk `a[5]`, `m[i][j]` dengan `j <= 4` untuk `m[3][4]`, atau `a[5]` langsung |
+| CS045 | `uninitialized-variable` | Variabel atau array penghitung dibaca sebelum diberi nilai: `int sum; sum += x;`, `int cnt[26]; cnt[c]++;`, `int *p; *p = 1;` |
+| CS046 | `format-argument-mismatch` | `scanf("%d", n)` tanpa `&` (*fix*), `%f` untuk `double` di `scanf` (harus `%lf`, *fix*), `scanf("%s", &nama)` (*fix*), `printf("%d", &x)` (*fix*), `%d` untuk `double` dan sebaliknya |
+| CS047 | `resource-leak` | `malloc` tanpa `free`, `fopen` tanpa `fclose` |
+| CS048 | `return-local-address` | Mengembalikan alamat variabel atau array lokal (`return buf;`) |
+| CS049 | `sizeof-array-parameter` | `sizeof(a) / sizeof(a[0])` untuk parameter `int a[]`, yang sebenarnya pointer |
+| CS050 | `string-compared-with-operator` | `if (s == "ya")`: membandingkan alamat, bukan isi string; pakai `strcmp` (*fix*) |
+| CS051 | `assignment-in-condition` | `if (x = 5)`: menyimpan, bukan membandingkan (*fix*: `==`) |
+| CS052 | `integer-division` | `double rata = total / n;` dengan dua integer: pecahannya sudah hilang (*fix*: `(double)total / n`) |
+| CS053 | `empty-statement-body` | `;` nyasar setelah `for (...)`, `while (...)`, atau `if (...)` (*fix* kalau diikuti blok) |
+| CS054 | `switch-fallthrough` | `case` tanpa `break` yang lanjut ke `case` berikutnya |
+| CS055 | `use-after-free` | Memakai pointer setelah `free(p)`, atau `free` dua kali |
+| CS056 | `void-main` | `void main()`; standar C mewajibkan `int main` (*fix*) |
+| CS057 | `fflush-stdin` | `fflush(stdin)`, yang tidak terdefinisi di standar C |
+
+Kebalikannya ditandai ✓ sebagai praktik baik: GP006 (`malloc`/`fopen` yang di-`free`/`fclose`), GP007 (penghitung yang diberi nilai awal sebelum loop), dan GP008 (`p = NULL;` tepat setelah `free(p)`).
+
+### Sinyal gaya AI (AIS001–AIS015)
 
 | Sinyal | Yang terlihat |
 | --- | --- |
@@ -495,15 +552,17 @@ Selain itu, CS023 (variabel yang hanya disimpan untuk di-`return`) kini juga ber
 | AIS004 | Emoji di string output (✅, ❌, 🚀) |
 | AIS005 | Komentar "Step 1:", "Step 2:" yang menarasikan kode |
 | AIS006 | Data contoh seperti "John Doe", "example.com", "123 Main St" |
-| AIS007 | `await` di dalam loop untuk request yang sebenarnya bisa jalan bersamaan (JS/TS) |
+| AIS007 | `await` per elemen di dalam loop `for` untuk request yang sebenarnya bisa jalan bersamaan (JS/TS); loop `while`, `for await`, dan jeda seperti `sleep` tidak dihitung |
 | AIS008 | Banyak anotasi `any` ditambah cast `as any` (TS) |
 | AIS009 | `realloc` yang menambah buffer satu elemen per putaran (C) |
 | AIS010 | Struct hasil yang punya flag sukses sekaligus kode error (C/C++) |
 | AIS011 | `isinstance` untuk nilai yang tipenya sudah dianotasi (Python) |
 | AIS012 | Nama megah: Enterprise, Universal, Ultimate, Advanced, Robust |
-| AIS013 | `except Exception` yang hanya mencetak error lalu diam (Python) |
+| AIS013 | `except Exception` yang hanya mencetak error lalu diam (Python), atau `catch` yang hanya `console.error` lalu `return null` / `[]` (JS/TS) |
+| AIS014 | Komentar bergaya tutorial untuk pembaca: "feel free to", "adjust as needed", "customize this to fit your needs" (minimal dua) |
+| AIS015 | Blok "Example usage" yang tertinggal di modul yang bukan contoh atau tes |
 
-Jumlah sinyal berbeda menentukan levelnya: tidak ada (atau file di bawah 8 baris kode) berarti `insufficient_evidence`, satu berarti `few_signals`, dua atau tiga `some_signals`, empat ke atas `many_signals`. Pengembang mengukurnya pada 2.927 file nyata dari proyek seperti CPython, Django, Redis, dan VS Code: 92,9% `insufficient_evidence`, 6,6% `few_signals`, 0,5% `some_signals`, dan tidak ada yang `many_signals`. Sinyal ini tidak pernah memotong skor dan bukan penentuan penulis.
+Jumlah sinyal berbeda menentukan levelnya: tidak ada (atau file di bawah 8 baris kode) berarti `insufficient_evidence`, satu berarti `few_signals`, dua atau tiga `some_signals`, empat ke atas `many_signals`. Pengembang mengukurnya pada 2.927 file nyata dari proyek seperti CPython, Django, Redis, dan VS Code: 92,9% `insufficient_evidence`, 6,6% `few_signals`, 0,5% `some_signals`, dan tidak ada yang `many_signals`. Pada kalibrasi kedua (19.214 file dari Django, Flask, VS Code, Next.js, Redis, curl, dan lainnya), file yang memunculkan sinyal apa pun justru turun dari 12,5% ke 10,5% walaupun ada sinyal baru, karena AIS007 dipersempit. Sinyal ini tidak pernah memotong skor dan bukan penentuan penulis.
 
 ### Versi bersih
 

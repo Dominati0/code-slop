@@ -681,3 +681,13 @@ def print_stack_trace_handler(ctx: TreeRuleContext, spec: RuleSpec) -> Iterator:
                        f"{name});`), return an error to the caller, or log it with a logger and a message that "
                        "says what failed.",
             confidence=0.7, evidence=ctx.snippet(node, 3))
+
+
+@implements("CS064", *JAVA)
+def elided_code(ctx: TreeRuleContext, spec: RuleSpec):
+    return shared.elided_code(ctx, spec)
+
+
+@implements("CS065", *JAVA)
+def placeholder_credential(ctx: TreeRuleContext, spec: RuleSpec):
+    return shared.placeholder_credential(ctx, spec)

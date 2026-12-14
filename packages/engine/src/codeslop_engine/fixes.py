@@ -24,8 +24,8 @@ from .models import AnalysisReport, Finding
 #: Rules that have an automatic fix for at least some of their findings.
 FIXABLE_RULES = {
     "python": ("CS013", "CS035", "CS040", "CS041"),
-    "c": ("CS025", "CS028", "CS029", "CS033", "CS039"),
-    "cpp": ("CS028", "CS029", "CS033", "CS038", "CS039"),
+    "c": ("CS025", "CS028", "CS029", "CS033", "CS039", "CS046", "CS050", "CS051", "CS052", "CS053", "CS056"),
+    "cpp": ("CS028", "CS029", "CS033", "CS038", "CS039", "CS046", "CS050", "CS051", "CS052", "CS053"),
 }
 
 
@@ -608,6 +608,115 @@ class _CPlanner(_Planner):
                     continue  # toupper(s[i]) stored back into s[i]: s[i] is not '\0' inside the string
             return False
         return True
+
+    # lab rules (CS046–CS056) -----------------------------------------------------------------------------
+
+    def fix_CS046(self, finding: Finding) -> Fix | None:  # scanf / printf argument and format mismatches
+        arg = self.node_at(finding, "identifier", "pointer_expression", "subscript_expression")
+        if arg is None:
+            return None
+        line, message = finding.location.line, finding.message
+        start, end = self.span(arg)
+        if "instead of its address" in message:
+            return Fix("CS046", line, f"`{self.text(arg)}` → `&{self.text(arg)}`", (Edit(start, start, "&"),))
+        if arg.type == "pointer_expression" and ("already an array" in message or "is given the address" in message):
+            inner = arg.child_by_field_name("argument")
+            if inner is None:
+                return None
+            return Fix("CS046", line, f"`{self.text(arg)}` → `{self.text(inner)}`",
+                       (Edit(start, end, self.text(inner)),))
+        wanted = re.match(r"`%(l?)([fFeEgGaA])` reads a `(float|double)`, but", message)
+        if wanted is None:
+            return None
+        return self._scanf_length_fix(arg, line, add_l=wanted.group(1) == "")
+
+    def _scanf_length_fix(self, arg: Any, line: int, *, add_l: bool) -> Fix | None:
+        """`%f` → `%lf` (a double read as float) or `%lf` → `%f` (a float read as double) for one argument."""
+        from .cfamily import lab
+
+        call = arg.parent.parent if arg.parent is not None else None
+        name = self.call_name(call) if call is not None else None
+        index = self.buffers.SCANF_FORMAT_ARG.get(name or "")
+        args = self.args(call) if call is not None else []
+        if index is None or len(args) <= index or arg not in args:
+            return None
+        literal = args[index]
+        raw = self.text(literal)
+        if not raw.startswith('"') or "\\" in raw:
+            return None
+        position = index + 1
+        for match, length, conversion in lab._scanf_conversions(raw[1:-1]):
+            if position == args.index(arg):
+                at = self.span(literal)[0] + 1 + match.end() - 1  # just before the conversion letter
+                if add_l and length is None:
+                    return Fix("CS046", line, f"`%{conversion}` → `%l{conversion}` for a `double`",
+                               (Edit(at, at, "l"),))
+                if not add_l and length == "l":
+                    return Fix("CS046", line, f"`%l{conversion}` → `%{conversion}` for a `float`",
+                               (Edit(at - 1, at, ""),))
+                return None
+            position += 1
+        return None
+
+    def fix_CS050(self, finding: Finding) -> Fix | None:  # s == "yes"
+        node = self.node_at(finding, "binary_expression")
+        if node is None:
+            return None
+        left, right = node.child_by_field_name("left"), node.child_by_field_name("right")
+        op = self.buffers.operator_of(node)
+        if left is None or right is None or op not in {"==", "!="}:
+            return None
+        replacement = f"strcmp({self.text(left)}, {self.text(right)}) {op} 0"
+        self.needs_header.add("string")
+        start, end = self.span(node)
+        return Fix("CS050", finding.location.line, f"`{self.text(node)}` → `{replacement}`",
+                   (Edit(start, end, replacement),))
+
+    def fix_CS051(self, finding: Finding) -> Fix | None:  # if (x = 5)
+        node = self.node_at(finding, "assignment_expression")
+        op = node.child_by_field_name("operator") if node is not None else None
+        if op is None or self.text(op) != "=":
+            return None
+        start, end = self.span(op)
+        left, right = node.child_by_field_name("left"), node.child_by_field_name("right")
+        return Fix("CS051", finding.location.line,
+                   f"`{self.text(node)}` → `{self.text(left)} == {self.text(right)}`", (Edit(start, end, "=="),))
+
+    def fix_CS052(self, finding: Finding) -> Fix | None:  # double avg = sum / n;
+        node = self.node_at(finding, "binary_expression")
+        left = node.child_by_field_name("left") if node is not None else None
+        if left is None:
+            return None
+        start, _ = self.span(left)
+        return Fix("CS052", finding.location.line, f"`{self.text(node)}` → `(double){self.text(node)}`",
+                   (Edit(start, start, "(double)"),),
+                   note="The result now keeps its fraction; if whole-number division was intended, keep the "
+                        "original and say so in a comment.")
+
+    def fix_CS053(self, finding: Finding) -> Fix | None:  # for (...); { ... }
+        node = self.node_at(finding, "expression_statement")
+        statement = node.parent if node is not None else None
+        if statement is None or node.named_children:
+            return None
+        following = statement.next_named_sibling
+        while following is not None and following.type == "comment":
+            following = following.next_named_sibling
+        if following is None or following.type != "compound_statement":
+            return None  # `if (c); x();`: which statement was meant to be inside is a guess
+        start, end = self.span(node)
+        return Fix("CS053", finding.location.line, "remove the stray `;` so the block becomes the body",
+                   (Edit(start, end, ""),))
+
+    def fix_CS056(self, finding: Finding) -> Fix | None:  # void main
+        node = self.node_at(finding, "primitive_type")
+        func = node.parent if node is not None else None
+        if func is None or func.type != "function_definition":
+            return None
+        if any(n.type == "return_statement" and not n.named_children for n in self.ctx_walk(func)):
+            return None  # `return;` is not allowed in an `int` function
+        start, end = self.span(node)
+        return Fix("CS056", finding.location.line, "`void main` → `int main`", (Edit(start, end, "int"),),
+                   note="Without a `return`, `main` returns 0 (success) since C99.")
 
     def extra_edits(self, fixes: list[Fix]) -> list[Fix]:
         """Add the header a fix relies on, and never remove one that a fix needs."""
