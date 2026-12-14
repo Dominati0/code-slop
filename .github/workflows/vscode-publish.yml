@@ -1,0 +1,74 @@
+# Publishes the VS Code extension (apps/vscode) to the VS Code Marketplace and Open VSX.
+#
+# Run it from the Actions tab ("Run workflow"), or push a tag such as vscode-v0.3.0. Setup, step by step:
+# docs/vscode-publish.md. The Marketplace signs in with Trusted Publishing (no stored secret); Open VSX uses the
+# OVSX_PAT secret if there is one, and Trusted Publishing otherwise.
+name: Publish VS Code extension
+
+on:
+  push:
+    tags: ["vscode-v*"]
+  workflow_dispatch:
+    inputs:
+      marketplace:
+        description: Publish to the VS Code Marketplace
+        type: boolean
+        default: true
+      openvsx:
+        description: Publish to Open VSX
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write  # Trusted Publishing: exchange GitHub's OIDC token for a short-lived publishing token
+    defaults:
+      run:
+        working-directory: apps/vscode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/vscode/package-lock.json
+
+      - name: Check the tag matches package.json
+        if: github.event_name == 'push'
+        run: |
+          version="${GITHUB_REF_NAME#vscode-v}"
+          actual="$(node -p 'require("./package.json").version')"
+          [ "$version" = "$actual" ] || { echo "Tag says $version but package.json says $actual"; exit 1; }
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run package
+      - run: mv codeslop-*.vsix codeslop.vsix
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codeslop-vsix
+          path: apps/vscode/codeslop.vsix
+
+      - name: Publish to the VS Code Marketplace
+        if: github.event_name == 'push' || inputs.marketplace
+        run: npx vsce publish --packagePath codeslop.vsix --oidc --skip-duplicate
+
+      - name: Publish to Open VSX
+        if: github.event_name == 'push' || inputs.openvsx
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -n "$OVSX_PAT" ]; then
+            # The first publish needs the namespace; it is an error only the first time it already exists.
+            npx ovsx create-namespace "$(node -p 'require("./package.json").publisher')" --pat "$OVSX_PAT" || true
+            npx ovsx publish codeslop.vsix --pat "$OVSX_PAT" --skip-duplicate
+          else
+            npx ovsx publish codeslop.vsix --trusted-publishing --skip-duplicate
+          fi

@@ -73,7 +73,11 @@ function run(file: string): Promise<string> {
       (error, stdout, stderr) => {
         // Exit 1 (a quality gate) and 3 (syntax error) still print a full report.
         if (stdout.trim().startsWith("{")) resolve(stdout);
-        else reject(new Error(stderr.trim() || error?.message || "codeslop printed nothing"));
+        else {
+          const err = new Error(stderr.trim() || error?.message || "codeslop printed nothing");
+          if ((error as NodeJS.ErrnoException | null)?.code === "ENOENT") (err as NodeJS.ErrnoException).code = "ENOENT";
+          reject(err);
+        }
       });
   });
 }
@@ -86,7 +90,9 @@ async function analyze(doc: vscode.TextDocument, explicit = false): Promise<void
     diagnostics.set(doc.uri, toDiagnostics(marks));
   } catch (err) {
     output.appendLine(`${doc.uri.fsPath}: ${(err as Error).message}`);
-    if (explicit) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+      void missingTool(explicit);
+    } else if (explicit) {
       void vscode.window.showErrorMessage(`Code Slop could not run: ${(err as Error).message}. Check the ` +
         "codeslop.command setting.");
     }
@@ -94,6 +100,22 @@ async function analyze(doc: vscode.TextDocument, explicit = false): Promise<void
   }
   vscode.window.visibleTextEditors.filter((e) => e.document === doc).forEach(paint);
   updateStatus();
+}
+
+const INSTALL_GUIDE = "https://github.com/Dominati0/code-slop/tree/main/apps/vscode#install-the-codeslop-tool";
+let warnedMissing = false;
+
+/** The codeslop executable was not found: say how to install it, once per session unless asked. */
+async function missingTool(explicit: boolean): Promise<void> {
+  if (warnedMissing && !explicit) return;
+  warnedMissing = true;
+  const guide = "How to install";
+  const settings = "Open settings";
+  const choice = await vscode.window.showWarningMessage(
+    `Code Slop needs the \`${setting("command", "codeslop")}\` command-line tool, and it was not found. ` +
+    "Install it, or point the codeslop.command setting at it.", guide, settings);
+  if (choice === guide) void vscode.env.openExternal(vscode.Uri.parse(INSTALL_GUIDE));
+  if (choice === settings) void vscode.commands.executeCommand("workbench.action.openSettings", "codeslop.command");
 }
 
 function toRange(r: Range, doc?: vscode.TextDocument): vscode.Range {
