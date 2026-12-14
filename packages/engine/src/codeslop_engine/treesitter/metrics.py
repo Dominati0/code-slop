@@ -95,7 +95,11 @@ def compute_metrics(tree: Any, source: str, dialect: Dialect) -> FileMetrics:
 
 
 def _has_body(node: Node) -> bool:
-    """`struct S;` / `class C;` forward declarations are not classes being defined."""
+    """`struct S;` / `class C;` forward declarations are not classes being defined; a Go `type_spec` counts
+    when it defines a struct."""
+    if node.type == "type_spec":
+        type_node = node.child_by_field_name("type")
+        return type_node is not None and type_node.type == "struct_type"
     return node.child_by_field_name("body") is not None
 
 

@@ -1,13 +1,15 @@
 {
  "status": "ok",
- "api_version": "0.2.0",
- "engine_version": "0.2.0",
+ "api_version": "0.3.0",
+ "engine_version": "0.3.0",
  "supported_languages": [
   "python",
   "javascript",
   "typescript",
   "c",
-  "cpp"
+  "cpp",
+  "java",
+  "go"
  ],
  "ai": {
   "enabled": false,

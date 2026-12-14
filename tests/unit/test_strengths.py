@@ -172,7 +172,7 @@ def test_strengths_never_change_the_score():
 def test_other_languages_and_check_registry():
     assert analyze("def f(x):\n    return x\n", filename="a.py").strengths == []
     specs = all_checks()
-    assert [s.check_id for s in specs] == ["GP001", "GP002", "GP003", "GP004", "GP005"]
+    assert [s.check_id for s in specs] == ["GP001", "GP002", "GP003", "GP004", "GP005", "GP006", "GP007", "GP008"]
     assert all(s.description and s.languages == ("c", "cpp") for s in specs)
 
 

@@ -103,4 +103,4 @@ export function parseOutput(stdout: string): any {
 }
 
 export const LANGUAGES = new Set(["python", "c", "cpp", "javascript", "typescript", "javascriptreact",
-  "typescriptreact"]);
+  "typescriptreact", "java", "go"]);

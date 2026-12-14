@@ -39,7 +39,9 @@
     "onLanguage:c",
     "onLanguage:cpp",
     "onLanguage:javascript",
-    "onLanguage:typescript"
+    "onLanguage:typescript",
+    "onLanguage:java",
+    "onLanguage:go"
   ],
   "main": "./out/extension.js",
   "contributes": {

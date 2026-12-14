@@ -3,6 +3,12 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # A release published from the GitHub website (Releases -> Draft a new release) gets the same assets.
+  release:
+    types: [published]
+
+concurrency:
+  group: release-${{ github.ref_name }}
 
 permissions:
   contents: write  # create the GitHub release
@@ -19,7 +25,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: apps/web/package-lock.json
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            apps/vscode/package-lock.json
 
       - name: Check the tag matches the package versions
         run: |
@@ -27,6 +35,7 @@ jobs:
           for f in packages/engine/src/codeslop_engine/__init__.py apps/cli/src/codeslop_cli/__init__.py; do
             grep -q "__version__ = \"$version\"" "$f" || { echo "$f does not say $version"; exit 1; }
           done
+          grep -q "\"version\": \"$version\"" apps/vscode/package.json || { echo "apps/vscode/package.json does not say $version"; exit 1; }
 
       - run: uv sync --locked
       - run: uv run ruff check .
@@ -46,6 +55,14 @@ jobs:
           npm run build
           tar -czf "../../dist/codeslop-web-${GITHUB_REF_NAME}.tar.gz" -C dist .
 
+      - name: Build the VS Code extension
+        working-directory: apps/vscode
+        run: |
+          npm ci
+          npm test
+          npm run package
+          mv codeslop-*.vsix ../../dist/
+
       - name: Smoke-test the CLI wheel in a clean environment
         run: |
           uv venv /tmp/smoke
@@ -58,5 +75,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           notes="docs/releases/${GITHUB_REF_NAME}.md"
-          gh release create "$GITHUB_REF_NAME" dist/* --title "Code Slop ${GITHUB_REF_NAME}" \
-            --notes-file "$notes" --verify-tag
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            # Published from the website: attach the assets and use the release notes from the repository.
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "Code Slop ${GITHUB_REF_NAME}" --notes-file "$notes"
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --title "Code Slop ${GITHUB_REF_NAME}" \
+              --notes-file "$notes" --verify-tag
+          fi

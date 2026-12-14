@@ -33,6 +33,8 @@ GRAMMAR_MODULES = {
     "tree_sitter_typescript": {"language_typescript": "typescript", "language_tsx": "tsx"},
     "tree_sitter_c": {"language": "c"},
     "tree_sitter_cpp": {"language": "cpp"},
+    "tree_sitter_java": {"language": "java"},
+    "tree_sitter_go": {"language": "go"},
 }
 
 # A backend takes (grammar, source text) and returns (type names, field names, ints, utf16).
@@ -359,7 +361,8 @@ def methodology() -> str:
 
 
 MAX_SOURCE_BYTES = 200_000
-_GRAMMARS = {"javascript": ["javascript"], "typescript": ["typescript", "tsx"], "c": ["c", "cpp"], "cpp": ["cpp"]}
+_GRAMMARS = {"javascript": ["javascript"], "typescript": ["typescript", "tsx"], "c": ["c", "cpp"], "cpp": ["cpp"],
+             "java": ["java"], "go": ["go"]}
 
 
 def grammars_for(source: str, filename: str | None, language: str | None) -> list[str]:

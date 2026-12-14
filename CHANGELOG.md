@@ -6,23 +6,53 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
+Code Slop moves into the editor and the browser, adds Java and Go, learns to fix and teach, and scores honestly.
+
 ### Added
+- **Java and Go.** `.java` and `.go` files are analysed with Tree-sitter (the new `codeslop-engine[java]` and
+  `[go]` extras, installed by the CLI and API): metrics, Big-O estimates with the JDK's and Go's library costs
+  (a new shared estimator, `treesitter/estimate.py`), 21 rules for Java and 18 for Go, and four new rules:
+  CS060 `string-reference-comparison` and CS061 `print-stack-trace-handler` (Java), CS062 `defer-in-loop` and
+  CS063 `errors-new-sprintf` (Go). Rules the compiler enforces are not ported. Checked on 5,613 Java and 1,413 Go
+  files from eight projects. Nine new slop-corpus pairs, Java/Go exercises in `--learn` (English and
+  Indonesian), and Java/Go in the web app (also the in-browser build), the API and the VS Code extension.
+- **`codeslop bench` for C and C++ programs.** A `.c`/`.cpp` file is built once (`-O0`, `--opt` to change) and
+  run on generated stdin of growing size (`n`, then the values) or on `--stdin` files, `--runs` times per size,
+  under CPU, memory and time limits. Reports median time, the program's own peak memory, output equality with
+  `--against`, and observed growth.
+- **`analyze --watch`**: analyse again every time a file is saved, showing the score change; only saved files
+  are re-analysed, and new files in a watched folder are picked up.
+- **`analyze --html FILE`**: a self-contained, printable HTML report to share with a lecturer or lab assistant,
+  in English or Indonesian (`--lang`), with an optional `--title`.
+- **Score history**: `analyze --record [--tag NAME]` appends each file's score to `.codeslop/history.jsonl`;
+  `codeslop history` shows first, last, best, change and a trend per file or per tag. The HTML report includes
+  the trend.
+- **C lab rules CS044–CS057** for the mistakes of programming-course lab work: array index out of bounds in
+  counted loops and constants (1D and 2D), variables and counting arrays read before they have a value, `scanf`
+  without `&` and `scanf` / `printf` format-type mismatches, `malloc` / `fopen` never released, returning the
+  address of a local, `sizeof` of an array parameter, strings compared with `==`, `if (x = 5)`, integer division
+  stored in a `double`, a stray `;` after `for (...)`, `case` without `break`, use after `free` and double free,
+  `void main`, `fflush(stdin)`. `--fix` repairs CS046, CS050–CS053 and CS056; every rule has a `--learn` lesson
+  in English and Indonesian. New strengths GP006 (resource released), GP007 (accumulator initialised) and GP008
+  (pointer reset after `free`). Checked against 84 real lab files and TheAlgorithms C/C++, curl, Lua and jq.
+- **More AI slop taught from the corpus.** Three rules: **CS064 `elided-code`** (all languages): comments standing in
+  for code that was left out (`# ... existing code ...`, `// ... rest of the implementation`, `/* ... other
+  methods ... */`), the trace of a generated snippet pasted in whole; **CS065 `placeholder-credential`** (all
+  languages): `"your_api_key_here"`, `"<your token>"`, `"sk-xxxx"` where a secret belongs (form-field hints, docs,
+  tests and examples excluded); **CS066 `redundant-length-guard`** (Python, JS/TS): `if len(xs) > 0:` around a loop
+  over `xs`. Two AI-style signals: **AIS014** comments written to the reader of a tutorial ("feel free to adjust
+  as needed") and **AIS015** "Example usage" blocks left in a module; **AIS013** now reads JavaScript/TypeScript
+  `catch` blocks that log and return `null` / `[]`. Nine new slop/clean pairs (48 in all) and lessons in English
+  and Indonesian for the new rules.
+- **`benchmarks/real_world.py`**: runs the engine over directories of real code and counts how often each rule
+  and signal fires, listing hits to read. CS064–CS066 were calibrated with it on 19,214 files from 18 projects:
+  0, 1 and 25 hits, all genuine.
 - **In-browser web app on GitHub Pages.** A static build (`npm run build:pages`) runs the unchanged engine in
   the browser: Python via Pyodide, JavaScript/TypeScript/C/C++ via web-tree-sitter through a small py-tree-sitter
   stand-in (`apps/web/engine/codeslop_browser.py`). No server, AI or benchmarks; code stays in the page. A Pages
   workflow deploys it from `main`, and CI runs the engine test suite through the bridge.
-
-### Changed
-- **The overall score is now the lower of the dimension average and an issue bound**, 100 minus the findings'
-  points (severity × confidence) per 100 lines of code. Under the weighted average alone a file full of findings
-  could still score well, because each dimension can only cost its weight's share: an AI-written "maximum slop"
-  C file scored 97.4. Reports carry `score.dimension_average` and `score.issue_density`; the CLI and web report
-  show which one set the score. Clean files still score 100; on 157 real-world C/C++ files the median is 93.9.
-  See `docs/scoring.md`.
-- CS001 in C also reports unused locals of struct, union, enum and typedef'd types (C types have no
-  constructors). CS012 in C/C++ also reports `if (c) return 1; else return 0;`.
-
-### Added
 - **VS Code extension** (`apps/vscode`): ▶ and ✓ in the gutter as in `--show-code`, findings as diagnostics,
   `--fix` repairs as quick fixes (and "apply every safe fix"), score in the status bar, optional learning-mode
   hovers. It runs the `codeslop` CLI; `npm run package` builds the `.vsix`.
@@ -77,6 +107,19 @@ All notable changes to this project are documented here. The format follows
   severity, rule ID, message and suggested fix, and functions with no findings ticked. Long files hide clean
   stretches unless `--full-code` is given. `--explain` includes the same listing before its per-finding panels.
 - `Dockerfile` and Render Blueprint (`render.yaml`) to deploy the web app and API as one free web service, with AI and benchmarks off and rate limiting on. CI builds the image and checks it serves the app.
+
+### Changed
+- **Fewer false AI-style signals.** AIS007 (`await` in a loop) now counts only per-item requests in `for` loops,
+  not polling or pagination in `while` loops, `for await` streams or pauses: 1,135 → 643 files on the calibration
+  set. Overall, files raising any signal went from 12.5% to 10.5% despite the new signals.
+- **The overall score is now the lower of the dimension average and an issue bound**, 100 minus the findings'
+  points (severity × confidence) per 100 lines of code. Under the weighted average alone a file full of findings
+  could still score well, because each dimension can only cost its weight's share: an AI-written "maximum slop"
+  C file scored 97.4. Reports carry `score.dimension_average` and `score.issue_density`; the CLI and web report
+  show which one set the score. Clean files still score 100; on 157 real-world C/C++ files the median is 93.9.
+  See `docs/scoring.md`.
+- CS001 in C also reports unused locals of struct, union, enum and typedef'd types (C types have no
+  constructors). CS012 in C/C++ also reports `if (c) return 1; else return 0;`.
 
 ## [0.2.0] - 2026-12-10
 
@@ -161,6 +204,7 @@ First release. Python is the only supported language.
 - CS003 no longer reports an expression as duplicated when a name in it is changed in place between the two occurrences, for example by `hits.popleft()`.
 - CS008 no longer flags membership tests on a list that is rebuilt on every loop iteration, since such a list does not grow with the loop.
 
-[Unreleased]: https://github.com/Dominati0/code-slop/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Dominati0/code-slop/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Dominati0/code-slop/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Dominati0/code-slop/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Dominati0/code-slop/releases/tag/v0.1.0

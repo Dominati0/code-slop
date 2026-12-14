@@ -297,7 +297,7 @@ uv run codeslop analyze src/ --fail-under 80 # CI quality gate`}</Code>
             {health ? (
               <>Supported now: <b>{health.supported_languages.join(", ")}</b> (engine {health.engine_version}).</>
             ) : (
-              <>Supported now: <b>python, javascript, typescript, c, cpp</b>.</>
+              <>Supported now: <b>python, javascript, typescript, c, cpp, java, go</b>.</>
             )}
           </p>
           <p>
@@ -317,6 +317,17 @@ uv run codeslop analyze src/ --fail-under 80 # CI quality gate`}</Code>
             (for example, <code>strlen</code> is O(n), <code>push_back</code> on a <code>std::vector</code> is O(1),{" "}
             <code>std::set</code> lookups are O(log n) and <code>std::sort</code> is O(n log n)); a call to a macro or
             to a function in another file is unknown.
+          </p>
+          <p>
+            Java and Go are parsed with Tree-sitter as well; like JavaScript, a file the grammar cannot read is a
+            syntax error rather than a guess. Rules the compiler already enforces are not ported (unreachable code in
+            Java, unused variables and imports in Go), and each language has rules of its own: comparing strings with{" "}
+            <code>==</code> and handlers that only print the stack trace in Java, <code>defer</code> inside a loop and{" "}
+            <code>errors.New(fmt.Sprintf(…))</code> in Go. Big-O estimates use the documented costs of the JDK
+            collections (<code>ArrayList.contains</code> is O(n), <code>HashMap.get</code> is O(1),{" "}
+            <code>TreeMap</code> is O(log n)) and of Go&apos;s built-ins and standard library (<code>append</code> is
+            amortised O(1), <code>sort.Ints</code> is O(n log n)); a call to a method or package outside the file is
+            unknown.
           </p>
           <p>The Optimization Lab, AI features and benchmarks are Python only for now.</p>
         </Section>

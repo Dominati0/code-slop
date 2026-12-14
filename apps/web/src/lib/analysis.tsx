@@ -7,7 +7,7 @@ import { languageFromFilename } from "./languages";
 import type { AnalysisReport, Language } from "./types";
 
 const STORAGE_KEY = "codeslop.session.v1";
-const LANGUAGES: Language[] = ["python", "javascript", "typescript", "c", "cpp"];
+const LANGUAGES: Language[] = ["python", "javascript", "typescript", "c", "cpp", "java", "go"];
 
 export interface AnalysisState {
   source: string;
