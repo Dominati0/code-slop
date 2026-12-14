@@ -11,7 +11,7 @@ its report inside the editor, the way `codeslop analyze --show-code` prints it i
 - the score, the number of findings and of fixable ones in the status bar;
 - optional learning mode: each finding's hover explains the idea behind the rule, in English or Bahasa Indonesia.
 
-It works on Python, C, C++, JavaScript and TypeScript files. Files are analysed when opened and saved, on your
+It works on Python, C, C++, Java, Go, JavaScript and TypeScript files. Files are analysed when opened and saved, on your
 own computer: nothing leaves your machine.
 
 ## Install the codeslop tool
