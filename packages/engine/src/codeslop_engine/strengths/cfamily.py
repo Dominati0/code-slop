@@ -280,3 +280,99 @@ def _bound_fits(bound: Node, array: str, size: ArraySize, defines: dict[str, int
         return True
     limit = buffers.const_value(bound, defines)
     return limit is not None and size.value is not None and limit <= size.value
+
+
+# ── Lab practices: the good side of CS045, CS047 and CS055 ─────────────────────────────────────────────────
+
+_RELEASE = {"malloc": "free", "calloc": "free", "realloc": "free", "strdup": "free", "strndup": "free",
+            "fopen": "fclose", "tmpfile": "fclose"}
+
+
+@check("GP006", "released-resource",
+       "Memory from `malloc` / `calloc` / `strdup`, or a file from `fopen`, is released in the same function "
+       "with `free` / `fclose`.", *C_FAMILY)
+def released_resource(ctx: TreeRuleContext, spec: StrengthSpec):
+    for call, name in buffers.named_calls(ctx):
+        release = _RELEASE.get(name)
+        if release is None:
+            continue
+        target, _ = buffers.assigned_name(call)
+        func = buffers.enclosing_function(call)
+        if target is None or func is None:
+            continue
+        freed = next((c for c in syntax.walk(func) if c.type == "call_expression" and c.start_byte > call.end_byte
+                      and syntax.call_name(c) == release and [text(a) for a in syntax.arguments(c)] == [target]),
+                     None)
+        if freed is not None:
+            what = "file" if release == "fclose" else "memory"
+            yield _strength(ctx, spec, call, f"The {what} from `{name}` in `{target}` is released with "
+                                             f"`{release}({target})` on line {line_of(freed)}.")
+
+
+@check("GP007", "initialized-accumulator",
+       "A local counter, sum or counting array is given a starting value (`int sum = 0;`, `int cnt[26] = {0};`) "
+       "before a loop adds to it.", *C_FAMILY)
+def initialized_accumulator(ctx: TreeRuleContext, spec: StrengthSpec):
+    from ..cfamily.symbols import Symbols
+
+    symbols = Symbols(ctx.root)
+    for func in syntax.walk(ctx.root):
+        if func.type != "function_definition" or syntax.body_of(func) is None:
+            continue
+        for name, decls in symbols.of_function(func).items():
+            if len(decls) != 1:
+                continue
+            var = decls[0]
+            if var.param or var.init is None or var.pointer or not var.primitive or var.storage == "static":
+                continue
+            first = next((n for n in syntax.walk(func) if n.type == "identifier" and text(n) == name
+                          and n.start_byte >= var.declaration.end_byte), None)
+            if first is None:
+                continue
+            node = first
+            if var.dims:
+                while node.parent is not None and node.parent.type == "subscript_expression" and \
+                        node.parent.child_by_field_name("argument") == node:
+                    node = node.parent
+            parent = buffers.unparen(node).parent
+            accumulates = parent is not None and (
+                parent.type == "update_expression"
+                or (parent.type == "assignment_expression" and buffers.operator_of(parent) not in {"=", None}
+                    and parent.child_by_field_name("left") == buffers.unparen(node)))
+            loop = syntax.enclosing(parent, syntax.LOOP_TYPES) if accumulates else None
+            if loop is None:
+                continue
+            # Name the outermost loop of the function: the one the starting value comes before.
+            while (outer := syntax.enclosing(loop, syntax.LOOP_TYPES)) is not None and \
+                    syntax.enclosing(outer, {"function_definition"}) == func:
+                loop = outer
+            start = " ".join(text(var.init).split())
+            yield _strength(ctx, spec, var.declaration,
+                            f"`{name}` starts at `{start}` before the loop on line {line_of(loop)} adds to it, so "
+                            "the result does not depend on leftover memory.")
+
+
+@check("GP008", "pointer-reset-after-free",
+       "`free(p);` is followed by `p = NULL;`, so a later use fails clearly instead of reading freed memory.",
+       *C_FAMILY)
+def pointer_reset_after_free(ctx: TreeRuleContext, spec: StrengthSpec):
+    for call, name in buffers.named_calls(ctx):
+        if name != "free" or call.parent is None or call.parent.type != "expression_statement":
+            continue
+        args = syntax.arguments(call)
+        if len(args) != 1:
+            continue
+        target = text(args[0]).replace(" ", "")
+        following = call.parent.next_named_sibling
+        while following is not None and following.type == "comment":
+            following = following.next_named_sibling
+        if following is None or following.type != "expression_statement" or not following.named_children:
+            continue
+        assign = following.named_children[0]
+        if assign.type != "assignment_expression" or buffers.operator_of(assign) != "=":
+            continue
+        left, right = assign.child_by_field_name("left"), assign.child_by_field_name("right")
+        if left is not None and right is not None and text(left).replace(" ", "") == target and \
+                text(right).replace(" ", "") in {n.replace(" ", "") for n in buffers.NULLS}:
+            yield _strength(ctx, spec, call, f"`{text(args[0])}` is set to `{text(right)}` right after `free`, so "
+                                             "it can never be used or freed again by mistake.")

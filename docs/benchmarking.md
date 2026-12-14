@@ -96,3 +96,31 @@ mounted and a read-only file system.
   together, not numbers from different runs.
 * Functions that need other arguments, files, network or third-party packages
   cannot be benchmarked this way.
+
+## C and C++ programs
+
+```bash
+uv run codeslop bench slow.c --against fast.c --sizes 1000,10000,100000
+uv run codeslop bench prog.cpp --stdin small.txt --stdin large.txt --runs 10 --opt 2 --format json
+```
+
+A C or C++ file is benchmarked as a whole program reading standard input, the shape of most lab exercises
+(`codeslop_bench.program`). The file is compiled once with the first compiler found (`cc`/`gcc`/`clang`, or
+`c++`/`g++`/`clang++`) at `-O0` unless `--opt` says otherwise, with the file's own folder on the include path.
+
+- **Input.** Generated: the count `n` on the first line, then the values on the second (`list[int]` values are in
+  `0..n-1`, `sorted list[int]`, `list[str]` 8-letter words, `str` one string of `n` letters, `int` only `n`),
+  deterministic for a given seed. Or the user's own files with `--stdin`, each one a "size"; the table then shows
+  the file name and its size in bytes, and no growth is fitted.
+- **Measurement.** A small launcher, compiled next to the program, forks it, waits for it and reports its wall
+  time, exit status and peak resident set (`wait4`). Measuring from the launcher keeps the Python interpreter's
+  memory out of the figure. Each size runs `--runs` times (default 5); the median time and the largest peak
+  memory are reported.
+- **Limits.** 10 s CPU and wall time per run, 512 MB address space (not enforceable on macOS), no core files,
+  1 MB of output, and no network where `unshare -rn` is available. A crash, a timeout or a limit stops the
+  benchmark with exit code 4 and says which.
+- **Comparison.** With `--against`, both versions run on the same input files; outputs are compared on stdout
+  plus the exit status.
+
+Whole-program times include process start-up (about a millisecond), so differences show at sizes where the
+program does real work.

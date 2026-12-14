@@ -22,7 +22,8 @@ def load_manifest() -> list[dict]:
     return json.loads((CORPUS / "corpus.json").read_text())["entries"]
 
 
-LANGUAGES = {"python": "Python", "javascript": "JavaScript", "typescript": "TypeScript", "c": "C", "cpp": "C++"}
+LANGUAGES = {"python": "Python", "javascript": "JavaScript", "typescript": "TypeScript", "c": "C", "cpp": "C++",
+             "java": "Java", "go": "Go"}
 
 README_HEAD = """\
 # Slop corpus

@@ -33,7 +33,7 @@ def test_explicit_language(client):
 
 def test_methodology_lists_c_languages_per_rule(client):
     rules = {r["rule_id"]: r for r in client.get("/api/v1/methodology").json()["rules"]}
-    assert rules["CS009"]["languages"] == ["python", "javascript", "typescript", "cpp"]
+    assert rules["CS009"]["languages"] == ["python", "javascript", "typescript", "cpp", "java", "go"]
     assert rules["CS014"]["languages"] == ["python"]
 
 

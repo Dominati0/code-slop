@@ -92,7 +92,7 @@ export interface QualityScore {
   issue_density: number;
 }
 
-export type Language = "python" | "javascript" | "typescript" | "c" | "cpp";
+export type Language = "python" | "javascript" | "typescript" | "c" | "cpp" | "java" | "go";
 
 export interface SyntaxErrorInfo {
   message: string;
