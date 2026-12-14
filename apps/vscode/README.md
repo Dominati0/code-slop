@@ -18,8 +18,8 @@ are analysed when opened and saved; nothing leaves your machine.
 ```bash
 cd apps/vscode
 npm install
-npm run package          # builds codeslop-0.1.0.vsix
-code --install-extension codeslop-0.1.0.vsix
+npm run package          # builds codeslop-0.3.0.vsix
+code --install-extension codeslop-0.3.0.vsix
 ```
 
 ## Settings

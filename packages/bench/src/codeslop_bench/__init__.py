@@ -1,6 +1,6 @@
 """Code Slop benchmarking. Runs submitted functions in a sandboxed subprocess; never in the caller's process."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 from .program import PROGRAM_INPUT_KINDS, ProgramSpec, benchmark_program, make_stdin
 from .runner import (

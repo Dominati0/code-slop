@@ -19,7 +19,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: apps/web/package-lock.json
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            apps/vscode/package-lock.json
 
       - name: Check the tag matches the package versions
         run: |
@@ -27,6 +29,7 @@ jobs:
           for f in packages/engine/src/codeslop_engine/__init__.py apps/cli/src/codeslop_cli/__init__.py; do
             grep -q "__version__ = \"$version\"" "$f" || { echo "$f does not say $version"; exit 1; }
           done
+          grep -q "\"version\": \"$version\"" apps/vscode/package.json || { echo "apps/vscode/package.json does not say $version"; exit 1; }
 
       - run: uv sync --locked
       - run: uv run ruff check .
@@ -45,6 +48,14 @@ jobs:
           npm test
           npm run build
           tar -czf "../../dist/codeslop-web-${GITHUB_REF_NAME}.tar.gz" -C dist .
+
+      - name: Build the VS Code extension
+        working-directory: apps/vscode
+        run: |
+          npm ci
+          npm test
+          npm run package
+          mv codeslop-*.vsix ../../dist/
 
       - name: Smoke-test the CLI wheel in a clean environment
         run: |

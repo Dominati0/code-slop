@@ -161,6 +161,7 @@ part of the score.
 | 6 | Benchmarking: sandboxed runtime and memory comparison | done |
 | 7 | Release v0.1.0 | done |
 | 8 | JavaScript, TypeScript, C and C++ through Tree-sitter (v0.2.0) | done |
+| 9 | Java and Go, C lab rules, `--fix`, `--prove`, `--learn`, `--watch`, HTML reports, VS Code extension, in-browser web app (v0.3.0) | done |
 
 Next: the Optimization Lab, AI features and benchmarks for the new languages,
 and publishing to PyPI. Release notes: [CHANGELOG.md](CHANGELOG.md).
