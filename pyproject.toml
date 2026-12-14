@@ -28,7 +28,7 @@ addopts = "-q"
 [tool.ruff]
 line-length = 120
 target-version = "py311"
-extend-exclude = ["tests/fixtures", "examples"]
+extend-exclude = ["tests/fixtures", "examples", "apps/web/src/lib/showcase"]  # deliberately sloppy code
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
