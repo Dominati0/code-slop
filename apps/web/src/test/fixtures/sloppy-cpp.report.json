@@ -439,7 +439,7 @@
   {
    "check_id": "GP007",
    "name": "initialized-accumulator",
-   "message": "`sum` starts at `0` before the loop on line 21 adds to it, so the result does not depend on leftover memory.",
+   "message": "`sum` starts at `0` before the loop on line 20 adds to it, so the result does not depend on leftover memory.",
    "location": {
     "line": 19,
     "column": 5,
