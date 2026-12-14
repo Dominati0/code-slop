@@ -292,3 +292,47 @@ export interface BenchmarkComparison {
   limits: { memory_bytes: number; cpu_seconds: number; wall_seconds: number; output_bytes: number };
   notes: string[];
 }
+
+// Mirrors codeslop_engine.fixes.fix_payload().
+export interface FixEditInfo {
+  start: { line: number; column: number };
+  end: { line: number; column: number };
+  text: string;
+}
+
+export interface AppliedFix {
+  rule_id: string;
+  line: number;
+  title: string;
+  note: string | null;
+  /** After re-analysis: true when the finding is gone. Never assumed. */
+  resolved: boolean | null;
+  support: boolean;
+  edits: FixEditInfo[];
+}
+
+export interface FixPlan {
+  language: string;
+  fixable_rules: string[];
+  applied: AppliedFix[];
+  rejected: string | null;
+  score_before: number | null;
+  score_after: number | null;
+  fixed: string;
+  changed: boolean;
+  skipped: number;
+  comparison: Comparison | null;
+}
+
+// Mirrors codeslop_engine.lessons.lessons_payload().
+export type LessonLanguage = "en" | "id";
+
+export interface Lesson {
+  rule_id: string;
+  language: LessonLanguage;
+  concept: string;
+  task: string;
+  exercise_language: string;
+  exercise: string;
+  answer: string;
+}

@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { navigate } from "../lib/router";
-import { HEALTH, json, METHODOLOGY, SLOPPY, SLOPPY_CPP, SLOPPY_JS, stubApi, SYNTAX_ERROR } from "../test/helpers";
+import { resetShowcase } from "../lib/showcase";
+import { COMPARISON, HEALTH, json, METHODOLOGY, SLOPPY, SLOPPY_CPP, SLOPPY_JS, stubApi, SYNTAX_ERROR } from "../test/helpers";
 
 vi.mock("../components/CodeEditor", () => import("../test/mockEditor"));
 
@@ -12,13 +13,15 @@ function renderAt(path: string) {
 }
 
 describe("landing page", () => {
+  beforeEach(() => resetShowcase());
+
   it("analyses the example live and shows the real score", async () => {
     const fetchMock = stubApi();
     renderAt("/");
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your code works. But is it good?");
-    expect(await screen.findByTestId("overall-score")).toBeTruthy();
-    expect(screen.getByTestId("overall-score").textContent).toBe(SLOPPY.score!.overall.toFixed(1));
-    expect(fetchMock).toHaveBeenCalledWith("/api/v1/analyze", expect.objectContaining({ method: "POST" }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your code runs.But is it good?");
+    const score = COMPARISON.original.score!.overall.toFixed(1);
+    expect((await screen.findAllByText(score)).length).toBeGreaterThan(0);
+    expect(fetchMock).toHaveBeenCalledWith("/api/v1/compare", expect.objectContaining({ method: "POST" }));
   });
 
   it("shows an error when the API is down", async () => {
@@ -29,12 +32,12 @@ describe("landing page", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/unreachable/);
   });
 
-  it("'Open in analyzer' loads the example into the editor", async () => {
+  it("'Open it in the analyzer' loads the example into the editor", async () => {
     stubApi();
     renderAt("/");
-    fireEvent.click(screen.getByText(/Open in analyzer/));
+    fireEvent.click(screen.getByText(/Open it in the analyzer/));
     const editor = (await screen.findByLabelText("Source code")) as HTMLTextAreaElement;
-    expect(editor.value).toContain("class OrderProcessor");
+    expect(editor.value).toContain("def process(orders");
   });
 });
 
@@ -55,8 +58,9 @@ describe("analyzer", () => {
     expect(await screen.findByTestId("overall-score")).toBeTruthy();
     const body = JSON.parse(String(fetchMock.mock.calls.find((c) => String(c[0]).endsWith("/analyze"))![1]!.body));
     expect(body.source).toBe("def f(a=[]):\n    return a\n");
-    expect(screen.getByRole("heading", { name: /Findings/ }).textContent).toContain(String(SLOPPY.findings.length));
-    expect(screen.getByText("Complexity metrics")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /Issues/ }).textContent).toContain(String(SLOPPY.findings.length));
+    fireEvent.click(screen.getByRole("tab", { name: "Complexity" }));
+    expect(screen.getByText("Time complexity by function")).toBeTruthy();
     expect(screen.getByTestId("marked-lines").textContent).toContain(String(SLOPPY.findings[0].location.line));
   });
 
@@ -78,7 +82,7 @@ describe("analyzer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
     await screen.findByTestId("overall-score");
     fireEvent.change(editor, { target: { value: "x = 2\n" } });
-    expect(screen.getByText(/changed since this analysis/)).toBeTruthy();
+    expect(screen.getByText(/modified since analysis/)).toBeTruthy();
   });
 
   it("shows syntax errors from the engine", async () => {
@@ -138,7 +142,7 @@ describe("analyzer", () => {
     fireEvent.change(screen.getByLabelText("Language"), { target: { value: "typescript" } });
     fireEvent.click(screen.getByRole("button", { name: "Example" }));
     expect((screen.getByLabelText("Source code") as HTMLTextAreaElement).value).toContain("interface Order");
-    expect(screen.getByText("sloppy.ts")).toBeTruthy();
+    expect(screen.getAllByText("sloppy.ts").length).toBeGreaterThan(0);
   });
 
   it("disables languages the server cannot analyse", async () => {

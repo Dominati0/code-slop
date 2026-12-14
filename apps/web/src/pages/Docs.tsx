@@ -21,15 +21,15 @@ const SECTIONS = [
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-16 border-t border-neutral-200 pt-8">
+    <section id={id} className="scroll-mt-16 border-t border-line pt-8">
       <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-      <div className="mt-4 space-y-4 text-sm leading-6 text-neutral-700">{children}</div>
+      <div className="mt-4 space-y-4 text-sm leading-6 text-soft">{children}</div>
     </section>
   );
 }
 
 function Code({ children }: { children: string }) {
-  return <pre className="overflow-x-auto bg-neutral-50 px-4 py-3 font-mono text-xs leading-5 text-black">{children}</pre>;
+  return <pre className="overflow-x-auto bg-surface px-4 py-3 font-mono text-xs leading-5 text-fg">{children}</pre>;
 }
 
 export default function Docs() {
@@ -43,7 +43,7 @@ export default function Docs() {
         <ul className="space-y-1.5 text-sm">
           {SECTIONS.map(([id, label]) => (
             <li key={id}>
-              <a href={`#${id}`} className="text-neutral-600 hover:text-black">
+              <a href={`#${id}`} className="text-soft hover:text-fg">
                 {label}
               </a>
             </li>
@@ -54,7 +54,7 @@ export default function Docs() {
       <div className="space-y-12">
         <header>
           <h1 className="text-3xl font-semibold tracking-tight">Documentation</h1>
-          <p className="mt-2 text-neutral-600">How Code Slop analyses code, and how to use it from the web, the terminal and HTTP.</p>
+          <p className="mt-2 text-soft">How Code Slop analyses code, and how to use it from the web, the terminal and HTTP.</p>
         </header>
 
         <Section id="how-it-works" title="How it works">
@@ -82,7 +82,7 @@ export default function Docs() {
           {methodology.kind === "ok" && (
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-neutral-300 text-xs text-neutral-500">
+                <tr className="border-b border-line-strong text-xs text-muted">
                   <th className="py-1.5 pr-3 font-normal">Rule</th>
                   <th className="py-1.5 pr-3 font-normal">Dimension</th>
                   <th className="py-1.5 pr-3 font-normal">Languages</th>
@@ -91,11 +91,11 @@ export default function Docs() {
               </thead>
               <tbody>
                 {methodology.data.rules.map((r) => (
-                  <tr key={r.rule_id} className="border-b border-neutral-100 align-top">
+                  <tr key={r.rule_id} className="border-b border-line align-top">
                     <td className="py-2 pr-3 font-mono text-xs">
                       {r.rule_id}
                       <br />
-                      <span className="text-neutral-500">{r.name}</span>
+                      <span className="text-muted">{r.name}</span>
                     </td>
                     <td className="py-2 pr-3 text-xs">{r.dimension}</td>
                     <td className="py-2 pr-3 font-mono text-xs" data-testid={`languages-${r.rule_id}`}>
@@ -103,7 +103,7 @@ export default function Docs() {
                     </td>
                     <td className="py-2">
                       {r.description}
-                      <span className="mt-1 block text-xs text-neutral-500">{r.rationale}</span>
+                      <span className="mt-1 block text-xs text-muted">{r.rationale}</span>
                     </td>
                   </tr>
                 ))}
@@ -118,7 +118,7 @@ export default function Docs() {
               <Code>{methodology.data.formula.replaceAll("; ", "\n")}</Code>
               <div className="grid gap-8 sm:grid-cols-2">
                 <table className="text-sm">
-                  <caption className="mb-2 text-left text-xs text-neutral-500">Dimension weights</caption>
+                  <caption className="mb-2 text-left text-xs text-muted">Dimension weights</caption>
                   <tbody>
                     {Object.entries(methodology.data.weights).map(([dim, w]) => (
                       <tr key={dim}>
@@ -129,7 +129,7 @@ export default function Docs() {
                   </tbody>
                 </table>
                 <table className="text-sm">
-                  <caption className="mb-2 text-left text-xs text-neutral-500">Severity points</caption>
+                  <caption className="mb-2 text-left text-xs text-muted">Severity points</caption>
                   <tbody>
                     {Object.entries(methodology.data.severity_points).map(([sev, p]) => (
                       <tr key={sev}>
@@ -140,13 +140,13 @@ export default function Docs() {
                   </tbody>
                 </table>
               </div>
-              <p className="font-medium text-black">Limitations</p>
+              <p className="font-medium text-fg">Limitations</p>
               <ul className="list-disc pl-5">
                 {methodology.data.limitations.map((l) => (
                   <li key={l}>{l}</li>
                 ))}
               </ul>
-              <p className="font-medium text-black">Complexity estimates assume</p>
+              <p className="font-medium text-fg">Complexity estimates assume</p>
               <ul className="list-disc pl-5">
                 {methodology.data.complexity_assumptions.map((a) => (
                   <li key={a}>{a}</li>
@@ -246,31 +246,31 @@ uv run codeslop analyze src/ --fail-under 80 # CI quality gate`}</Code>
         <Section id="api" title="API">
           <table className="w-full text-left text-sm">
             <tbody className="font-mono text-xs">
-              <tr className="border-b border-neutral-100">
+              <tr className="border-b border-line">
                 <td className="py-1.5 pr-4">POST /api/v1/analyze</td>
                 <td className="py-1.5 font-sans text-sm">{"{source, filename?, language?}"} → analysis report</td>
               </tr>
-              <tr className="border-b border-neutral-100">
+              <tr className="border-b border-line">
                 <td className="py-1.5 pr-4">POST /api/v1/compare</td>
                 <td className="py-1.5 font-sans text-sm">{"{original, proposed, filename?}"} → diff, deltas, validation</td>
               </tr>
-              <tr className="border-b border-neutral-100">
+              <tr className="border-b border-line">
                 <td className="py-1.5 pr-4">POST /api/v1/explain</td>
                 <td className="py-1.5 font-sans text-sm">{"{source, third_party_consent: true}"} → AI explanation (if configured)</td>
               </tr>
-              <tr className="border-b border-neutral-100">
+              <tr className="border-b border-line">
                 <td className="py-1.5 pr-4">POST /api/v1/optimize</td>
                 <td className="py-1.5 font-sans text-sm">{"{source, third_party_consent: true}"} → AI proposal + comparison</td>
               </tr>
-              <tr className="border-b border-neutral-100">
+              <tr className="border-b border-line">
                 <td className="py-1.5 pr-4">POST /api/v1/benchmark</td>
                 <td className="py-1.5 font-sans text-sm">{"{original, proposed?, function, input_kind, sizes}"} → measurements (if enabled)</td>
               </tr>
-              <tr className="border-b border-neutral-100">
+              <tr className="border-b border-line">
                 <td className="py-1.5 pr-4">GET /api/v1/methodology</td>
                 <td className="py-1.5 font-sans text-sm">Scoring formula, weights and rule catalogue</td>
               </tr>
-              <tr className="border-b border-neutral-100">
+              <tr className="border-b border-line">
                 <td className="py-1.5 pr-4">GET /api/v1/health</td>
                 <td className="py-1.5 font-sans text-sm">Versions, and whether AI is enabled and where it sends code</td>
               </tr>

@@ -44,7 +44,7 @@ export function BenchmarkPanel({ original, proposed, functions }: Props) {
   if (health.kind !== "ok" || !status) return null;
   if (!status.enabled && BROWSER_ENGINE) {
     return (
-      <p className="text-xs text-neutral-500">
+      <p className="text-xs text-muted">
         Benchmarking runs code, so this in-browser version leaves it out. Run it locally with{" "}
         <code className="font-mono">codeslop bench file.py -F name --against proposed.py</code>.
       </p>
@@ -52,7 +52,7 @@ export function BenchmarkPanel({ original, proposed, functions }: Props) {
   }
   if (!status.enabled) {
     return (
-      <p className="text-xs text-neutral-500">
+      <p className="text-xs text-muted">
         Benchmarking is off on this server, because it runs submitted code. Run it locally with{" "}
         <code className="font-mono">codeslop bench file.py -F name --against proposed.py</code>, or set{" "}
         <code className="font-mono">CODESLOP_BENCHMARKS_ENABLED=true</code> on a server you control.
@@ -60,7 +60,7 @@ export function BenchmarkPanel({ original, proposed, functions }: Props) {
     );
   }
   if (functions.length === 0) {
-    return <p className="text-sm text-neutral-600">No top-level function exists in both versions, so there is nothing to benchmark.</p>;
+    return <p className="text-sm text-soft">No top-level function exists in both versions, so there is nothing to benchmark.</p>;
   }
 
   const selected = functions.includes(fn) ? fn : functions[0];
@@ -80,21 +80,21 @@ export function BenchmarkPanel({ original, proposed, functions }: Props) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <Field label="Function">
-          <select value={selected} onChange={(e) => setFn(e.target.value)} className="border border-neutral-300 bg-white px-2 py-1 font-mono text-xs">
+          <select value={selected} onChange={(e) => setFn(e.target.value)} className="border border-line-strong bg-bg px-2 py-1 font-mono text-xs">
             {functions.map((f) => (
               <option key={f}>{f}</option>
             ))}
           </select>
         </Field>
         <Field label="Called with">
-          <select value={inputKind} onChange={(e) => setInputKind(e.target.value)} className="border border-neutral-300 bg-white px-2 py-1 font-mono text-xs">
+          <select value={inputKind} onChange={(e) => setInputKind(e.target.value)} className="border border-line-strong bg-bg px-2 py-1 font-mono text-xs">
             {status.input_kinds.map((k) => (
               <option key={k}>{k}</option>
             ))}
           </select>
         </Field>
         <Field label="Sizes">
-          <select value={preset} onChange={(e) => setPreset(e.target.value)} className="border border-neutral-300 bg-white px-2 py-1 font-mono text-xs">
+          <select value={preset} onChange={(e) => setPreset(e.target.value)} className="border border-line-strong bg-bg px-2 py-1 font-mono text-xs">
             {Object.entries(SIZE_PRESETS).map(([name, values]) => (
               <option key={name} value={name}>
                 {values.filter((n) => n <= status.max_n).map((n) => n.toLocaleString()).join(", ")}
@@ -106,12 +106,12 @@ export function BenchmarkPanel({ original, proposed, functions }: Props) {
           type="button"
           onClick={run}
           disabled={state.kind === "loading" || sizes.length === 0}
-          className="border border-black px-4 py-1 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-400"
+          className="border border-fg px-4 py-1 hover:bg-surface disabled:cursor-not-allowed disabled:text-faint"
         >
           {state.kind === "loading" ? "Running…" : "Run benchmark"}
         </button>
       </div>
-      <p className="text-xs text-neutral-500">
+      <p className="text-xs text-muted">
         Both versions run on the server in a separate process with CPU, memory and time limits
         {status.network_isolated ? " and no network access" : ""}. Only the standard library is available. Nothing is
         stored.
@@ -125,7 +125,7 @@ export function BenchmarkPanel({ original, proposed, functions }: Props) {
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="flex flex-col gap-1 text-xs text-neutral-500">
+    <label className="flex flex-col gap-1 text-xs text-muted">
       {label}
       {children}
     </label>
@@ -146,11 +146,11 @@ export function BenchmarkResult({ data, stale }: { data: BenchmarkComparison; st
   const byN = new Map(data.sizes.map((s) => [s.n, s]));
   return (
     <div className={`space-y-4 ${stale ? "opacity-60" : ""}`} data-testid="benchmark-result">
-      {stale && <p className="text-xs text-neutral-600">The code or settings changed since this run.</p>}
+      {stale && <p className="text-xs text-soft">The code or settings changed since this run.</p>}
       <RunError label="Original" run={data.original} />
       <RunError label="Proposed" run={data.proposed} />
       {data.all_outputs_match !== null && (
-        <p role="status" className={`border px-3 py-2 text-sm ${data.all_outputs_match ? "border-neutral-300" : "border-black font-semibold"}`}>
+        <p role="status" className={`border px-3 py-2 text-sm ${data.all_outputs_match ? "border-line-strong" : "border-fg font-semibold"}`}>
           {data.all_outputs_match
             ? "Same output for every generated input."
             : "Outputs differ: the proposal does not behave like the original on these inputs."}
@@ -158,8 +158,8 @@ export function BenchmarkResult({ data, stale }: { data: BenchmarkComparison; st
       )}
       <div className="overflow-x-auto">
         <table className="w-full text-left font-mono text-xs">
-          <thead className="text-neutral-500">
-            <tr className="border-b border-neutral-200">
+          <thead className="text-muted">
+            <tr className="border-b border-line">
               <th className="py-1 pr-4 font-normal">n</th>
               <th className="py-1 pr-4 font-normal">original</th>
               <th className="py-1 pr-4 font-normal">proposed</th>
@@ -173,7 +173,7 @@ export function BenchmarkResult({ data, stale }: { data: BenchmarkComparison; st
               const b = data.proposed.results[i];
               const c = byN.get(a.n);
               return (
-                <tr key={a.n} className="border-b border-neutral-100">
+                <tr key={a.n} className="border-b border-line">
                   <td className="py-1 pr-4 tabular-nums">{a.n.toLocaleString()}</td>
                   <td className="py-1 pr-4 tabular-nums">{formatDuration(a.median_ns)}</td>
                   <td className="py-1 pr-4 tabular-nums">{b ? formatDuration(b.median_ns) : "–"}</td>
@@ -198,7 +198,7 @@ export function BenchmarkResult({ data, stale }: { data: BenchmarkComparison; st
           ) : null;
         })}
       </ul>
-      <ul className="list-disc space-y-1 pl-5 text-xs text-neutral-500">
+      <ul className="list-disc space-y-1 pl-5 text-xs text-muted">
         {data.notes.map((n) => (
           <li key={n}>{n}</li>
         ))}

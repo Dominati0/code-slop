@@ -4,7 +4,7 @@
 import { Language, Parser } from "web-tree-sitter";
 import { flatten } from "./flatten";
 
-type Method = "health" | "methodology" | "analyze" | "compare";
+type Method = "health" | "methodology" | "analyze" | "compare" | "fix" | "lessons" | "downloads";
 export interface EngineRequest {
   id: number;
   method: Method;
@@ -78,7 +78,15 @@ import codeslop_engine  # import once now, so the first analysis is not slower t
   return pyodide;
 }
 
+/** The files this worker fetched (Pyodide, the engine, grammars), for the landing page's offline panel. */
+function downloads(): string {
+  const entries = (self.performance?.getEntriesByType?.("resource") ?? []) as PerformanceResourceTiming[];
+  const body = entries.map((e) => ({ name: e.name, bytes: e.encodedBodySize || e.transferSize || 0 }));
+  return JSON.stringify({ ok: true, body });
+}
+
 async function call(method: Method, rawArgs: (string | null)[]): Promise<string> {
+  if (method === "downloads") return downloads();
   const args = rawArgs.map((a) => a ?? undefined); // JS undefined becomes Python None (null would not)
   ready ??= boot().catch((err: unknown) => {
     ready = null; // let the next request try again
@@ -86,9 +94,9 @@ async function call(method: Method, rawArgs: (string | null)[]): Promise<string>
   });
   const pyodide = await ready;
   const browser = pyodide.globals.get("codeslop_browser") as Record<string, (...a: unknown[]) => unknown>;
-  if (method === "analyze" || method === "compare") {
+  if (method === "analyze" || method === "compare" || method === "fix") {
     const [source, filename, language] =
-      method === "analyze" ? [args[0], args[1], args[2]] : [args[0], args[2], null];
+      method === "compare" ? [args[0], args[2], null] : [args[0], args[1], args[2]];
     const needed = browser.grammars_for(source, filename, language) as { toJs(): string[]; destroy(): void };
     const names = needed.toJs();
     needed.destroy();

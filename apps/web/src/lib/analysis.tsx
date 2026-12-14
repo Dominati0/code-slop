@@ -3,6 +3,7 @@
 // source code never leaves the browser except in the analyse request itself.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { analyzeSource } from "./api";
+import { recordAnalysis } from "./history";
 import { languageFromFilename } from "./languages";
 import type { AnalysisReport, Language } from "./types";
 
@@ -24,7 +25,10 @@ interface AnalysisContextValue extends AnalysisState {
   setSource: (source: string, filename?: string | null) => void;
   /** Choosing a language by hand drops a filename whose extension says otherwise. */
   setLanguage: (language: Language) => void;
-  run: () => Promise<void>;
+  /** Analyse the editor contents, or `source` (which then replaces them). */
+  run: (source?: string) => Promise<void>;
+  /** Empty editor, no report. */
+  reset: () => void;
 }
 
 const AnalysisContext = createContext<AnalysisContextValue | null>(null);
@@ -79,18 +83,24 @@ export function AnalysisProvider({ children, initialSource = "" }: { children: R
   const latest = useRef(state);
   latest.current = state;
 
-  const run = useCallback(async () => {
-    const { source, filename, language } = latest.current;
-    setState((s) => ({ ...s, status: "loading", error: null }));
+  const run = useCallback(async (next?: string) => {
+    const { filename, language } = latest.current;
+    const source = next ?? latest.current.source;
+    setState((s) => ({ ...s, source, status: "loading", error: null }));
     try {
       const report = await analyzeSource(source, filename, language);
+      recordAnalysis(report, source);
       setState((s) => ({ ...s, report, analyzedSource: source, status: "idle" }));
     } catch (err) {
       setState((s) => ({ ...s, status: "error", error: (err as Error).message }));
     }
   }, []);
 
-  const value = useMemo(() => ({ ...state, setSource, setLanguage, run }), [state, setSource, setLanguage, run]);
+  const reset = useCallback(() => {
+    setState((s) => ({ ...s, source: "", filename: null, report: null, analyzedSource: null, status: "idle", error: null }));
+  }, []);
+
+  const value = useMemo(() => ({ ...state, setSource, setLanguage, run, reset }), [state, setSource, setLanguage, run, reset]);
   return <AnalysisContext.Provider value={value}>{children}</AnalysisContext.Provider>;
 }
 

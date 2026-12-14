@@ -50,6 +50,12 @@ class CompareRequest(BaseModel):
     filename: str | None = Field(default=None, max_length=255)
 
 
+class LessonsRequest(BaseModel):
+    rule_ids: list[str] = Field(max_length=100, description="Rule ids, e.g. the findings' rule_id values.")
+    language: Literal["python", "javascript", "typescript", "c", "cpp", "java", "go"] = "python"
+    lang: Literal["en", "id"] = Field(default="en", description="English or Indonesian.")
+
+
 class AIRequest(BaseModel):
     source: str = Field(description="Python source to send to the configured AI provider.")
     filename: str | None = Field(default=None, max_length=255)

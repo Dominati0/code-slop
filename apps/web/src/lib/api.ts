@@ -3,6 +3,9 @@
 // or secrets ever live in frontend code.
 import type {
   AIExplanation,
+  FixPlan,
+  LessonLanguage,
+  Lesson,
   AIOptimization,
   AnalysisReport,
   BenchmarkComparison,
@@ -25,7 +28,7 @@ export class ApiError extends Error {
   }
 }
 
-async function inBrowser<T>(method: "health" | "methodology" | "analyze" | "compare", ...args: (string | null)[]) {
+async function inBrowser<T>(method: "health" | "methodology" | "analyze" | "compare" | "fix" | "lessons" | "downloads", ...args: (string | null)[]) {
   const { callEngine, EngineCallError } = await import("./engine/client");
   try {
     return await callEngine<T>(method, ...args);
@@ -138,4 +141,40 @@ export interface BenchmarkRequest {
 /** Runs both versions in the server's sandbox. Only available when the server enables benchmarks. */
 export function benchmarkSources(body: BenchmarkRequest, fetchImpl: typeof fetch = fetch): Promise<BenchmarkComparison> {
   return postJson<BenchmarkComparison>("/api/v1/benchmark", body, fetchImpl);
+}
+
+/** Plans, applies and re-analyses the safe automatic fixes (the CLI's `--fix`). Nothing is written anywhere. */
+export function fixSource(
+  source: string,
+  filename: string | null,
+  language: Language,
+  fetchImpl: typeof fetch = fetch,
+): Promise<FixPlan> {
+  if (BROWSER_ENGINE) return inBrowser<FixPlan>("fix", source, filename, language);
+  return request<FixPlan>(
+    "/api/v1/fix",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source, filename, language }) },
+    fetchImpl,
+  );
+}
+
+/** Learning-mode lessons (`--learn`) for these rules, in English or Indonesian. */
+export function getLessons(
+  ruleIds: string[],
+  language: Language,
+  lang: LessonLanguage,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Lesson[]> {
+  if (BROWSER_ENGINE) return inBrowser<Lesson[]>("lessons", ruleIds.join(","), language, lang);
+  return request<Lesson[]>(
+    "/api/v1/lessons",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rule_ids: ruleIds, language, lang }) },
+    fetchImpl,
+  );
+}
+
+/** Files the in-browser engine downloaded (static build only). */
+export function engineDownloads(): Promise<{ name: string; bytes: number }[]> {
+  if (!BROWSER_ENGINE) return Promise.resolve([]);
+  return inBrowser<{ name: string; bytes: number }[]>("downloads");
 }

@@ -1,25 +1,227 @@
 @import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
-@theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+/* Two independently tuned themes. Components use the semantic tokens below (bg-bg, text-muted,
+   border-line, text-slop, ...), never raw greys, so both themes stay consistent. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-bg: var(--cs-bg);
+  --color-surface: var(--cs-surface);
+  --color-raised: var(--cs-raised);
+  --color-sunken: var(--cs-sunken);
+  --color-fg: var(--cs-fg);
+  --color-soft: var(--cs-soft);
+  --color-muted: var(--cs-muted);
+  --color-faint: var(--cs-faint);
+  --color-line: var(--cs-line);
+  --color-line-strong: var(--cs-line-strong);
+  --color-slop: var(--cs-slop);
+  --color-slop-soft: var(--cs-slop-soft);
+  --color-clean: var(--cs-clean);
+  --color-clean-soft: var(--cs-clean-soft);
+  --color-spark: var(--cs-spark);
+  --color-spark-soft: var(--cs-spark-soft);
+}
+
+:root {
+  color-scheme: light;
+  --cs-bg: #ffffff;
+  --cs-surface: #f7f7f5;
+  --cs-raised: #ffffff;
+  --cs-sunken: #fbfbfa;
+  --cs-fg: #0a0a0a;
+  --cs-soft: #3d3d3b;
+  --cs-muted: #6b6b68;
+  --cs-faint: #888888;
+  --cs-line: #e5e5e5;
+  --cs-line-strong: #d4d4d1;
+  --cs-slop: #e5484d;
+  --cs-slop-soft: rgb(229 72 77 / 0.08);
+  --cs-clean: #18934f;
+  --cs-clean-soft: rgb(24 147 79 / 0.08);
+  --cs-spark: #7c3aed;
+  --cs-spark-soft: rgb(124 58 237 / 0.08);
+  --cs-shadow: 0 1px 0 rgb(0 0 0 / 0.02), 0 12px 32px -12px rgb(0 0 0 / 0.12);
+}
+
+.dark {
+  color-scheme: dark;
+  --cs-bg: #0a0a0a;
+  --cs-surface: #111111;
+  --cs-raised: #151515;
+  --cs-sunken: #0d0d0d;
+  --cs-fg: #f7f7f5;
+  --cs-soft: #cfcfcb;
+  --cs-muted: #a1a19d;
+  --cs-faint: #707070;
+  --cs-line: #222222;
+  --cs-line-strong: #333333;
+  --cs-slop: #ff6b5e;
+  --cs-slop-soft: rgb(255 107 94 / 0.1);
+  --cs-clean: #3dd68c;
+  --cs-clean-soft: rgb(61 214 140 / 0.09);
+  --cs-spark: #a78bfa;
+  --cs-spark-soft: rgb(167 139 250 / 0.12);
+  --cs-shadow: 0 0 0 1px rgb(255 255 255 / 0.02), 0 16px 40px -16px rgb(0 0 0 / 0.8);
 }
 
 html {
-  @apply bg-white text-black antialiased;
+  @apply bg-bg font-sans text-fg antialiased;
+  font-feature-settings: "ss01", "cv11";
+  text-rendering: optimizeLegibility;
 }
 
-/* Lines with findings in the editor: a black bar in the glyph margin, a faint wash on the line. */
-.cs-finding-glyph {
-  background: #000;
-  width: 3px !important;
-  margin-left: 6px;
+/* Theme switches cross-fade instead of snapping. Only while switching, so normal hovers stay instant. */
+html.theme-switching,
+html.theme-switching * {
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    color 220ms ease,
+    fill 220ms ease !important;
 }
-.cs-finding-line {
-  background: #fafafa;
+
+::selection {
+  background: var(--cs-spark-soft);
+  color: var(--cs-fg);
 }
 
 :focus-visible {
-  outline: 2px solid #000;
+  outline: 2px solid var(--cs-fg);
   outline-offset: 2px;
+}
+
+.shadow-panel {
+  box-shadow: var(--cs-shadow);
+}
+
+/* A hairline grid used behind the hero and in the comparison section. */
+.bg-grid {
+  background-image:
+    linear-gradient(to right, var(--cs-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--cs-line) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
+}
+
+/* Lines with findings in the editor: a coral bar in the glyph margin and a faint wash on the line. */
+.cs-finding-glyph {
+  background: var(--cs-slop);
+  width: 3px !important;
+  margin-left: 6px;
+  border-radius: 1px;
+}
+.cs-finding-line {
+  background: var(--cs-slop-soft);
+}
+.cs-focus-line {
+  background: var(--cs-spark-soft);
+  animation: cs-flash 900ms ease-out;
+}
+
+@keyframes cs-flash {
+  from {
+    background: rgb(124 58 237 / 0.28);
+  }
+}
+
+/* The AI spark: a slow breathe while idle, a turn while the engine works. */
+@keyframes cs-spark-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes cs-spark-breathe {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(0.86);
+  }
+}
+.cs-spark-working {
+  animation: cs-spark-spin 1.6s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+  transform-origin: center;
+}
+.cs-spark-idle {
+  animation: cs-spark-breathe 3.2s ease-in-out infinite;
+  transform-origin: center;
+}
+
+/* The scanning line drawn over the editor while an analysis runs. */
+@keyframes cs-scan {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(100vh);
+  }
+}
+.cs-scan {
+  animation: cs-scan 1.4s linear infinite;
+  background: linear-gradient(to bottom, transparent, var(--cs-spark-soft), transparent);
+}
+
+@keyframes cs-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.cs-rise {
+  animation: cs-rise 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Reveal on scroll (landing page). */
+.cs-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 700ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.cs-reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes cs-pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.cs-pulse {
+  animation: cs-pulse-dot 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+  .cs-reveal {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Thin, quiet scrollbars inside panels. */
+.cs-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--cs-line-strong) transparent;
 }

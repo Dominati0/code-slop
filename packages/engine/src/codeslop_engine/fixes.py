@@ -738,3 +738,23 @@ class _CPlanner(_Planner):
                              f"add `#include <{header}>` (needed by the fix)",
                              (Edit(at, at, f"#include <{header}>\n"),), support=True))
         return extra
+
+
+def fix_payload(source: str, *, filename: str | None = None, language: str | None = None,
+                config: EngineConfig | None = None) -> dict[str, Any]:
+    """JSON for interfaces that show fixes without writing files (the web app): the fixed text, each applied
+    fix with whether re-analysis confirmed its finding is gone, and a static comparison of the two versions."""
+    from .compare import compare
+
+    result = fix_source(source, filename=filename, language=language, config=config)
+    payload = result.to_dict()
+    payload.update({
+        "language": result.before.language if result.before else language,
+        "fixable_rules": list(FIXABLE_RULES.get(result.before.language if result.before else "", ())),
+        "fixed": result.fixed,
+        "changed": result.changed,
+        "skipped": len(result.skipped),
+        "comparison": compare(source, result.fixed, filename=filename, config=config).to_dict()
+        if result.changed else None,
+    })
+    return payload
