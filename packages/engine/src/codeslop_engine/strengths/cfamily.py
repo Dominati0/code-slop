@@ -339,11 +339,16 @@ def initialized_accumulator(ctx: TreeRuleContext, spec: StrengthSpec):
                 parent.type == "update_expression"
                 or (parent.type == "assignment_expression" and buffers.operator_of(parent) not in {"=", None}
                     and parent.child_by_field_name("left") == buffers.unparen(node)))
-            if not accumulates or syntax.enclosing(parent, syntax.LOOP_TYPES) is None:
+            loop = syntax.enclosing(parent, syntax.LOOP_TYPES) if accumulates else None
+            if loop is None:
                 continue
+            # Name the outermost loop of the function: the one the starting value comes before.
+            while (outer := syntax.enclosing(loop, syntax.LOOP_TYPES)) is not None and \
+                    syntax.enclosing(outer, {"function_definition"}) == func:
+                loop = outer
             start = " ".join(text(var.init).split())
             yield _strength(ctx, spec, var.declaration,
-                            f"`{name}` starts at `{start}` before the loop on line {line_of(parent)} adds to it, so "
+                            f"`{name}` starts at `{start}` before the loop on line {line_of(loop)} adds to it, so "
                             "the result does not depend on leftover memory.")
 
 

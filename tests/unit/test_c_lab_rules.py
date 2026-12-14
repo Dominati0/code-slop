@@ -461,3 +461,22 @@ def test_gp007_marks_counters_given_a_start_value():
         }
     """
     assert strengths(source, "GP007") == [3, 4]
+
+
+def test_gp007_names_the_loop_that_follows_the_start_value():
+    source = """
+        int f(const int *grid, int rows, int cols) {
+            int count = 0;
+            for (int r = 0; r < rows; r++) {
+                for (int c = 0; c < cols; c++) {
+                    if (grid[r * cols + c]) {
+                        count++;
+                    }
+                }
+            }
+            return count;
+        }
+    """
+    report = analyze(textwrap.dedent(source), filename="a.c")
+    [strength] = [s for s in report.strengths if s.check_id == "GP007"]
+    assert "the loop on line 4 adds to it" in strength.message
