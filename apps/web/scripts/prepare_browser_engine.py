@@ -27,6 +27,8 @@ GRAMMARS = {
     "tsx": "tree-sitter-typescript/tree-sitter-tsx.wasm",
     "c": "tree-sitter-c/tree-sitter-c.wasm",
     "cpp": "tree-sitter-cpp/tree-sitter-cpp.wasm",
+    "java": "tree-sitter-java/tree-sitter-java.wasm",
+    "go": "tree-sitter-go/tree-sitter-go.wasm",
 }
 
 

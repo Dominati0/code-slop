@@ -64,6 +64,11 @@ ELISION_SUGGESTIONS = {
 }
 ELISION_SUGGESTIONS["typescript"] = ELISION_SUGGESTIONS["javascript"]
 ELISION_SUGGESTIONS["cpp"] = ELISION_SUGGESTIONS["c"]
+ELISION_SUGGESTIONS["java"] = ("Write out the code the comment stands for, or remove the comment if nothing is "
+                               "missing. If the part is genuinely not written yet, make it fail: "
+                               "`throw new UnsupportedOperationException(\"not implemented\")`.")
+ELISION_SUGGESTIONS["go"] = ("Write out the code the comment stands for, or remove the comment if nothing is missing. "
+                             "If the part is genuinely not written yet, return an error instead of falling through.")
 
 
 def elision_message(phrase: str) -> str:
@@ -121,6 +126,10 @@ CREDENTIAL_SUGGESTIONS = {
 }
 CREDENTIAL_SUGGESTIONS["typescript"] = CREDENTIAL_SUGGESTIONS["javascript"]
 CREDENTIAL_SUGGESTIONS["cpp"] = CREDENTIAL_SUGGESTIONS["c"]
+CREDENTIAL_SUGGESTIONS["java"] = ("Read the secret from the environment or a secrets manager "
+                                  "(`System.getenv(\"API_KEY\")`), and fail with a clear message when it is missing.")
+CREDENTIAL_SUGGESTIONS["go"] = ("Read the secret from the environment or a secrets manager (`os.Getenv(\"API_KEY\")`), "
+                                "and fail with a clear message when it is missing.")
 
 # ----------------------------------------------------------------------------------------------- AIS014
 

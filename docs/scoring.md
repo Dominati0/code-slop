@@ -153,6 +153,25 @@ kept. `while` / `do` loops, `goto`, calls to macros, functions in other files
 and function pointers, methods on values of unknown type, recursion, and
 functions containing an unreadable spot are `unknown` with the reason.
 
+**Java and Go** share one estimator (`treesitter/estimate.py`) with the
+documented costs of their libraries. In Java, collection kinds come from
+declared types (fields, parameters, locals; `var` takes the constructor's
+type): `ArrayList` get / set / add are O(1) and contains / indexOf / remove
+O(n), `LinkedList.get` is O(n), `HashMap` / `HashSet` operations O(1),
+`TreeMap` / `TreeSet` / `PriorityQueue` insertions and removals O(log n), and
+`Arrays.sort` / `Collections.sort` / `List.sort` O(n log n). In Go, `append`
+is amortised O(1), `copy` and `make([]T, n)` O(n), map operations O(1),
+`sort.*` / `slices.Sort*` O(n log n), `slices.Contains` / `slices.Index` O(n)
+and `sort.Search` / `slices.BinarySearch` O(log n). For-each and `range` loops
+are O(n) over a collection and O(1) over a literal; `static final` numbers and
+Go `const` names bound counted loops in O(1). Space counts arrays and slices
+allocated with a size related to n, collection copies, and elements added
+inside loops (`add`, `put`, `append`, `StringBuilder.append`,
+`strings.Builder.WriteString`). `while` / `do` loops, Go's condition-only `for`,
+`range` over a channel or an iterator, recursion, calls to methods or packages
+outside the file, and methods on values whose type is not declared are
+`unknown` with the reason. String length is not modelled, as for Python.
+
 ## Strengths are not scored
 
 Reports also list strengths, good practices verified from the file (see

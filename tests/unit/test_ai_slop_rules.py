@@ -12,7 +12,7 @@ from codeslop_engine import AnalysisReport, analyze
 from codeslop_engine.aislop import chatty, elision_phrase, placeholder_credential
 from codeslop_engine.rules import rule_languages
 
-EVERY = ["python", "javascript", "typescript", "c", "cpp"]
+EVERY = ["python", "javascript", "typescript", "c", "cpp", "java", "go"]
 
 
 def code(source: str, filename: str) -> AnalysisReport:

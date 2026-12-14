@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Java and Go.** `.java` and `.go` files are analysed with Tree-sitter (the new `codeslop-engine[java]` and
+  `[go]` extras, installed by the CLI and API): metrics, Big-O estimates with the JDK's and Go's library costs
+  (a new shared estimator, `treesitter/estimate.py`), 21 rules for Java and 18 for Go, and four new rules:
+  CS060 `string-reference-comparison` and CS061 `print-stack-trace-handler` (Java), CS062 `defer-in-loop` and
+  CS063 `errors-new-sprintf` (Go). Rules the compiler enforces are not ported. Checked on 5,613 Java and 1,413 Go
+  files from eight projects. Nine new slop-corpus pairs, Java/Go exercises in `--learn` (English and
+  Indonesian), and Java/Go in the web app (also the in-browser build), the API and the VS Code extension.
 - **`codeslop bench` for C and C++ programs.** A `.c`/`.cpp` file is built once (`-O0`, `--opt` to change) and
   run on generated stdin of growing size (`n`, then the values) or on `--stdin` files, `--runs` times per size,
   under CPU, memory and time limits. Reports median time, the program's own peak memory, output equality with

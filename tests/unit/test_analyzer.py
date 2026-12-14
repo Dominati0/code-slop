@@ -13,7 +13,7 @@ def test_syntax_error_returns_report_not_exception():
 
 def test_unsupported_language_raises():
     with pytest.raises(UnsupportedLanguageError):
-        analyze("class Main {}", filename="Main.java")
+        analyze("fn main() {}", filename="main.rs")
 
 
 def test_source_size_limit():

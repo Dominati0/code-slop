@@ -7,7 +7,9 @@
   "javascript",
   "typescript",
   "c",
-  "cpp"
+  "cpp",
+  "java",
+  "go"
  ],
  "ai": {
   "enabled": false,

@@ -43,6 +43,46 @@ class LoopSyntax:
     constant_types: frozenset[str] = frozenset()
     #: Wrappers whose ``value`` field holds the size, e.g. a C cast `(int)v.size()`.
     cast_types: frozenset[str] = frozenset()
+    #: Field holding the loop's initialiser: "initializer" (JavaScript, C, Go) / "init" (Java).
+    init_field: str = "initializer"
+    #: Call nodes: "call_expression" (JavaScript, C, Go) / "method_invocation" (Java).
+    call_types: frozenset[str] = frozenset({"call_expression"})
+    #: `i++` / `i--` nodes: "update_expression" (JavaScript, C, Java) / "inc_statement", "dec_statement" (Go).
+    update_types: frozenset[str] = frozenset({"update_expression"})
+    #: Child of the loop holding its header fields (Go's `for_clause`); None when the loop holds them itself.
+    clause_type: str | None = None
+    #: Reads (index name, start value) from an initialiser this module does not know (Go's `i := 0`).
+    start_of: Callable[[Node], tuple[str | None, Node | None]] | None = None
+
+
+def header_of(loop: Node, syn: LoopSyntax) -> Node | None:
+    """The node holding a counted loop's initialiser, condition and update (the loop, or Go's `for_clause`)."""
+    if syn.clause_type is None:
+        return loop
+    return next((c for c in loop.named_children if c.type == syn.clause_type), None)
+
+
+def single(node: Node | None) -> Node | None:
+    """The only expression of a one-element `expression_list` (Go's `i += 2`), else the node itself."""
+    if node is not None and node.type == "expression_list":
+        named = [c for c in node.named_children if c.type != "comment"]
+        return named[0] if len(named) == 1 else node
+    return node
+
+
+def update_target(node: Node) -> Node | None:
+    """The operand of `i++` / `i--`: an "argument" field in JavaScript and C, the only named child elsewhere."""
+    target = node.child_by_field_name("argument")
+    return target if target is not None else next((c for c in node.named_children if c.type != "comment"), None)
+
+
+def assignment_targets(left: Node | None) -> list[str]:
+    """Names written by an assignment's left side (each element of Go's `a, b = …`)."""
+    if left is None:
+        return []
+    if left.type == "expression_list":
+        return [text(c) for c in left.named_children]
+    return [text(left)]
 
 
 def header_text(loop: Node) -> str:
@@ -64,10 +104,13 @@ def counted_loop(loop: Node, syn: LoopSyntax, loop_vars: Iterable[str], bounded:
     ``constants`` are compile-time constants of the file (`#define N 64`, `const int kSize = 8;`, enumerators).
     """
     header = f"line {line_of(loop)}: `{header_text(loop)}`"
-    init = loop.child_by_field_name("initializer")
-    cond = next((c for c in loop.children_by_field_name("condition")
+    parts = header_of(loop, syn)
+    if parts is None:
+        raise LoopUnknown(f"{header}: a loop without a counted header cannot be bounded statically.")
+    init = parts.child_by_field_name(syn.init_field)
+    cond = next((c for c in parts.children_by_field_name("condition")
                  if c.is_named and c.type not in {"empty_statement", "comment"}), None)
-    update = loop.child_by_field_name(syn.update_field)
+    update = parts.child_by_field_name(syn.update_field)
     if init is None or cond is None or update is None:
         raise LoopUnknown(f"{header}: a counted loop without a full header cannot be bounded statically.")
     index, start = loop_start(init, syn)
@@ -117,6 +160,8 @@ def identifiers(expr: Node | None) -> set[str]:
 
 
 def loop_start(init: Node, syn: LoopSyntax) -> tuple[str | None, Node | None]:
+    if syn.start_of is not None:
+        return syn.start_of(init)
     if init.type in syn.declaration_types:
         decls = [c for c in init.named_children if c.type == syn.declarator_type]
         if len(decls) == 1:
@@ -145,12 +190,13 @@ def _number(node: Node, syn: LoopSyntax) -> float | None:
 
 def step_direction(update: Node, index: str, syn: LoopSyntax) -> str | None:
     """'add' / 'sub' for constant steps, 'mul' / 'div' for constant scaling, else None."""
-    if update.type == "update_expression":
-        if text(update.child_by_field_name("argument")) != index:
+    if update.type in syn.update_types:
+        target = update_target(update)
+        if target is None or text(target) != index:
             return None
         return "add" if "++" in text(update) else "sub"
     if update.type in syn.compound_assignment_types and text(update.child_by_field_name("left")) == index:
-        value = _number(update.child_by_field_name("right"), syn)
+        value = _number(single(update.child_by_field_name("right")), syn)
         if value is None or value <= 0:
             return None
         op = operator(update)
@@ -183,7 +229,7 @@ def size_order(expr: Node | None, syn: LoopSyntax, constants: Collection[str] = 
         if prop is not None and text(prop) in syn.size_properties:
             return LINEAR
         return LINEAR if all(n.type in syn.plain_member_parts for n in [expr, *walk(expr)]) else None
-    if kind == "call_expression":
+    if kind in syn.call_types:
         return LINEAR if syn.size_call(expr) else None
     if kind == "parenthesized_expression" and expr.named_children:
         return size_order(expr.named_children[0], syn, constants)
@@ -208,8 +254,10 @@ def assigns(body: Node | None, name: str, syn: LoopSyntax) -> bool:
         return False
     for node in walk(body):
         if node.type in syn.compound_assignment_types or node.type == "assignment_expression":
-            if text(node.child_by_field_name("left")) == name:
+            if name in assignment_targets(node.child_by_field_name("left")):
                 return True
-        elif node.type == "update_expression" and text(node.child_by_field_name("argument")) == name:
-            return True
+        elif node.type in syn.update_types:
+            target = update_target(node)
+            if target is not None and text(target) == name:
+                return True
     return False
