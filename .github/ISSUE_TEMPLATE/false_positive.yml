@@ -16,7 +16,7 @@ body:
     id: language
     attributes:
       label: Language
-      options: [Python, JavaScript, TypeScript, C, C++]
+      options: [Python, JavaScript, TypeScript, C, C++, Java, Go]
     validations:
       required: true
   - type: textarea

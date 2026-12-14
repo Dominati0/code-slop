@@ -24,11 +24,15 @@ macros in the same file are evaluated.
 | GP003 | checked-result | The return value of a `scanf`-family call is compared or tested; or the result of `malloc`, `calloc`, `realloc`, `aligned_alloc`, `strdup`, `strndup`, `fopen`, `fdopen` or `tmpfile` is tested for NULL (`!p`, `p == NULL`, `if (p)`, …) before any other use of the variable. `p = realloc(p, n)` never counts: on failure the old block is lost even when `p` is checked. |
 | GP004 | const-pointer-parameter | A pointer parameter points to `const` (`const int *values`) or a C++ parameter is a const reference (`const std::string& s`). `int *const p` (a const pointer to mutable data) does not count. |
 | GP005 | bounded-index-loop | A `for (i = 0; i < B; i++)` loop that does not change `i` in its body indexes an array `a[i]` declared in the file, and `B` is the array's declared size (same text, a value no larger, or `sizeof a / sizeof a[0]`). If any indexed array is smaller than `B`, no strength is reported. |
+| GP006 | released-resource | Memory from `malloc` / `calloc` / `realloc` / `strdup` / `strndup`, or a file from `fopen` / `tmpfile`, stored in a variable, is released later in the same function with `free(p)` / `fclose(f)`. The good side of CS047. |
+| GP007 | initialized-accumulator | A local scalar or array of a primitive type with an initialiser (`int sum = 0;`, `int cnt[26] = {0};`) whose first use is an accumulation inside a loop (`sum += x`, `cnt[c]++`). The good side of CS045. |
+| GP008 | pointer-reset-after-free | `free(p);` directly followed by `p = NULL;` (any spelling of null): a later use crashes clearly instead of reading freed memory. The good side of CS055. |
 
 Python, JavaScript and TypeScript have no strength checks yet.
 
 The weak sides are rules, and they do cost points: unbounded `scanf("%s")` and
 `gets` are CS028; a `scanf` width, `fgets` or `snprintf` size larger than the
 buffer (or `sizeof` of a pointer) is CS029; an allocation or `fopen` result used
-before a NULL test, and `p = realloc(p, n)`, are CS030. A call is never both a
+before a NULL test, and `p = realloc(p, n)`, are CS030. A resource never released is CS047, a counter read
+before it has a value is CS045, and a pointer used after `free` is CS055. A call is never both a
 strength and a finding.

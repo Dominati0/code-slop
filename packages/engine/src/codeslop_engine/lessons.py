@@ -3,7 +3,8 @@
 Written for students: the concept says, in two or three sentences, the idea behind the rule; the exercise is a
 few lines of code to rewrite, with the answer kept apart so it can be tried first. Every text exists in English
 (``en``) and Indonesian (``id``). Exercises come in the languages the rule covers (``c`` also serves C++,
-``javascript`` also TypeScript).
+``javascript`` also TypeScript); Java and Go fall back to the closest syntax when a rule has no exercise of
+their own.
 """
 
 from __future__ import annotations
@@ -23,7 +24,8 @@ class Lesson:
 
 
 _FAMILY = {"cpp": ("cpp", "c"), "c": ("c", "cpp"), "typescript": ("javascript", "python"),
-           "javascript": ("javascript", "python"), "python": ("python",)}
+           "javascript": ("javascript", "python"), "python": ("python",), "java": ("java", "c", "javascript"),
+           "go": ("go", "c", "python")}
 
 
 def exercise_for(lesson: Lesson, language: str) -> tuple[str, str, str]:
@@ -460,3 +462,278 @@ _l("CS043",
    *_FIX,
    python=("r = requests.get(url)", "try:\n    r = requests.get(url, timeout=10)\nexcept requests.Timeout:\n"
                                     "    print(\"server did not answer\")"))
+
+
+# --------------------------------------------------------------------------------------------- Java and Go
+
+
+def _more(rule_id: str, **exercises: tuple[str, str]) -> None:
+    """Add Java / Go exercises to a lesson defined above."""
+    old = LESSONS[rule_id]
+    LESSONS[rule_id] = Lesson(rule_id, old.concept, old.task, {**old.code, **{k: v[0] for k, v in exercises.items()}},
+                              {**old.answer, **{k: v[1] for k, v in exercises.items()}})
+
+
+_more("CS002",
+      go=('func twice(x int) int {\n\treturn x * 2\n\tfmt.Println("done")\n}',
+          'func twice(x int) int {\n\tfmt.Println("done") // if it should print\n\treturn x * 2\n}'))
+_more("CS008",
+      java=("for (String name : names) {\n    if (banned.contains(name)) {  // banned is an ArrayList\n"
+            "        count++;\n    }\n}",
+            "Set<String> bannedSet = new HashSet<>(banned);\nfor (String name : names) {\n"
+            "    if (bannedSet.contains(name)) {\n        count++;\n    }\n}"),
+      go=("for _, name := range names {\n\tif slices.Contains(banned, name) {\n\t\tcount++\n\t}\n}",
+          "bannedSet := make(map[string]struct{}, len(banned))\nfor _, b := range banned {\n"
+          "\tbannedSet[b] = struct{}{}\n}\nfor _, name := range names {\n\tif _, ok := bannedSet[name]; ok {\n"
+          "\t\tcount++\n\t}\n}"))
+_more("CS009",
+      java=("int total = 0;\nfor (int i = 0; i < prices.length; i++) {\n    total += prices[i];\n}",
+            "int total = 0;\nfor (int price : prices) {\n    total += price;\n}"),
+      go=("total := 0\nfor i := 0; i < len(prices); i++ {\n\ttotal += prices[i]\n}",
+          "total := 0\nfor _, price := range prices {\n\ttotal += price\n}"))
+_more("CS010",
+      java=('String csv = "";\nfor (String item : items) {\n    csv += item + ",";\n}',
+            'StringBuilder csv = new StringBuilder();\nfor (String item : items) {\n'
+            '    csv.append(item).append(",");\n}\nString result = csv.toString();'),
+      go=('csv := ""\nfor _, item := range items {\n\tcsv += item + ","\n}',
+          'var b strings.Builder\nfor _, item := range items {\n\tb.WriteString(item)\n\tb.WriteString(",")\n}\n'
+          'csv := b.String()'))
+_more("CS012",
+      java=("boolean isAdult(int age) {\n    if (age >= 18) {\n        return true;\n    } else {\n"
+            "        return false;\n    }\n}",
+            "boolean isAdult(int age) {\n    return age >= 18;\n}"),
+      go=("func isAdult(age int) bool {\n\tif age >= 18 {\n\t\treturn true\n\t} else {\n\t\treturn false\n\t}\n}",
+          "func isAdult(age int) bool {\n\treturn age >= 18\n}"))
+_more("CS017",
+      java=("try {\n    save(file);\n} catch (IOException e) {\n}",
+            "try {\n    save(file);\n} catch (IOException e) {\n"
+            "    throw new UncheckedIOException(\"could not save \" + file, e);\n}"))
+
+_l("CS060",
+   "In Java, `==` on two objects asks \"is this the very same object?\", not \"is the text the same?\". "
+   "`name == \"admin\"` can work in a quick test (the compiler reuses literals) and then fail for text typed by "
+   "the user. Compare text with `.equals`.",
+   "Di Java, `==` pada dua objek bertanya \"apakah ini objek yang sama persis?\", bukan \"apakah teksnya "
+   "sama?\". `name == \"admin\"` bisa berhasil saat dicoba sebentar (compiler memakai ulang literal) lalu gagal "
+   "untuk teks yang diketik pengguna. Bandingkan teks dengan `.equals`.",
+   *_FIX,
+   java=('if (input == "yes") {\n    proceed();\n}', 'if ("yes".equals(input)) {\n    proceed();\n}'))
+_l("CS061",
+   "`e.printStackTrace()` is the placeholder an IDE writes for you. It prints the error and then carries on as "
+   "if nothing happened, so the next line works with missing data. Decide what the failure means: tell the "
+   "caller (rethrow), or recover on purpose.",
+   "`e.printStackTrace()` adalah isian sementara yang dibuat otomatis oleh IDE. Ia mencetak error lalu jalan "
+   "terus seolah tidak terjadi apa-apa, jadi baris berikutnya bekerja dengan data yang hilang. Putuskan apa arti "
+   "kegagalan itu: beri tahu pemanggil (lempar ulang), atau pulihkan dengan sengaja.",
+   *_FIX,
+   java=("Config load(Path path) {\n    Config config = null;\n    try {\n        config = parse(path);\n"
+         "    } catch (IOException e) {\n        e.printStackTrace();\n    }\n    return config;\n}",
+         "Config load(Path path) {\n    try {\n        return parse(path);\n    } catch (IOException e) {\n"
+         "        throw new UncheckedIOException(\"cannot read \" + path, e);\n    }\n}"))
+_l("CS062",
+   "`defer` runs when the whole function returns, not at the end of a loop iteration. Deferring `Close` inside "
+   "a loop keeps every file open until the loop ends; with many files the program runs out of them. Put the "
+   "body in its own function so each `defer` runs in time.",
+   "`defer` dijalankan saat seluruh fungsi selesai, bukan di akhir setiap putaran perulangan. Menaruh "
+   "`defer f.Close()` di dalam perulangan membuat semua file tetap terbuka sampai perulangan selesai; dengan "
+   "banyak file, program kehabisan jatah file. Pindahkan isi perulangan ke fungsi sendiri supaya setiap `defer` "
+   "jalan tepat waktu.",
+   *_FIX,
+   go=("for _, p := range paths {\n\tf, err := os.Open(p)\n\tif err != nil {\n\t\treturn err\n\t}\n"
+       "\tdefer f.Close()\n\tprocess(f)\n}",
+       "for _, p := range paths {\n\tif err := processFile(p); err != nil {\n\t\treturn err\n\t}\n}\n\n"
+       "func processFile(p string) error {\n\tf, err := os.Open(p)\n\tif err != nil {\n\t\treturn err\n\t}\n"
+       "\tdefer f.Close()\n\treturn process(f)\n}"))
+_l("CS063",
+   "`errors.New(fmt.Sprintf(...))` does in two calls what `fmt.Errorf(...)` does in one. `fmt.Errorf` can also "
+   "wrap the original error with `%w`, so callers can still check it with `errors.Is`.",
+   "`errors.New(fmt.Sprintf(...))` melakukan dalam dua pemanggilan apa yang dilakukan `fmt.Errorf(...)` dalam "
+   "satu. `fmt.Errorf` juga bisa membungkus error aslinya dengan `%w`, jadi pemanggil tetap bisa memeriksanya "
+   "dengan `errors.Is`.",
+   *_FIX,
+   go=('return errors.New(fmt.Sprintf("open %s: %v", path, err))', 'return fmt.Errorf("open %s: %w", path, err)'))
+# ── C lab rules (CS044–CS057) ───────────────────────────────────────────────────────────────────────────────
+
+_l("CS044",
+   "An array declared `int a[5]` has exactly five elements: `a[0]` to `a[4]`. `a[5]` is already outside it. A loop "
+   "`for (i = 0; i <= 5; i++)` or `for (i = 1; i <= 5; i++)` touches `a[5]` and writes over whatever lives next "
+   "in memory. Count from 0 and stop with `<`, not `<=`. In a 2D array `m[3][4]` each index has its own limit.",
+   "Array yang dideklarasikan `int a[5]` punya tepat lima elemen: `a[0]` sampai `a[4]`. `a[5]` sudah di luar "
+   "array. Perulangan `for (i = 0; i <= 5; i++)` atau `for (i = 1; i <= 5; i++)` menyentuh `a[5]` dan menimpa "
+   "data lain di memori. Mulai dari 0 dan berhenti dengan `<`, bukan `<=`. Di array 2D `m[3][4]`, setiap indeks "
+   "punya batasnya sendiri.",
+   "Fix the loop bounds.", "Perbaiki batas perulangannya.",
+   c=("int nilai[5];\nfor (int i = 1; i <= 5; i++) {\n    scanf(\"%d\", &nilai[i]);\n}",
+      "int nilai[5];\nfor (int i = 0; i < 5; i++) {\n    scanf(\"%d\", &nilai[i]);\n}"))
+_l("CS045",
+   "A local variable in C starts with whatever bytes were left in memory, not 0. `int sum; sum += x;` adds to "
+   "garbage, so the answer changes from run to run (and may look right on your computer but fail on the judge). "
+   "Give every counter, sum and counting array a start value: `int sum = 0;`, `int cnt[26] = {0};`.",
+   "Variabel lokal di C berisi sisa data di memori, bukan 0. `int sum; sum += x;` menambah ke nilai sampah, jadi "
+   "hasilnya bisa berubah tiap kali dijalankan (bisa benar di laptopmu tapi salah di judge). Beri nilai awal untuk "
+   "setiap penghitung, jumlah, dan array penghitung: `int sum = 0;`, `int cnt[26] = {0};`.",
+   "Give the variables a start value.", "Beri nilai awal pada variabelnya.",
+   c=("int total;\nint frekuensi[26];\nfor (int i = 0; s[i] != '\\0'; i++) {\n    total += s[i];\n"
+      "    frekuensi[s[i] - 'a']++;\n}",
+      "int total = 0;\nint frekuensi[26] = {0};\nfor (int i = 0; s[i] != '\\0'; i++) {\n    total += s[i];\n"
+      "    frekuensi[s[i] - 'a']++;\n}"))
+_l("CS046",
+   "`scanf` must know *where* to store each value, so it needs the address: `&x`. An array name is already an "
+   "address, so strings take no `&`. The format must match the type: `%d` for `int`, `%lld` for `long long`, "
+   "`%f` for `float` and `%lf` for `double` in `scanf` (in `printf`, `%f` prints both). `printf` takes values, never "
+   "`&x`.",
+   "`scanf` harus tahu *di mana* menyimpan setiap nilai, jadi ia butuh alamatnya: `&x`. Nama array sudah berupa "
+   "alamat, jadi string tidak pakai `&`. Format harus cocok dengan tipenya: `%d` untuk `int`, `%lld` untuk "
+   "`long long`, `%f` untuk `float`, dan `%lf` untuk `double` di `scanf` (di `printf`, `%f` bisa untuk keduanya). "
+   "`printf` menerima nilai, tidak pernah `&x`.",
+   "Fix the three calls.", "Perbaiki ketiga pemanggilan itu.",
+   c=("int umur;\ndouble tinggi;\nchar nama[50];\nscanf(\"%d\", umur);\nscanf(\"%f\", &tinggi);\n"
+      "scanf(\"%49s\", &nama);",
+      "int umur;\ndouble tinggi;\nchar nama[50];\nscanf(\"%d\", &umur);\nscanf(\"%lf\", &tinggi);\n"
+      "scanf(\"%49s\", nama);"))
+_l("CS047",
+   "Whatever you `malloc`, you must `free`; whatever you `fopen`, you must `fclose`. If the only pointer to the "
+   "memory disappears when the function returns, nobody can release it any more: that is a leak. In a function "
+   "that runs many times, leaks add up until memory or file handles run out.",
+   "Apa pun yang kamu `malloc` harus di-`free`; apa pun yang kamu `fopen` harus di-`fclose`. Kalau satu-satunya "
+   "pointer ke memori itu hilang saat fungsi selesai, tidak ada lagi yang bisa melepaskannya: itu namanya leak. Di "
+   "fungsi yang dipanggil berkali-kali, leak terus menumpuk sampai memori atau file handle habis.",
+   "Release what the function acquires.", "Lepaskan apa yang diambil fungsi itu.",
+   c=("int jumlah(int n) {\n    int *a = malloc(n * sizeof *a);\n    int total = 0;\n"
+      "    for (int i = 0; i < n; i++) {\n        a[i] = i;\n        total += a[i];\n    }\n    return total;\n}",
+      "int jumlah(int n) {\n    int *a = malloc(n * sizeof *a);\n    if (a == NULL) return -1;\n    int total = 0;\n"
+      "    for (int i = 0; i < n; i++) {\n        a[i] = i;\n        total += a[i];\n    }\n    free(a);\n"
+      "    return total;\n}"))
+_l("CS048",
+   "Local variables and arrays live on the stack and disappear when their function returns. Returning their "
+   "address hands the caller a pointer to memory that the next function call will overwrite. Let the caller own "
+   "the buffer, or allocate it with `malloc` (and free it later).",
+   "Variabel dan array lokal disimpan di stack dan hilang saat fungsinya selesai. Mengembalikan alamatnya berarti "
+   "memberi pointer ke memori yang akan ditimpa oleh pemanggilan fungsi berikutnya. Biarkan pemanggil yang "
+   "menyediakan buffer, atau alokasikan dengan `malloc` (lalu di-free nanti).",
+   "Return the text safely.", "Kembalikan teksnya dengan aman.",
+   c=("char *sapa(const char *nama) {\n    char hasil[64];\n    snprintf(hasil, sizeof hasil, \"Halo %s\", nama);\n"
+      "    return hasil;\n}",
+      "void sapa(const char *nama, char *hasil, size_t ukuran) {\n"
+      "    snprintf(hasil, ukuran, \"Halo %s\", nama);\n}"))
+_l("CS049",
+   "An array passed to a function arrives as a pointer: inside `void f(int a[])`, `sizeof a` is the size of a "
+   "pointer (8), not of the array. `sizeof(a) / sizeof(a[0])` only works where the array itself is declared. Pass "
+   "the length as a parameter.",
+   "Array yang dikirim ke fungsi diterima sebagai pointer: di dalam `void f(int a[])`, `sizeof a` adalah ukuran "
+   "pointer (8), bukan ukuran array. `sizeof(a) / sizeof(a[0])` hanya benar di tempat array itu dideklarasikan. "
+   "Kirim panjangnya sebagai parameter.",
+   "Pass the length instead.", "Kirim panjangnya sebagai parameter.",
+   c=("int total(int a[]) {\n    int n = sizeof(a) / sizeof(a[0]);\n    int s = 0;\n"
+      "    for (int i = 0; i < n; i++) s += a[i];\n    return s;\n}",
+      "int total(const int a[], int n) {\n    int s = 0;\n    for (int i = 0; i < n; i++) s += a[i];\n"
+      "    return s;\n}"))
+_l("CS050",
+   "A C string is an array of characters; its name is the address of the first one. `s == \"ya\"` compares two "
+   "addresses, which are never equal, so it is false even when you typed `ya`. Compare the text with `strcmp`: "
+   "`strcmp(s, \"ya\") == 0` means equal.",
+   "String di C adalah array karakter; namanya adalah alamat karakter pertama. `s == \"ya\"` membandingkan dua "
+   "alamat yang tidak pernah sama, jadi hasilnya salah meskipun kamu mengetik `ya`. Bandingkan isinya dengan "
+   "`strcmp`: `strcmp(s, \"ya\") == 0` artinya sama.",
+   *_FIX,
+   c=("char jawab[10];\nscanf(\"%9s\", jawab);\nif (jawab == \"ya\") {\n    printf(\"Lanjut\\n\");\n}",
+      "char jawab[10];\nscanf(\"%9s\", jawab);\nif (strcmp(jawab, \"ya\") == 0) {\n    printf(\"Lanjut\\n\");\n}"))
+_l("CS051",
+   "`=` stores, `==` compares. `if (x = 5)` stores 5 in `x`, and since 5 is not zero the condition is always "
+   "true. Some programmers write the constant first (`if (5 == x)`) so that a typo becomes a compile error.",
+   "`=` untuk menyimpan, `==` untuk membandingkan. `if (x = 5)` menyimpan 5 ke `x`, dan karena 5 bukan nol, "
+   "kondisinya selalu benar. Sebagian programmer menulis konstanta di depan (`if (5 == x)`) supaya salah ketik "
+   "langsung jadi error saat compile.",
+   *_FIX,
+   c=("if (pilihan = 1) {\n    tambah();\n}", "if (pilihan == 1) {\n    tambah();\n}"))
+_l("CS052",
+   "When both sides of `/` are integers, C does integer division and throws the fraction away *before* the result "
+   "is stored: `double rata = 7 / 2;` gives 3.0, not 3.5. Make one side a `double` first: `(double)total / n`.",
+   "Kalau kedua sisi `/` adalah integer, C melakukan pembagian integer dan membuang pecahannya *sebelum* hasilnya "
+   "disimpan: `double rata = 7 / 2;` hasilnya 3.0, bukan 3.5. Jadikan salah satu sisi `double` dulu: "
+   "`(double)total / n`.",
+   *_FIX,
+   c=("int total = 7, n = 2;\ndouble rata = total / n;", "int total = 7, n = 2;\ndouble rata = (double)total / n;"))
+_l("CS053",
+   "A `;` right after `for (...)`, `while (...)` or `if (...)` is an empty statement, and it becomes the whole "
+   "body. The `{ ... }` below is no longer part of the loop or the `if`: it runs once, after it.",
+   "Tanda `;` tepat setelah `for (...)`, `while (...)`, atau `if (...)` adalah pernyataan kosong, dan itulah yang "
+   "menjadi seluruh isinya. Blok `{ ... }` di bawahnya bukan lagi bagian dari perulangan atau `if`: blok itu "
+   "dijalankan sekali saja, setelahnya.",
+   *_FIX,
+   c=("for (int i = 0; i < n; i++);\n{\n    printf(\"%d\\n\", a[i]);\n}",
+      "for (int i = 0; i < n; i++)\n{\n    printf(\"%d\\n\", a[i]);\n}"))
+_l("CS054",
+   "In a `switch`, `case` is only a label: after its code, execution keeps going into the next `case` unless "
+   "something stops it. End each case with `break;`. When falling through is what you want, write "
+   "`/* fall through */` so the reader knows.",
+   "Di dalam `switch`, `case` hanyalah label: setelah kodenya selesai, eksekusi terus lanjut ke `case` berikutnya "
+   "kecuali dihentikan. Akhiri setiap case dengan `break;`. Kalau memang ingin lanjut ke case berikutnya, tulis "
+   "`/* fall through */` supaya pembaca tahu.",
+   *_FIX,
+   c=("switch (menu) {\ncase 1:\n    tambah();\ncase 2:\n    hapus();\n    break;\n}",
+      "switch (menu) {\ncase 1:\n    tambah();\n    break;\ncase 2:\n    hapus();\n    break;\n}"))
+_l("CS055",
+   "After `free(p)`, the memory `p` points to is no longer yours, but `p` still holds the old address. Reading "
+   "through it, or freeing it again, gives garbage or corrupts the heap. Take what you need *before* freeing, and "
+   "set `p = NULL;` right after.",
+   "Setelah `free(p)`, memori yang ditunjuk `p` bukan milikmu lagi, tapi `p` masih menyimpan alamat lamanya. "
+   "Membaca lewat `p`, atau mem-free-nya lagi, menghasilkan sampah atau merusak heap. Ambil yang kamu perlukan "
+   "*sebelum* free, lalu set `p = NULL;` tepat setelahnya.",
+   "Free the list without touching freed nodes.", "Free semua node tanpa menyentuh node yang sudah di-free.",
+   c=("while (head != NULL) {\n    free(head);\n    head = head->next;\n}",
+      "while (head != NULL) {\n    struct node *next = head->next;\n    free(head);\n    head = next;\n}"))
+_l("CS056",
+   "`main` returns the program's exit status to the system: 0 means success. Standard C requires `int main`; "
+   "`void main` only works on some compilers, and judges or scripts that check the status may see garbage.",
+   "`main` mengembalikan status keluar program ke sistem: 0 artinya berhasil. Standar C mewajibkan `int main`; "
+   "`void main` hanya jalan di sebagian compiler, dan judge atau script yang membaca status itu bisa mendapat "
+   "nilai sampah.",
+   *_FIX,
+   c=("void main() {\n    printf(\"Halo\\n\");\n}", "int main(void) {\n    printf(\"Halo\\n\");\n    return 0;\n}"))
+_l("CS057",
+   "`fflush` is defined only for output. `fflush(stdin)` is undefined behaviour: it clears the input on Windows "
+   "by accident and does nothing on Linux or macOS (where judges usually run). To skip the leftover newline, "
+   "put a space before `%c` (`scanf(\" %c\", &c)`) or read the rest of the line with `getchar`.",
+   "`fflush` hanya didefinisikan untuk output. `fflush(stdin)` adalah undefined behaviour: di Windows kebetulan "
+   "membersihkan input, tapi di Linux atau macOS (tempat judge biasanya berjalan) tidak melakukan apa-apa. Untuk "
+   "melewati enter yang tersisa, beri spasi sebelum `%c` (`scanf(\" %c\", &c)`) atau baca sisa baris dengan "
+   "`getchar`.",
+   *_FIX,
+   c=("scanf(\"%d\", &n);\nfflush(stdin);\nscanf(\"%c\", &huruf);", "scanf(\"%d\", &n);\nscanf(\" %c\", &huruf);"))
+_l("CS064",
+   "A comment such as `# ... existing code ...` or `// ... rest of the implementation` is a gap, not code. It "
+   "appears when a snippet from a chat or a code generator is pasted in whole: the comment was shorthand for "
+   "\"keep what you already have\", and what it stood for is now simply missing. Put the real code back, or "
+   "delete the comment if nothing is missing.",
+   "Komentar seperti `# ... existing code ...` atau `// ... rest of the implementation` adalah lubang, bukan "
+   "kode. Ini muncul ketika potongan kode dari chat atau generator kode ditempel utuh: komentar itu singkatan "
+   "dari \"pertahankan kode yang sudah ada\", dan kode yang diwakilinya sekarang hilang. Kembalikan kode "
+   "aslinya, atau hapus komentarnya kalau memang tidak ada yang hilang.",
+   "Fill the gap.", "Isi lubangnya.",
+   python=("def save(user):\n    validate(user)\n    # ... existing code ...\n    return True",
+           "def save(user):\n    validate(user)\n    db.insert(user)\n    return True"),
+   javascript=("function save(user) {\n  validate(user);\n  // ... rest of the implementation\n  return true;\n}",
+               "function save(user) {\n  validate(user);\n  db.insert(user);\n  return true;\n}"))
+_l("CS065",
+   "`\"your_api_key_here\"` is not a key: the program fails at its first real request. And the obvious fix, "
+   "pasting the real key in its place, puts a secret into the source code and into git history, where anyone "
+   "with the code can read it. Read secrets from the environment instead.",
+   "`\"your_api_key_here\"` bukan kunci: programnya gagal di permintaan pertama yang sungguhan. Dan perbaikan "
+   "yang paling gampang, menempel kunci asli di situ, memasukkan rahasia ke kode sumber dan riwayat git, tempat "
+   "siapa pun yang punya kodenya bisa membacanya. Baca rahasia dari environment variable saja.",
+   "Read the key from the environment.", "Baca kuncinya dari environment variable.",
+   python=("API_KEY = \"your_api_key_here\"",
+           "import os\n\nAPI_KEY = os.environ[\"API_KEY\"]  # fails clearly when it is not set"),
+   javascript=("const API_KEY = \"your_api_key_here\";",
+               "const API_KEY = process.env.API_KEY;\nif (!API_KEY) throw new Error(\"API_KEY is not set\");"))
+_l("CS066",
+   "A loop over an empty list simply runs zero times. So `if len(items) > 0:` in front of `for item in items:` "
+   "checks something the loop already handles: one more line and one more level of indentation for nothing.",
+   "Perulangan atas list kosong cukup berjalan nol kali. Jadi `if len(items) > 0:` di depan "
+   "`for item in items:` memeriksa hal yang sudah ditangani perulangannya: satu baris dan satu tingkat "
+   "indentasi tambahan tanpa guna.",
+   "Remove the check.", "Hapus pengecekannya.",
+   python=("if len(items) > 0:\n    for item in items:\n        print(item)", "for item in items:\n    print(item)"),
+   javascript=("if (items.length > 0) {\n  for (const item of items) {\n    console.log(item);\n  }\n}",
+               "for (const item of items) {\n  console.log(item);\n}"))

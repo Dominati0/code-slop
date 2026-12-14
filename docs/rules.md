@@ -27,7 +27,10 @@ evidence, a confidence between 0 and 1, and a suggested improvement.
 | CS020 | `collapsible-if` | simplicity | An `if` without `else` whose only statement is another `if` without `else` (as ruff's SIM102 and Sonar's S1066). A chain is reported once. |
 | CS021 | `banner-comments` | readability | Decorative banners (a run of 8 or more `=`, `-`, `*`, `#`, …) above nearly every definition: at least three banners, at least half of them heading a single definition, and at least one banner for every two definitions. Reported once per file. |
 | CS022–CS030 | | | C and C++ (CS023 also Python and JavaScript); see below. |
-| CS031– | | | Taught by the slop corpus; see [below](#rules-taught-by-the-slop-corpus). |
+| CS031–CS043 | | | Taught by the slop corpus; see [below](#rules-taught-by-the-slop-corpus). |
+| CS060–CS063 | | | Java and Go; see [Java](#java) and [Go](#go). |
+| CS044–CS057 | | | C lab mistakes (C, most also C++); see [below](#c-lab-rules). |
+| CS064–CS066 | | | Taught by the slop corpus (second round); see [below](#rules-taught-by-the-slop-corpus). |
 
 ## JavaScript and TypeScript
 
@@ -52,7 +55,7 @@ semantics support, so some are adapted and five are not ported.
 
 CS022 and CS024–CS030 are not ported: they rest on C's value semantics, headers and
 fixed-size buffers. CS023 is, in its "assigned, then returned" form (see
-[below](#rules-taught-by-the-slop-corpus)), and so are CS031, CS032, CS036 and CS042.
+[below](#rules-taught-by-the-slop-corpus)), and so are CS031, CS032, CS036, CS042, CS064, CS065 and CS066.
 
 Not ported, because their premise does not hold in JavaScript:
 
@@ -79,8 +82,8 @@ reported as syntax errors rather than analysed from a partial tree.
 The same rule IDs apply to C (`.c`, `.h`) and C++ (`.cpp`, `.cc`, `.cxx`,
 `.c++`, `.hpp`, `.hh`, `.hxx`, `.h++`, `.ipp`), parsed with Tree-sitter. A
 `.h` header is read with the C grammar, or the C++ one when that reads it
-better. 23 rules are implemented for C and 28 for C++ (including CS031–CS033 and
-CS037–CS039 [below](#rules-taught-by-the-slop-corpus)).
+better. 39 rules are implemented for C and 43 for C++ (including CS031–CS033,
+CS037–CS039, CS064 and CS065 [below](#rules-taught-by-the-slop-corpus)).
 
 | ID | In C / C++ |
 |----|------------|
@@ -147,6 +150,81 @@ unreadable spots cover more than a quarter of its text is reported as a syntax
 error. A macro used like a statement (`FOR_EACH(x, list) { … }`) is an unknown
 call.
 
+## Java
+
+The same rule IDs apply to Java (`.java`), parsed with Tree-sitter (tree-sitter-java 0.23, Java 21: records,
+sealed types, pattern matching and switch expressions). As for JavaScript, a file the grammar cannot read is a
+syntax error rather than a guess. 21 rules are implemented, two of them Java's own.
+
+| ID | In Java |
+|----|---------|
+| CS001 | A local variable declared in a method, constructor or block lambda and never read (lambdas and anonymous classes that read it count). Locals with an annotation (`@SuppressWarnings("unused")`) and names that say the value is deliberately unused (`ignored`, `unused`, `expected`, `_`, …) are skipped. |
+| CS004, CS005, CS015, CS016 | As for Python. Cyclomatic complexity counts `if`, loops, `case` labels with a value (not `default`), `catch`, `?:`, `&&` and `\|\|`, as PMD and Checkstyle do. Methods, constructors, compact record constructors and lambdas with a block body are functions. |
+| CS008 | `xs.contains(x)` / `indexOf` / `lastIndexOf` inside a loop, when `xs` is a field, parameter or local declared `List`, `ArrayList`, `LinkedList` or `Vector` (not `Collection`, which may be a set) and the loop does not reassign it. Suggests a `HashSet`. |
+| CS009 | `for (int i = 0; i < xs.length; i++)` / `i < xs.size()` whose body uses `i` only to read `xs[i]` / `xs.get(i)`; suggests an enhanced `for`. Writes (`xs[i] = …`, `xs[i]++`) keep the loop. |
+| CS010 | A local or parameter declared `String`, grown with `+=` or `s = s + …` inside a loop and declared outside it. Medium, 0.85: every step copies the whole string. |
+| CS012 | `if (c) return true; else return false;`, `c ? true : false`, and `b == true` / `b != false` (Java's `boolean` makes them redundant; the suggestion mentions `Boolean.TRUE.equals` for a nullable `Boolean`). |
+| CS017 | An empty `catch` block. Lower confidence when it holds a comment; skipped when the variable's name says it is deliberate (`ignored`, `expected`, `tolerated`, `acceptable`, `success`, …), the convention IntelliJ and Guava use. |
+| CS018–CS021, CS031 | As for C. CS019 suggests `Double.isNaN(x)`. |
+| CS064, CS065 | As for every language: `// ... rest of the implementation` and `/* ... other methods ... */` comments, and placeholder secrets in string literals. Real-world check: 0 hits in the files below. |
+| CS023 | `T x = expr; return x;` where `T` is `var` or the method's return type (a different declared type may be a deliberate conversion); declarations with an annotation are skipped. |
+| CS032 | A `try` whose every `catch` only rethrows what it caught (`catch (IOException e) { throw e; }`). With `finally` or resources, the suggestion keeps the `try`. |
+
+Rules specific to Java:
+
+| ID | Name | Dimension | What it detects |
+|----|------|-----------|-----------------|
+| CS060 | `string-reference-comparison` | reliability | `s == "literal"` / `s != "literal"`: `==` compares references, which works for interned literals and fails for the same text read at run time. Comparisons with `null` and between two literals are not reported. High, 0.95. Real-world check: 0 hits in the 5,613 files below. |
+| CS061 | `print-stack-trace-handler` | reliability | A `catch` block whose only statements are `e.printStackTrace()` (and `System.out` / `System.err` prints): the IDE's placeholder, after which the program carries on as if the call had worked. Not reported in `main` or in test, example and documentation files. Low, 0.7. Real-world check: 0 hits in the files below. |
+
+Not ported, because their premise does not hold or `javac` already enforces it:
+
+* **CS002 unreachable-code**: `javac` rejects a statement after `return`, `throw`, `break` or `continue`.
+* **CS003 duplicate-expression** and **CS006 loop-invariant-computation** need to know which calls are pure;
+  any method may be overridden.
+* **CS007 single-method-class** and **CS011 trivial-wrapper**: one-method classes and delegating methods are how
+  Java spells strategies, callbacks and interface implementations.
+* **CS013 bare-except** (an empty `catch (Exception e) {}` is still CS017) and **CS014 mutable-default-argument**
+  (Java has no default arguments).
+
+## Go
+
+The same rule IDs apply to Go (`.go`), parsed with Tree-sitter (tree-sitter-go 0.25, generics included). A
+file the grammar cannot read is a syntax error. 18 rules are implemented, two of them Go's own.
+
+| ID | In Go |
+|----|-------|
+| CS002 | Statements after `return`, `break`, `continue`, `goto` or `panic(…)` in the same block or `case` (go vet's unreachable check; the compiler accepts them). Scanning stops at a label. Files marked `// Code generated … DO NOT EDIT.` are skipped: lexer generators emit such code on purpose. |
+| CS004, CS005, CS015, CS016 | As for Python. Cyclomatic complexity counts `if`, `for`, each `case` (not `default`), `&&` and `\|\|`, as gocyclo does. `a, b int` is two parameters. Functions, methods (named `Type.Method`) and function literals are functions. |
+| CS008 | `slices.Contains(xs, v)` / `slices.Index(xs, v)` inside a loop when `xs` is declared as a slice and the loop does not reassign it. Suggests a `map[T]struct{}` built once. |
+| CS009 | `for i := 0; i < len(xs); i++` whose body uses `i` only to read `xs[i]`, when `xs` is declared as a slice or array. Strings are skipped: `range` over a string yields runes, not the bytes `s[i]` reads. Writes, `&xs[i]` and `xs[i].field` keep the loop. |
+| CS010 | A string variable (declared `string` or initialised with a string literal) grown with `+=` inside a loop and declared outside it. Medium, 0.85. |
+| CS012 | `if c { return true } else { return false }` (without an init statement) and `b == true` / `b != false`. |
+| CS019, CS020, CS021, CS031 | As for C. CS019 suggests `math.IsNaN(x)`; an `if` with an init statement (`if err := f(); err != nil`) is never merged. |
+| CS064, CS065 | As for every language; raw strings (`` `sk-xxxx` ``) count, and a struct field named like a hint (`Placeholder: "…"`) does not. Real-world check: 0 hits in the files below. |
+| CS023 | `x := expr` directly followed by `return x` in a function with one unnamed result. |
+
+Rules specific to Go:
+
+| ID | Name | Dimension | What it detects |
+|----|------|-----------|-----------------|
+| CS062 | `defer-in-loop` | reliability | A `defer` inside a `for` body (not inside a function literal in it): it runs when the function returns, so every file or lock acquired in the loop is held until the loop ends. Not reported when a `break` or `return` follows the `defer` in the same block (it then runs once). Medium, 0.85 (go-critic's deferInLoop). Real-world check: 22 hits in the 1,413 files below, 19 of them in tests (`defer r.Body.Close()` in request loops) and 3 safety-net closes in Prometheus's tools. |
+| CS063 | `errors-new-sprintf` | simplicity | `errors.New(fmt.Sprintf(…))` (packages resolved through the file's imports): `fmt.Errorf` does it in one call and can wrap the cause with `%w`. Low, 0.95. Real-world check: 0 hits in the files below. |
+
+Not ported, because the compiler enforces them or Go has no such construct:
+
+* **CS001 unused-variable** and **CS040 unused-import**: the Go compiler rejects both.
+* **CS013**, **CS017** and **CS032**: Go has no exceptions; errors are values.
+* **CS003**, **CS006**, **CS007**, **CS011** and **CS014**, for the reasons given for Java.
+* **CS018 single-iteration-loop** is not ported yet.
+
+Real-world check for both languages: the rules were run over Guava, Apache Commons Lang, TheAlgorithms/Java,
+Spring PetClinic, Prometheus, Gin, Cobra and TheAlgorithms/Go (5,613 Java and 1,413 Go files) and their hits were
+read by sample; the false positives found (catch variables named `tolerated` in Guava, `Collection` treated as a
+list, index loops over strings, generated lexers, `defer` followed by `break`) were fixed before release. 14 Java
+files (0.25%) are reported as syntax errors because tree-sitter-java 0.23 does not read type annotations on
+varargs (`Object @Nullable ... args`).
+
 ## Rules taught by the slop corpus
 
 These rules come from the [slop corpus](../tests/fixtures/slop-corpus/README.md): annotated examples of the
@@ -155,6 +233,11 @@ be told apart from legitimate code by reading one file; each rule was run over C
 requests, Express, lodash, axios, Next.js, VS Code, Redis, curl, Lua, fmt and nlohmann/json (about 25,000
 files) and its hits there were read one by one (for the frequent ones, a sample). The patterns that could not are left to the AI-style
 heuristic, never scored, and are listed in the corpus as `heuristic`.
+
+CS064–CS066 were calibrated the same way on a second set of 19,214 files (Django, Flask, requests, httpx, Rich,
+FastAPI, scikit-learn, TheAlgorithms Python and C++, Express, axios, lodash, Next.js, VS Code, Redis, curl,
+Dear ImGui and LevelDB, tests and vendored code excluded) with `benchmarks/real_world.py`, which counts how
+often each rule and signal fires on a directory and lists the hits to read.
 
 | ID | Name | Dimension | Languages | What it detects |
 |----|------|-----------|-----------|-----------------|
@@ -172,6 +255,40 @@ heuristic, never scored, and are listed in the corpus as `heuristic`.
 | CS041 | `redundant-conversion` | simplicity | Python | A builtin conversion of a value that already has the type: `int(len(x))`, `str(f"…")`, `str(repr(x))`, `list(sorted(x))`, `bool(x in y)`, `bool(not x)`, `bool(isinstance(…))`; or an inner copy the outer call makes anyway: `sorted(list(x))`, `set(list(x))`, `tuple(list(x))`. `bool(a > b)` is not reported (comparisons may return non-bools in NumPy or SQLAlchemy), nor conversions of literals (tests use `str('x')` to defeat constant folding), nor calls to shadowed builtins. Low, 0.9. Real-world check: 20 hits in 5,473 files, 16 in CPython's tests of the builtins themselves, 4 `sorted(list(…))` in CPython's tools and profiler. |
 | CS042 | `async-callback-not-awaited` | reliability | JS/TS | An `async` function passed to `.forEach(…)`, which ignores the promises it returns (the loop ends before the work, steps race, failures become unhandled rejections), or used as a `new Promise(async …)` executor (ESLint's no-async-promise-executor). Suggests `for…of` with `await` or `await Promise.all(xs.map(…))`. Medium, 0.8 / 0.85. Real-world check: 15 hits in 20,222 files: VS Code's notebook multi-cursor undo and redo (`forEach(async element => await element.undo())`, so the undos are not sequenced), a Next.js test whose assertions run after it ends, and 7 async executors. |
 | CS043 | `request-without-timeout` | reliability | Python | A `requests.get/post/put/patch/delete/head/options/request(…)` call (module imported as `requests` or the functions imported from it) without `timeout=` and without `**kwargs` that could carry one. `requests` waits forever by default (Bandit B113, ruff S113). Test files are skipped. Medium, 0.85. Real-world check: 2 hits outside tests in 6,715 files (CPython's `PCbuild/urlretrieve.py`, Django's translation script), both genuine. |
+| CS064 | `elided-code` | reliability | all | A comment on its own line standing in for code that was left out: `# ... existing code ...`, `// ... rest of the implementation`, `/* ... other methods ... */`, `# ... same as before`, `# rest of the code remains unchanged`, `// code omitted for brevity`. Code generators abbreviate what they do not rewrite; pasted back whole, the snippet silently drops that code. The comment must be short (90 characters) and, except for "omitted for brevity", start with `...` / `…`; trailing comments, comments inside doc blocks (a JSDoc example) and test, example and documentation files are not read. One finding per comment (medium, 0.85). Real-world check: 0 hits in 19,214 files (Django, Flask, requests, httpx, Rich, FastAPI, scikit-learn, TheAlgorithms, Express, axios, lodash, Next.js, VS Code, Redis, curl, Dear ImGui, LevelDB); the look-alikes found while calibrating ("// ...otherwise use results directly" in jQuery, "// ...other user-data-derived paths should…" in VS Code) are in the tests. |
+| CS065 | `placeholder-credential` | reliability | all | A string literal that holds the place of a secret: `"your_api_key_here"`, `"YOUR-SECRET-KEY"`, `"your-secret-key-change-in-production"`, `"<your API key>"`, `"{YOUR_TOKEN}"`, `"your api key here"`, `"sk-xxxx"` / `"sk_test_your…"`, `"ghp_xxxxxx"`. Only identifier-like values (`your_…_key`), bracketed ones and ones ending in "here" count, so UI text such as "Enter your password" or "Your API key is invalid" is not reported; neither are values assigned to or passed as a `placeholder`, `hint`, `label`, `help`, `example`, … (a form field's hint text), docstrings, or test, example and documentation files. Suggests reading the secret from the environment. Medium, 0.85. Real-world check: 1 hit in 19,214 files, a genuine `"<Your BBC News API key goes here>"` in TheAlgorithms; VS Code's `input.placeholder = 'MY_API_KEY'` (a hint) led to the `placeholder` exclusion. |
+| CS066 | `redundant-length-guard` | simplicity | Python, JS/TS | An `if` without `else` whose test is `len(xs) > 0` / `!= 0` / `>= 1` / `0 < len(xs)` / `len(xs)` (`xs.length > 0`, `!== 0`, … in JavaScript) and whose only statement is a loop over that same `xs` (`for x in xs`, `for (const x of xs)`, `xs.forEach(…)`, `for (let i = 0; i < xs.length; i++)`): the loop already runs zero times when `xs` is empty, and `len()` / `.length` fail on `None` just as the loop does. `xs` must be a name or attribute chain (a call could return something else the second time); `if xs:` (also a `None` guard), `xs?.length` (also an `undefined` guard), loops with `else`, and guards that do anything besides the loop are not reported. Low, 0.9. Real-world check: 25 hits in 19,214 files (21 in VS Code, 4 in Next.js), all a length test wrapping only a loop over the same array. |
+
+## C lab rules
+
+The mistakes that come up most in programming-course lab work: pointers, arrays (1D and 2D), `scanf`, memory and
+files. They use the same rules as every C rule here: one file, no preprocessor, and no claim without proof in the
+file (a size counts only when it is a literal or a numeric `#define`; a type only when a plain declaration says
+it). Their good side is strengths GP006–GP008 ([strengths.md](strengths.md)); `--learn` explains each one in
+English and Indonesian, and `--fix` repairs the ones marked *fix*.
+
+| ID | Name | Languages | What it detects |
+|----|------|-----------|-----------------|
+| CS044 | `array-index-out-of-bounds` | C, C++ | A counted `for` loop (`i = a; i < b` or `i <= b`, step ±1, counter not changed in the body) whose counter, or counter ± a constant, indexes a dimension of a local or global array past its declared size or below 0: `for (i = 0; i <= N; i++) a[i]`, `for (i = 1; i <= 5; i++)` on `a[5]`, `m[i][j]` with `j <= 4` on `m[3][4]`, `a[i + 1]` with `i < N`. Accesses inside an `if` / `?:` / `&&` that tests the counter are skipped. Also a constant index past the end or negative (`a[5]` on `int a[5]`); `&a[N]` (one past the end) and `sizeof a[N]` are legal. One finding per loop and array. High, 0.95. |
+| CS045 | `uninitialized-variable` | C, C++ | A local scalar, pointer or counting array declared without an initialiser whose first later mention reads it: `sum += x`, `count++`, `*p = 1`, `cnt[c]++`, `x` passed by value to a library function or (in C) to a function defined in the file, `strlen(s)` on a `char` array. Any store first (`=`, `&x`, passing the array to a function that may fill it, `std::cin >> x`) silences it, and so does a read inside a loop that later assigns the variable (`prev`), unless the read is itself an accumulation. Calls to unknown functions are not reads: they may be macros that assign. Functions with `goto` are skipped. High, 0.9 (arrays 0.85). |
+| CS046 | `format-argument-mismatch` | C, C++ | With a literal format: `scanf` given a variable instead of its address (`scanf("%d", n)`, *fix*: add `&`); `%f` / `%e` / `%g` into a `double` without `l`, or `%lf` into a `float` (*fix*: adjust the format); `%d` into a `float` / `double` and `%f` into an integer; `&name` for `%s` on a `char` array (low, *fix*: drop `&`). `printf`-family: `&x` for a value (*fix*: drop `&`), `%d` / `%c` for a floating variable, `%f` for an integer variable, `%s` for a scalar. Only variables whose plain declaration is in the file are checked; `*` widths are followed. High, 0.9–0.95. |
+| CS047 | `resource-leak` | C, C++ | `malloc` / `calloc` / `realloc` / `strdup` / `strndup` stored in a local pointer that is never `free`d, or `fopen` / `tmpfile` never `fclose`d, and that does not leave the function: not returned, stored elsewhere, passed to a function other than the C library's borrowing ones (`printf`, `strcpy`, `fread`, …), or its address taken. Medium, 0.85; in `main` low, 0.7 (the system reclaims it at exit). Real-world check: 9 hits in 428 TheAlgorithms/C files, all genuine (LeetCode solutions that never free a scratch array, a node constructor that forgets to `return` its node). |
+| CS048 | `return-local-address` | C, C++ | `return buf;` of a local non-`static` array, or `return &x;` / `return &a[i];` of a local or parameter. High, 0.95. |
+| CS049 | `sizeof-array-parameter` | C, C++ | `sizeof a` where `a` is an array parameter (`int a[]`, which is a pointer), or `sizeof(p) / sizeof(p[0])` on a pointer. A size argument of `fgets` / `snprintf` is left to CS029. High, 0.95. |
+| CS050 | `string-compared-with-operator` | C, C++ | `==` / `!=` between a string literal and, in C, any non-literal (`s == "yes"`), or in C++ a `char` array or pointer; or between two `char` arrays (two distinct arrays never share an address). A pointer compared with an array (`end == buffer`) is not reported: it may point into it. *Fix*: `strcmp(a, b) == 0` (adds `<string.h>`). High, 0.95. |
+| CS051 | `assignment-in-condition` | C, C++ | The condition of an `if` / `while` / `for` / `do` is exactly `x = <constant>` (number, character, `NULL`, `true` / `false`). `while ((c = getchar()) != EOF)` and doubled parentheses `if ((x = f()))` are idioms and not reported. *Fix*: `=` → `==`. High, 0.9. |
+| CS052 | `integer-division` | C, C++ | `a / b` where both sides are integer-typed (integer literals, `char` literals, integer variables or array elements, and `+ - * % /` of those) and the quotient is stored by `=` or an initialiser in a `float` / `double` variable, or returned from a `float` / `double` function. *Fix*: `(double)a / b`. Medium, 0.8. Real-world check: 3 hits in 1,118 curl files and 428 TheAlgorithms/C files: a millisecond timeout converted to seconds as `timeout_ms / 1000`, a median of two ints, and an exact Catalan-number quotient (the one false positive). |
+| CS053 | `empty-statement-body` | C, C++ | `if (c);` without `else`, and `for (...);` / `while (...);` directly followed by a `{ ... }` block, which then runs once. `while (*p++);` alone is a deliberate empty loop. *Fix* (when a block follows): remove the `;`. High, 0.9. |
+| CS054 | `switch-fallthrough` | C, C++ | A `case` with statements whose last one does not leave the case (`break`, `return`, `continue`, `goto`, `throw`, `exit()`, `abort()`, or an `if` / `else` both of whose branches do), followed by another `case`. Empty cases (`case 3: case 4:`), cases with a comment mentioning "fall", `[[fallthrough]]`, branches that leave on some paths, and cases containing `#if` or labels are skipped. Medium, 0.8. |
+| CS055 | `use-after-free` | C, C++ | After `free(p);` (a plain variable, a statement in a block), the first later mention of `p` in the same block is a use (`p[0]`, `*p`, an argument) or another `free(p)`; `p = p->next` counts as a use. `p = NULL;` / `p = malloc(...)`, NULL tests and `sizeof` do not. Functions with `goto` are skipped. High, 0.9. |
+| CS056 | `void-main` | C | `void main(...)`. *Fix*: `int main` (not when the body has `return;`). Low, 0.95. |
+| CS057 | `fflush-stdin` | C, C++ | `fflush(stdin)`, undefined behaviour in standard C. Medium, 0.9. |
+
+Real-world check for the whole set, false positives removed during development: on 84 lab files from a first-year
+C course, 3 hits, all genuine (`while (x = 10)`, `scanf("%s", &temp)`, `strlen` of a buffer before anything was
+read into it); 0 hits in 372 TheAlgorithms/C-Plus-Plus files, Lua's 68 files and jq's 81; 1 in curl's 1,118
+(the timeout above); 13 in TheAlgorithms/C's 428 (the leaks and divisions above, `void main`, and an `uint16_t V`
+passed to a function before it is ever set).
 
 ## Thresholds
 

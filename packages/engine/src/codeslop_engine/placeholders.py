@@ -40,6 +40,8 @@ _TEST_DIRS = {"test", "tests", "__tests__", "testing", "spec", "specs", "example
               "doc", "docs", "fixtures", "mocks", "__mocks__", "stories", "sample", "samples"}
 _TEST_NAME = re.compile(r"^(?:_?tests?(?:_.*|[a-z]*module)?|.*_test|.*[._-](?:test|spec|stories|mock|example|demo)"
                         r"|conftest)$", re.IGNORECASE)
+#: JUnit naming: `ParserTest.java`, `ParserTests.java`, `ParserIT.java` (case matters: `Contest` is not a test).
+_JAVA_TEST_NAME = re.compile(r"^[A-Z]\w*(?:Test|Tests|IT|TestCase)$")
 _MARKERS = re.compile(r"^\s*(?:#+|//+|/\*+|\*+/?|\"\"\"|''')|(?:\*/|\"\"\"|''')\s*$")
 
 
@@ -50,7 +52,7 @@ def skips_file(filename: str | None) -> bool:
     path = PurePath(filename.replace("\\", "/"))
     if any(part.lower() in _TEST_DIRS for part in path.parts[:-1]):
         return True
-    return bool(_TEST_NAME.match(path.stem))
+    return bool(_TEST_NAME.match(path.stem) or _JAVA_TEST_NAME.match(path.stem))
 
 
 def comment_text(raw: str) -> str:
@@ -86,5 +88,10 @@ SUGGESTIONS = {
     "c": "Implement the real behaviour, or make the gap explicit: return an error code (or abort with a message) "
          "instead of a made-up value, so a stub can never pass for a result.",
 }
+SUGGESTIONS["java"] = ("Implement the real behaviour (inject the client, repository or service it needs), or make the "
+                       "gap explicit with `throw new UnsupportedOperationException(\"not implemented\")` so a stub "
+                       "can never pass for a result.")
+SUGGESTIONS["go"] = ("Implement the real behaviour (pass in the client or store it needs), or make the gap explicit "
+                     "by returning `errors.New(\"not implemented\")` so a stub can never pass for a result.")
 SUGGESTIONS["typescript"] = SUGGESTIONS["javascript"]
 SUGGESTIONS["cpp"] = SUGGESTIONS["c"]

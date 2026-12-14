@@ -6,7 +6,7 @@
 
 Code Slop finds the bloat, dead code and hidden O(n²) loops in your code,
 explains why they matter, and fixes the safe ones for you.
-Python · JavaScript · TypeScript · C · C++
+Python · JavaScript · TypeScript · C · C++ · Java · Go
 
 [![CI](https://github.com/Dominati0/code-slop/actions/workflows/ci.yml/badge.svg)](https://github.com/Dominati0/code-slop/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Dominati0/code-slop?sort=semver)](https://github.com/Dominati0/code-slop/releases)
@@ -32,10 +32,10 @@ than they need to be: unused variables, unreachable lines, `strlen()` in a loop
 condition, a list scanned on every iteration, an `if/else` that only returns
 `true` or `false`, a bare `except:`, five levels of nesting.
 
-* **43 rules, seven quality dimensions, one 0–100 score.** Every point deducted is traced to a finding. [How the score works](docs/scoring.md)
+* **64 rules, seven quality dimensions, one 0–100 score.** Every point deducted is traced to a finding. [How the score works](docs/scoring.md)
 * **Honest Big-O.** Time and space complexity are estimated only when the code proves it, and reported as `unknown` with a reason otherwise.
 * **Fixes you can trust.** `--fix` repairs what can be repaired safely, shows a diff first, and `--prove` measures the speedup.
-* **Built for learning.** `--learn` explains the idea behind each finding and gives you an exercise, in English or Bahasa Indonesia.
+* **Built for learning.** `--learn` explains the idea behind each finding and gives you an exercise, in English or Bahasa Indonesia. `--watch` re-checks on every save, and `--record` tracks your score over time.
 * **No AI needed, nothing uploaded.** Static analysis works offline without an API key. The web version runs entirely in your browser.
 
 ## Install
@@ -63,6 +63,10 @@ codeslop analyze main.c --explain       # evidence, rationale and the fix for ea
 codeslop analyze main.c --fix           # repair what is safe to repair (diff first; --yes to write)
 codeslop analyze main.c --fix --prove   # ...and measure the original against the fixed version
 codeslop analyze main.c --learn --lang id   # learning mode with exercises, in Bahasa Indonesia
+codeslop analyze main.c --watch         # analyse again every time you save
+codeslop analyze main.c --html report.html  # a shareable one-page HTML report
+codeslop analyze main.c --record --tag lab-3 && codeslop history   # track your score over time
+codeslop bench slow.c --against fast.c  # measure two versions in a sandbox (Python, C, C++)
 codeslop analyze src/ --format json     # JSON for tooling
 codeslop analyze src/ --fail-under 80   # quality gate for CI
 ```
@@ -79,7 +83,7 @@ and marks good practice with **✓**:
 `--fix` applies only the fixes that keep the program's behaviour, and `--prove`
 runs both versions on the same input:
 
-<img src="docs/images/terminal-fix-prove.svg" alt="Terminal output of codeslop analyze --fix --prove: a diff that moves strlen out of the loop, the score going from 96.4 to 99.3, and a measured 17x speedup with the same output" width="800">
+<img src="docs/images/terminal-fix-prove.svg" alt="Terminal output of codeslop analyze --fix --prove: a diff that moves strlen out of the loop, the score going from 96.4 to 99.3, and a measured speedup of about 20x with the same output" width="800">
 
 Try it yourself with `examples/count_spaces.c` and a large input:
 `python3 -c "print('abc ' * 25000)" > big.txt`. What `--fix` repairs and when it refuses: [docs/fixes.md](docs/fixes.md).
@@ -116,16 +120,17 @@ The API can use Claude or any OpenAI-compatible model (including local models
 through Ollama or LM Studio) to explain findings and propose rewrites. The AI
 receives the engine's findings, its claims are checked against them, and code is
 sent only after you agree. See [docs/ai.md](docs/ai.md).
-`codeslop bench` measures two versions of a Python function in a sandboxed,
-network-isolated process. See [docs/benchmarking.md](docs/benchmarking.md).
+`codeslop bench` measures two versions of a Python function, or two whole C/C++
+programs, in a sandboxed, resource-limited process. See [docs/benchmarking.md](docs/benchmarking.md).
 
 ## Teaching it what slop looks like
 
 The [slop corpus](tests/fixtures/slop-corpus/README.md) is a set of annotated
 examples of the code coding assistants tend to write, each with why it is slop,
 a clean rewrite, and how Code Slop detects it. Patterns that can be told apart
-from legitimate code became rules (CS031–CS043, checked against about 25,000
-real-world files). The rest are [AI-style signals](docs/ai-style.md): a
+from legitimate code became rules (CS031–CS043 and CS064–CS066, checked against
+about 25,000 real-world files, and CS064–CS066 against another 19,000 with
+`benchmarks/real_world.py`). The rest are [AI-style signals](docs/ai-style.md): a
 heuristic reported with every analysis, never a claim of authorship and never
 part of the score.
 
@@ -134,10 +139,11 @@ part of the score.
 | Guide | |
 |-------|---|
 | [Panduan pemula (Bahasa Indonesia)](docs/panduan.md) | Install from zero, daily use, reading the report, FAQ |
-| [Languages](docs/languages.md) | What is checked in Python, JavaScript, TypeScript, C and C++ |
+| [Languages](docs/languages.md) | What is checked in Python, JavaScript, TypeScript, C, C++, Java and Go |
 | [Rules](docs/rules.md) | Every rule with examples |
 | [Scoring](docs/scoring.md) | How the 0–100 score is computed |
 | [Automatic fixes](docs/fixes.md) | What `--fix` and `--prove` do |
+| [CLI reference](apps/cli/README.md) | Every option, `--watch`, HTML reports, score history, exit codes, JSON |
 | [Done right](docs/strengths.md) | The good practices Code Slop recognises in C and C++ |
 | [AI-style signals](docs/ai-style.md) | Stylistic heuristics, not authorship claims |
 | [AI](docs/ai.md) · [Benchmarking](docs/benchmarking.md) · [Security](docs/security.md) | Optional features and how they are kept safe |

@@ -7,6 +7,51 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Java and Go.** `.java` and `.go` files are analysed with Tree-sitter (the new `codeslop-engine[java]` and
+  `[go]` extras, installed by the CLI and API): metrics, Big-O estimates with the JDK's and Go's library costs
+  (a new shared estimator, `treesitter/estimate.py`), 21 rules for Java and 18 for Go, and four new rules:
+  CS060 `string-reference-comparison` and CS061 `print-stack-trace-handler` (Java), CS062 `defer-in-loop` and
+  CS063 `errors-new-sprintf` (Go). Rules the compiler enforces are not ported. Checked on 5,613 Java and 1,413 Go
+  files from eight projects. Nine new slop-corpus pairs, Java/Go exercises in `--learn` (English and
+  Indonesian), and Java/Go in the web app (also the in-browser build), the API and the VS Code extension.
+- **`codeslop bench` for C and C++ programs.** A `.c`/`.cpp` file is built once (`-O0`, `--opt` to change) and
+  run on generated stdin of growing size (`n`, then the values) or on `--stdin` files, `--runs` times per size,
+  under CPU, memory and time limits. Reports median time, the program's own peak memory, output equality with
+  `--against`, and observed growth.
+- **`analyze --watch`**: analyse again every time a file is saved, showing the score change; only saved files
+  are re-analysed, and new files in a watched folder are picked up.
+- **`analyze --html FILE`**: a self-contained, printable HTML report to share with a lecturer or lab assistant,
+  in English or Indonesian (`--lang`), with an optional `--title`.
+- **Score history**: `analyze --record [--tag NAME]` appends each file's score to `.codeslop/history.jsonl`;
+  `codeslop history` shows first, last, best, change and a trend per file or per tag. The HTML report includes
+  the trend.
+- **C lab rules CS044–CS057** for the mistakes of programming-course lab work: array index out of bounds in
+  counted loops and constants (1D and 2D), variables and counting arrays read before they have a value, `scanf`
+  without `&` and `scanf` / `printf` format-type mismatches, `malloc` / `fopen` never released, returning the
+  address of a local, `sizeof` of an array parameter, strings compared with `==`, `if (x = 5)`, integer division
+  stored in a `double`, a stray `;` after `for (...)`, `case` without `break`, use after `free` and double free,
+  `void main`, `fflush(stdin)`. `--fix` repairs CS046, CS050–CS053 and CS056; every rule has a `--learn` lesson
+  in English and Indonesian. New strengths GP006 (resource released), GP007 (accumulator initialised) and GP008
+  (pointer reset after `free`). Checked against 84 real lab files and TheAlgorithms C/C++, curl, Lua and jq.
+- **More AI slop taught from the corpus.** Three rules: **CS064 `elided-code`** (all languages): comments standing in
+  for code that was left out (`# ... existing code ...`, `// ... rest of the implementation`, `/* ... other
+  methods ... */`), the trace of a generated snippet pasted in whole; **CS065 `placeholder-credential`** (all
+  languages): `"your_api_key_here"`, `"<your token>"`, `"sk-xxxx"` where a secret belongs (form-field hints, docs,
+  tests and examples excluded); **CS066 `redundant-length-guard`** (Python, JS/TS): `if len(xs) > 0:` around a loop
+  over `xs`. Two AI-style signals: **AIS014** comments written to the reader of a tutorial ("feel free to adjust
+  as needed") and **AIS015** "Example usage" blocks left in a module; **AIS013** now reads JavaScript/TypeScript
+  `catch` blocks that log and return `null` / `[]`. Nine new slop/clean pairs (48 in all) and lessons in English
+  and Indonesian for the new rules.
+- **`benchmarks/real_world.py`**: runs the engine over directories of real code and counts how often each rule
+  and signal fires, listing hits to read. CS064–CS066 were calibrated with it on 19,214 files from 18 projects:
+  0, 1 and 25 hits, all genuine.
+
+### Changed
+- **Fewer false AI-style signals.** AIS007 (`await` in a loop) now counts only per-item requests in `for` loops,
+  not polling or pagination in `while` loops, `for await` streams or pauses: 1,135 → 643 files on the calibration
+  set. Overall, files raising any signal went from 12.5% to 10.5% despite the new signals.
+
+### Added
 - **In-browser web app on GitHub Pages.** A static build (`npm run build:pages`) runs the unchanged engine in
   the browser: Python via Pyodide, JavaScript/TypeScript/C/C++ via web-tree-sitter through a small py-tree-sitter
   stand-in (`apps/web/engine/codeslop_browser.py`). No server, AI or benchmarks; code stays in the page. A Pages

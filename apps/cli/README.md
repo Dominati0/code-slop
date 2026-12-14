@@ -63,10 +63,10 @@ small exercise to rewrite, with the answers collected at the end so they can be 
 lesson in English and Bahasa Indonesia (`--lang en|id`; by default `$CODESLOP_LANG`, else Indonesian when the
 system locale is, else English). With `--format json`, each report gets a `lessons` list.
 
-Directories are searched recursively for Python, JavaScript, TypeScript, C and
-C++ files (`.py`, `.pyi`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts`,
+Directories are searched recursively for Python, JavaScript, TypeScript, C,
+C++, Java and Go files (`.py`, `.pyi`, `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts`,
 `.cts`, `.c`, `.h`, `.cpp`, `.cc`, `.cxx`, `.c++`, `.hpp`, `.hh`, `.hxx`, `.h++`,
-`.ipp`). `.venv`, `node_modules`, `__pycache__`, `build`, `dist`, `coverage`,
+`.ipp`, `.java`, `.go`). `.venv`, `node_modules`, `__pycache__`, `build`, `dist`, `coverage`,
 `out`, `.next`, `.nuxt` and hidden directories are skipped, as are generated
 `*.min.js`, `*.bundle.js` and `*.d.ts` files (name a file explicitly to analyse
 it anyway). Files are detected by extension; `--language` applies to stdin only.
@@ -91,6 +91,55 @@ median time, peak memory, output equality and observed growth. Input kinds:
 `list[int]`, `sorted list[int]`, `list[str]`, `str`, `int`. Details:
 [docs/benchmarking.md](../../docs/benchmarking.md).
 
+C and C++ programs are benchmarked as whole programs on standard input:
+
+```bash
+codeslop bench lambat.c --against cepat.c                 # generated stdin: n, then n numbers
+codeslop bench tugas.cpp --input "list[str]" --sizes 1000,10000,100000
+codeslop bench tugas.c --stdin kecil.txt --stdin besar.txt --runs 10 --opt 2
+```
+
+The file is built once (`-O0` unless `--opt` says otherwise) and run `--runs` times (default 5) per size, under
+CPU, memory and wall-time limits, with no network where Linux allows it. Generated input puts the count on the
+first line and the values on the second, the usual shape of a lab exercise. The report gives the median time,
+the program's own peak memory, whether both versions printed the same output (and exit status), and the
+observed growth.
+
+## Watch mode
+
+```bash
+codeslop analyze tugas.c --watch            # analyse again every time the file is saved
+codeslop analyze src/ -w --show-code        # a folder: only the saved files are analysed again
+```
+
+Each save shows the new report and the score change (`72.0 → 85.5  +13.5`). New files in a watched folder are
+picked up. Works with `--explain`, `--show-code`, `--learn`, `--record`, `--html` and `-o` (rewritten on every
+save); not with `--fix` or `--format json`. Ctrl+C stops it.
+
+## Shareable HTML report
+
+```bash
+codeslop analyze tugas.c --html laporan.html --title "Nama — Tugas 3" --lang id
+```
+
+One self-contained page (no scripts, no external files) with the summary, each file's score by dimension,
+metrics, estimated complexity per function, every finding with its suggestion, what is already good, and the
+code with findings marked. It opens offline, can be e-mailed or uploaded, and prints one file per page. Labels
+follow `--lang` (`en` or `id`). When the file has a score history, the trend is included.
+
+## Score history
+
+```bash
+codeslop analyze tugas.c --record --tag tugas-3    # add this run to the history
+codeslop history                                   # every file: first, last, best, change, trend
+codeslop history tugas.c                           # every recorded run of one file
+codeslop history --tag tugas-3 --format json
+```
+
+`--record` appends each file's score, dimension scores and finding counts to `.codeslop/history.jsonl` in the
+current folder (`--history FILE` or `$CODESLOP_HISTORY` to use another). A run on unchanged code (same content,
+engine version and tag) is not added again. Nothing leaves your machine.
+
 ## Exit codes
 
 | Code | Meaning |
@@ -99,7 +148,7 @@ median time, peak memory, output equality and observed growth. Input kinds:
 | 1 | A quality gate failed (`--fail-under`, `--fail-on`) |
 | 2 | Usage or input error: missing file, unsupported language, file too large, unreadable file |
 | 3 | At least one file has a syntax error, so it could not be analysed |
-| 4 | `bench`: the code failed or was stopped inside the sandbox, or the two versions returned different outputs |
+| 4 | `bench`: the code failed or was stopped inside the sandbox (or a C/C++ program crashed or hit a limit), or the two versions returned different outputs |
 
 ## JSON output
 

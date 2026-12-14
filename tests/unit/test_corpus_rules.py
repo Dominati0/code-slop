@@ -7,7 +7,7 @@ from codeslop_engine import AnalysisReport, analyze
 from codeslop_engine.placeholders import placeholder_phrase, skips_file
 from codeslop_engine.rules import rule_languages
 
-EVERY = ["python", "javascript", "typescript", "c", "cpp"]
+EVERY = ["python", "javascript", "typescript", "c", "cpp", "java", "go"]
 
 
 def code(source: str, filename: str) -> AnalysisReport:
@@ -140,7 +140,7 @@ def test_cs023_ignores_look_alikes(source, filename):
 # CS032 useless-catch ---------------------------------------------------------------------------------------
 
 def test_cs032_languages():
-    assert rule_languages("CS032") == ["python", "javascript", "typescript", "cpp"]
+    assert rule_languages("CS032") == ["python", "javascript", "typescript", "cpp", "java"]
 
 
 @pytest.mark.parametrize(("source", "filename", "expected"), [

@@ -16,6 +16,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from . import aislop, placeholders
 from .models import Finding, StyleAssessment, StyleSignal
 
 if TYPE_CHECKING:
@@ -32,6 +33,8 @@ RULE_SIGNALS = {
     "CS031": "Comments admitting placeholder or demonstration code",
     "CS023": "Values stored in a variable only to be returned",
     "CS032": "Error handlers that only rethrow",
+    "CS064": "Comments standing in for code that was left out",
+    "CS065": "Placeholder values where a secret belongs",
 }
 #: Files shorter than this many code lines give too little to read.
 MIN_CODE_LINES = 8
@@ -128,7 +131,7 @@ def _tree_comments(root: Node, lines: list[str]) -> list[_Comment]:
 
     out: list[_Comment] = []
     for node in walk(root):
-        if node.type != "comment":
+        if node.type not in {"comment", "line_comment", "block_comment"}:  # Java splits the two kinds
             continue
         line = node.start_point[0] + 1
         before = lines[line - 1][: node.start_point[1]] if line <= len(lines) else ""
@@ -137,6 +140,12 @@ def _tree_comments(root: Node, lines: list[str]) -> list[_Comment]:
         body = " ".join(part.strip().lstrip("*").strip() for part in body.splitlines())
         out.append(_Comment(line, body.strip(), not before.strip()))
     return out
+
+
+def _tree_comment_text(node: Node) -> str:
+    raw = node.text.decode("utf-8", "replace")
+    body = re.sub(r"^\s*(?://+|/\*+)|\*+/\s*$", "", raw)
+    return " ".join(part.strip().lstrip("*").strip() for part in body.splitlines()).strip()
 
 
 def _next_code_line(lines: list[str], after: int, comment_lines: set[int]) -> str:
@@ -164,6 +173,23 @@ def _steps(comments: list[_Comment]) -> StyleSignal | None:
     if len(hits) >= 2:
         return StyleSignal("AIS005", "step-comments", f"{len(hits)} 'Step N:' comments narrate the code in order.",
                            hits[:20])
+    return None
+
+
+def _chatty(comments: list[_Comment]) -> StyleSignal | None:
+    hits = sorted({c.line for c in comments if aislop.chatty(c.text)})
+    if len(hits) >= 2:
+        return StyleSignal("AIS014", "chatty-comments",
+                           f"{len(hits)} comments talk to the reader like a tutorial (\"feel free to\", \"adjust as "
+                           "needed\", \"you may want to\").", hits[:20])
+    return None
+
+
+def _example_usage(lines_found: list[int]) -> StyleSignal | None:
+    if lines_found:
+        return StyleSignal("AIS015", "example-usage",
+                           "An \"Example usage\" demonstration left in a module that is not an example or a test.",
+                           lines_found[:20])
     return None
 
 
@@ -256,9 +282,17 @@ def _echoes(name: str, description: str) -> bool:
     return bool(words) and len(words) <= 8 and content <= named
 
 
-def _python_signals(tree: ast.Module, source: str, lines: list[str]) -> list[StyleSignal]:
+def _python_signals(tree: ast.Module, source: str, lines: list[str], filename: str | None) -> list[StyleSignal]:
     comments = _python_comments(source)
-    signals = [_restating(comments, lines), _steps(comments)]
+    signals = [_restating(comments, lines), _steps(comments), _chatty(comments)]
+    if not placeholders.skips_file(filename):
+        main_lines: set[int] = set()
+        for node in tree.body:
+            if (isinstance(node, ast.If) and isinstance(node.test, ast.Compare)
+                    and "__name__" in ast.unparse(node.test) and "__main__" in ast.unparse(node.test)):
+                main_lines |= set(range(node.lineno, (node.end_lineno or node.lineno) + 1))
+        signals.append(_example_usage([c.line for c in comments if c.full_line and aislop.EXAMPLE_USAGE.match(c.text)
+                                       and (c.line in main_lines or not lines[c.line - 1][:1].isspace())]))
     strings = [(n.lineno, n.value) for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
     signals += [_emoji(strings), _mock(strings)]
     classes = [(n.lineno, n.name, sum(1 for b in n.body if isinstance(b, ast.FunctionDef | ast.AsyncFunctionDef)
@@ -314,23 +348,109 @@ def _jsdoc_echoes(text: str) -> bool:
 
 _JS_CLASS = {"class_declaration", "class", "abstract_class_declaration"}
 _C_CLASS = {"class_specifier", "struct_specifier"}
-_LOOPS = {"for_statement", "for_in_statement", "while_statement", "do_statement", "for_range_loop"}
+_LOOPS = {"for_statement", "for_in_statement", "while_statement", "do_statement", "for_range_loop",
+          "enhanced_for_statement"}
 _FUNCS = {"function_declaration", "function_expression", "arrow_function", "method_definition", "function",
-          "generator_function_declaration", "function_definition", "lambda_expression"}
+          "generator_function_declaration", "function_definition", "lambda_expression", "method_declaration",
+          "func_literal"}
 
 
-def _tree_signals(root: Node, source: str, lines: list[str], language: str) -> list[StyleSignal]:
+_EMPTY_RETURNS = {"null", "undefined", "false", "[]", "{}", "''", '""', "0", "-1"}
+
+
+def _js_logs_and_moves_on(clause: Node) -> bool:
+    """`catch (e) { console.error("Failed:", e); return null; }`: the error is printed, then dropped."""
+    from .treesitter.nodes import text
+
+    body = clause.child_by_field_name("body")
+    stmts = [c for c in body.named_children if c.type != "comment"] if body is not None else []
+    logged = returned = False
+    for stmt in stmts:
+        if stmt.type == "expression_statement":
+            call = stmt.named_children[0] if stmt.named_child_count else None
+            func = call.child_by_field_name("function") if call is not None and call.type == "call_expression" \
+                else None
+            if func is None or not re.fullmatch(r"(?:console|logger|log)\.(?:log|error|warn|info|debug)",
+                                                text(func)):
+                return False
+            logged = True
+        elif stmt.type == "return_statement":
+            values = [c for c in stmt.named_children if c.type != "comment"]
+            if not values or text(values[0]) not in _EMPTY_RETURNS:
+                return False
+            returned = True
+        else:
+            return False
+    return logged and returned  # a stand-in value the caller cannot tell from a real one
+
+
+_PAUSES = re.compile(r"\b(?:sleep|delay|wait|timeout|setTimeout|retry|backoff|lock|acquire|next|read|write)\w*\s*\(",
+                     re.IGNORECASE)
+
+
+def _loop_variables(loop: Node) -> set[str]:
+    from .treesitter.nodes import text, walk
+
+    if loop.type == "for_in_statement":
+        if any(c.type == "await" for c in loop.children):
+            return set()  # `for await (…)` consumes a stream: one item at a time is the point
+        left = loop.child_by_field_name("left")
+        if left is None:
+            return set()
+        return {text(n) for n in (left, *walk(left))
+                if n.type in {"identifier", "shorthand_property_identifier_pattern"}}
+    if loop.type == "for_statement":
+        init = loop.child_by_field_name("initializer")
+        return {text(n.child_by_field_name("name")) for n in walk(init) if n.type == "variable_declarator"
+                and n.child_by_field_name("name") is not None} if init is not None else set()
+    return set()  # `while` / `do`: polling, retries and pagination, where each step waits for the last
+
+
+def _independent_await(node: Node) -> bool:
+    """`await` in a `for` loop on a call that takes the loop's own item: one independent request per element.
+    Pauses, retries, streams and `while` loops (pagination, polling) wait on purpose and are not counted."""
+    from .treesitter.nodes import text, walk
+
+    p = node.parent
+    while p is not None and p.type not in _LOOPS and p.type not in _FUNCS:
+        p = p.parent
+    if p is None or p.type not in _LOOPS:
+        return False
+    names = _loop_variables(p)
+    awaited = text(node)
+    if not names or _PAUSES.search(awaited):
+        return False
+    return any(n.type == "identifier" and text(n) in names for n in walk(node))
+
+
+def _tree_signals(root: Node, source: str, lines: list[str], language: str,
+                  filename: str | None) -> list[StyleSignal]:
     from .treesitter.nodes import line_of, text, walk
 
     comments = _tree_comments(root, lines)
-    signals = [_restating(comments, lines), _steps(comments)]
+    signals = [_restating(comments, lines), _steps(comments), _chatty(comments)]
+    if not placeholders.skips_file(filename):
+        usage = []
+        for n in walk(root):
+            if n.type != "comment" or lines[line_of(n) - 1][: n.start_point[1]].strip():
+                continue
+            if not aislop.EXAMPLE_USAGE.match(_tree_comment_text(n)):
+                continue
+            p = n.parent
+            while p is not None and p.type not in _FUNCS:
+                p = p.parent
+            if p is None or re.search(r"\bmain\s*\(", text(p).split("{", 1)[0]):
+                usage.append(line_of(n))
+        signals.append(_example_usage(usage))
     strings = [(line_of(n), text(n)) for n in walk(root)
-               if n.type in {"string", "template_string", "string_literal", "raw_string_literal"}]
+               if n.type in {"string", "template_string", "string_literal", "raw_string_literal",
+                             "interpreted_string_literal", "text_block"}]
     signals += [_emoji(strings), _mock(strings)]
 
     classes, functions = [], []
     for n in walk(root):
-        if n.type in _JS_CLASS | _C_CLASS:
+        if n.type in _JS_CLASS | _C_CLASS and language != "java":
+            # Java is left out: `PaymentService` with one method is how dependency injection spells a component.
             name = n.child_by_field_name("name")
             body = n.child_by_field_name("body")
             if name is None and n.parent is not None and n.parent.type == "type_definition":
@@ -362,19 +482,16 @@ def _tree_signals(root: Node, source: str, lines: list[str], language: str) -> l
     signals += _names(classes, functions)
 
     if language in {"javascript", "typescript"}:
-        awaits = []
-        for n in walk(root):
-            if n.type != "await_expression":
-                continue
-            p = n.parent
-            while p is not None and p.type not in _LOOPS and p.type not in _FUNCS:
-                p = p.parent
-            if p is not None and p.type in _LOOPS:
-                awaits.append(line_of(n))
+        awaits = [line_of(n) for n in walk(root) if n.type == "await_expression" and _independent_await(n)]
         if awaits:
             signals.append(StyleSignal("AIS007", "await-in-loop",
                                        "await inside a loop: independent requests run one after another "
                                        "(fine when each depends on the last).", awaits[:20]))
+        swallowed = [line_of(n) for n in walk(root) if n.type == "catch_clause" and _js_logs_and_moves_on(n)]
+        if swallowed:
+            signals.append(StyleSignal("AIS013", "swallowed-exception",
+                                       "`catch` blocks that log the error and return null, false or an "
+                                       "empty value the caller cannot tell from a real one.", swallowed[:20]))
         jsdoc = [c.line for c in comments if _jsdoc_echoes(c.text)]
         if jsdoc:
             signals.append(StyleSignal("AIS002", "boilerplate-docstrings",
@@ -416,13 +533,14 @@ def _tree_signals(root: Node, source: str, lines: list[str], language: str) -> l
 
 # ----------------------------------------------------------------------------------------------- entry point
 
-def assess(language: str, source: str, tree: Any, findings: list[Finding], code_lines: int) -> StyleAssessment:
+def assess(language: str, source: str, tree: Any, findings: list[Finding], code_lines: int,
+           filename: str | None = None) -> StyleAssessment:
     """The AI-style assessment of a parsed file. ``tree`` is an ``ast.Module`` or a Tree-sitter tree."""
     lines = source.splitlines()
     if language == "python":
-        signals = _python_signals(tree, source, lines)
+        signals = _python_signals(tree, source, lines, filename)
     else:
-        signals = _tree_signals(tree.root_node, source, lines, language)
+        signals = _tree_signals(tree.root_node, source, lines, language, filename)
     by_rule: dict[str, list[int]] = {}
     for f in findings:
         if f.rule_id in RULE_SIGNALS:

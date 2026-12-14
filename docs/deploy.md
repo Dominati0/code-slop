@@ -8,7 +8,7 @@ Three ways to put the web app online. None of them needs an AI key.
 
 The [Pages workflow](../.github/workflows/pages.yml) publishes a static build of the web app on every push to
 `main`. The engine itself runs in the visitor's browser: Python through [Pyodide](https://pyodide.org)
-(CPython compiled to WebAssembly) and JavaScript, TypeScript, C and C++ through web-tree-sitter with the same
+(CPython compiled to WebAssembly) and JavaScript, TypeScript, C, C++, Java and Go through web-tree-sitter with the same
 grammar versions as the Python package. Code never leaves the page, and the results match the CLI and the API.
 The static build has no AI and no benchmarks, and the first analysis downloads the engine (about 13 MB, then
 cached). Build it locally with `cd apps/web && npm run build:pages`. One-time setup in a fork:
